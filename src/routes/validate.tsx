@@ -27,7 +27,7 @@ const SEV_COLOR: Record<Severity, string> = { critical: "var(--destructive)", hi
 
 function Validate() {
   const m = useModel();
-  const applyFix = useGov((s) => s.applyFix);
+  const applyAllFixes = useGov((s) => s.applyAllFixes);
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
   const [cat, setCat] = useState<string | null>(null);
@@ -38,16 +38,11 @@ function Validate() {
   const lastPerSc = SCENARIOS.map((s) => ({ s, r: [...m.runs].reverse().find((r) => r.scenarioId === s.id) }));
 
   const applyAll = () => {
-    // Re-detect after each fix: earlier fixes can resolve or change later ones.
-    let n = 0;
-    const done = new Set<string>();
-    for (let i = 0; i < 60; i++) {
-      const next = findWeaknesses(useGov.getState().model).find((w) => w.autoFix && !done.has(JSON.stringify(w.autoFix)));
-      if (!next) break;
-      done.add(JSON.stringify(next.autoFix));
-      applyFix(next.autoFix!); n++;
-    }
-    toast.success(`${n} fix${n === 1 ? "" : "es"} applied`, { description: "Remaining weaknesses need a design decision." });
+    const before = ws.length;
+    applyAllFixes();
+    const after = findWeaknesses(useGov.getState().model).length;
+    const n = Math.max(0, before - after);
+    toast.success(`${n} weakness${n === 1 ? "" : "es"} fixed`, { description: "Remaining weaknesses need a design decision." });
   };
 
   return (
