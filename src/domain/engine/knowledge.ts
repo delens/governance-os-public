@@ -1,0 +1,203 @@
+import type { ArtefactStatus, DataFlow, GlossaryTerm, ModelState, Severity, TermStatus, Weakness } from "../types";
+import { KNOWLEDGE_AREAS, type KnowledgeArea } from "../knowledge";
+import { MISSIONS, areasForMission, missionForArea, type Mission } from "../missions";
+import { gapList, questionsInPlay } from "./maturity";
+import { getRole, isVacant } from "./helpers";
+import { activityPct } from "./practice";
+
+const DAY = 86_400_000;
+
+/* ---------- Mission coverage (rolled up from the internal catalogue) ---------- */
+
+export interface AreaScore {
+  area: KnowledgeArea;
+  /** Average maturity of the assessment domains of the area (0-5). */
+  maturity: number;
+  target: number;
+  /** Artefact completion, 0-100 (Approved = 1, Draft = 0.5). */
+  artefactPct: number;
+  /** Activity checklist completion, 0-100 (Done = 1, In progress = 0.5). */
+  activityPct: number;
+  /** Combined coverage 0-100: 50% maturity vs 5, 30% artefacts, 20% activities. */
+  coverage: number;
+  /** Activities whose Accountable role is missing or vacant. */
+  vacantAccountable: string[];
+  status: "Strong" | "Developing" | "Weak";
+}
+
+const ART_WEIGHT: Record<ArtefactStatus, number> = { Approved: 1, Draft: 0.5, Missing: 0 };
+
+export function areaScores(m: ModelState): AreaScore[] {
+  const qs = questionsInPlay(m);
+  return KNOWLEDGE_AREAS.map((area) => {
+    const own = qs.filter((q) => q.missionId === area.missionId);
+    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+    const maturity = Math.round(avg(own.map((q) => m.answers[q.id] ?? 1)) * 10) / 10;
+    const target = m.targets[area.missionId] ?? 4;
+    const artefactPct = Math.round(avg(area.artefacts.map((a) => ART_WEIGHT[m.artefacts[a.id] ?? "Missing"])) * 100);
+    const actPct = activityPct(m, area.id);
+    const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
+    const vacantAccountable = area.activities.filter((a) => isVacant(getRole(m, a.A))).map((a) => a.name);
+    const status = coverage >= 70 ? "Strong" : coverage >= 50 ? "Developing" : "Weak";
+    return { area, maturity, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
+  });
+}
+
+export const areaForDomain = (domain: string) => KNOWLEDGE_AREAS.find((a) => a.domains.includes(domain));
+
+export interface MissionScore {
+  mission: Mission;
+  maturity: number;
+  target: number;
+  artefactPct: number;
+  activityPct: number;
+  coverage: number;
+  vacantAccountable: string[];
+  status: "Strong" | "Developing" | "Weak";
+}
+
+/** Rolls internal catalogue scores up to the six outcome missions. */
+export function missionCoverage(m: ModelState): MissionScore[] {
+  const parts = areaScores(m);
+  return MISSIONS.map((mission) => {
+    const own = parts.filter((s) => s.area.missionId === mission.id);
+    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+    const maturity = Math.round(avg(own.map((s) => s.maturity)) * 10) / 10;
+    const target = Math.round(avg(own.map((s) => s.target)) * 10) / 10;
+    const artefactPct = Math.round(avg(own.map((s) => s.artefactPct)));
+    const actPct = Math.round(avg(own.map((s) => s.activityPct)));
+    const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
+    const vacantAccountable = [...new Set(own.flatMap((s) => s.vacantAccountable))];
+    const status = coverage >= 70 ? "Strong" as const : coverage >= 50 ? "Developing" as const : "Weak" as const;
+    return { mission, maturity, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
+  });
+}
+
+/* ---------- Roadmap generator ---------- */
+
+export type Phase = "Phase 1 · 0–3 months" | "Phase 2 · 3–6 months" | "Phase 3 · 6–12 months";
+export const PHASES: Phase[] = ["Phase 1 · 0–3 months", "Phase 2 · 3–6 months", "Phase 3 · 6–12 months"];
+
+export interface RoadmapItem {
+  id: string;
+  phase: Phase;
+  area: string;
+  title: string;
+  why: string;
+  ownerRoleId: string;
+  effort: "S" | "M" | "L";
+  kind: "maturity" | "artefact" | "accountability";
+}
+
+/** Builds a phased roadmap from maturity gaps, missing artefacts and vacant accountable roles. Pure. */
+export function buildRoadmap(m: ModelState): RoadmapItem[] {
+  const out: RoadmapItem[] = [];
+  const phaseFor = (s: Severity): Phase => (s === "critical" || s === "high" ? PHASES[0]! : s === "medium" ? PHASES[1]! : PHASES[2]!);
+  for (const sc of missionCoverage(m)) {
+    const areas = areasForMission(sc.mission.id);
+    const owner = areas[0]?.activities[0]?.A ?? "r-hodg";
+    for (const name of sc.vacantAccountable)
+      out.push({ id: `acc-${sc.mission.id}-${out.length}`, phase: PHASES[0]!, area: sc.mission.name, title: `Staff the accountable role for "${name}"`, why: "The accountable role is vacant, so decisions in this mission have no owner.", ownerRoleId: "r-hodg", effort: "S", kind: "accountability" });
+    for (const art of areas.flatMap((a) => a.artefacts)) {
+      const st = m.artefacts[art.id] ?? "Missing";
+      if (st === "Approved") continue;
+      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
+    }
+  }
+  for (const g of gapList(m)) {
+    const areas = areasForMission(g.missionId);
+    out.push({ id: `gap-${g.missionId}`, phase: phaseFor(g.severity), area: g.domain, title: `${g.domain}: lift practice from ${g.current} to ${g.target}`, why: g.action, ownerRoleId: areas[0]?.activities[0]?.A ?? "r-hodg", effort: g.gap >= 1.5 ? "L" : "M", kind: "maturity" });
+  }
+  return out.sort((a, b) => PHASES.indexOf(a.phase) - PHASES.indexOf(b.phase) || a.area.localeCompare(b.area));
+}
+
+/* ---------- Policy & standards library ---------- */
+
+export function policyMarkdown(m: ModelState, area: KnowledgeArea): string {
+  const role = (id: string) => getRole(m, id)?.name ?? id;
+  const arts = area.artefacts.map((a) => `- **${a.name}** (${m.artefacts[a.id] ?? "Missing"}): ${a.purpose}`);
+  return [
+    `### ${area.policy.title}`,
+    `**Purpose.** ${area.goal}`,
+    "**Scope.** All Halvard Group legal entities, business units and systems that create, hold or use the data this policy covers.",
+    "**Policy statements.**", ...area.policy.statements.map((s, i) => `${i + 1}. ${s}`),
+    "**Roles.**", ...area.activities.map((a) => `- ${a.name}: accountable ${role(a.A)}; responsible ${a.R.map(role).join(", ")}`),
+    "**Supporting standards and artefacts.**", ...arts,
+    "**Measures.**", ...area.measures.map((x) => `- ${x}`),
+    "**Compliance and exceptions.** Deviations require a time-bound exception under the policy-exception decision right. The policy owner reviews this document at least annually.",
+  ].join("\n\n");
+}
+
+export function policyLibraryMarkdown(m: ModelState, areaIds?: string[]): string {
+  const areas = KNOWLEDGE_AREAS.filter((a) => !areaIds || areaIds.includes(a.id) || areaIds.includes(a.missionId));
+  return [`# Halvard Group · Data Policy & Standards Library`, `_Generated from model v${m.version}_`, ...areas.map((a) => policyMarkdown(m, a))].join("\n\n");
+}
+
+/* ---------- Glossary ---------- */
+
+export const nextTermStatus = (s: TermStatus): TermStatus | null => (s === "Draft" ? "In review" : s === "In review" ? "Approved" : null);
+
+/** Why a term cannot move forward yet (approval needs an owner, a steward and a definition). */
+export function termBlockers(t: GlossaryTerm): string[] {
+  const b: string[] = [];
+  if (t.status === "In review") {
+    if (!t.ownerRoleId) b.push("Needs an owner before approval");
+    if (!t.stewardRoleId) b.push("Needs a steward before approval");
+    if (t.definition.trim().length < 20) b.push("Definition too short");
+  }
+  return b;
+}
+
+export const termOverdue = (t: GlossaryTerm, now = Date.now()) => t.status === "Approved" && Date.parse(t.reviewDue) < now;
+
+export function glossaryStats(m: ModelState, now = Date.now()) {
+  const by = (s: TermStatus) => m.terms.filter((t) => t.status === s).length;
+  const approvedCdes = new Set(m.terms.filter((t) => t.status === "Approved").flatMap((t) => t.cdeIds));
+  return {
+    total: m.terms.length, draft: by("Draft"), review: by("In review"), approved: by("Approved"), deprecated: by("Deprecated"),
+    overdue: m.terms.filter((t) => termOverdue(t, now)).length,
+    cdeLinkedPct: m.cdes.length ? Math.round((m.cdes.filter((c) => approvedCdes.has(c.id)).length / m.cdes.length) * 100) : 0,
+  };
+}
+
+/* ---------- Lineage ---------- */
+
+/** Flows that carry a CDE, upstream to downstream. */
+export const flowsForCde = (m: ModelState, cdeId: string): DataFlow[] => m.flows.filter((f) => f.cdeIds.includes(cdeId));
+
+/** Systems on the lineage path of a CDE. */
+export function lineagePath(m: ModelState, cdeId: string): Set<string> {
+  const s = new Set<string>();
+  for (const f of flowsForCde(m, cdeId)) { s.add(f.from); s.add(f.to); }
+  return s;
+}
+
+const sysName = (m: ModelState, id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+
+/* ---------- Catalogue, lineage and operations checks ---------- */
+
+export function catalogWeaknesses(m: ModelState, now = Date.now()): Omit<Weakness, "id">[] {
+  const out: Omit<Weakness, "id">[] = [];
+  const terms = m.terms ?? [];
+  for (const t of terms) {
+    if (t.status === "Approved" && !t.ownerRoleId)
+      out.push({ category: "Metadata", severity: "high", title: `Approved term "${t.name}" has no owner`, evidence: "The definition was approved but nobody is accountable for it.", impact: "Definitions drift without an owner; reports interpret the same term differently.", fix: "Assign an owner role to the term.", link: { to: "/catalog", tab: "glossary" } });
+    if (termOverdue(t, now))
+      out.push({ category: "Metadata", severity: "low", title: `Glossary term "${t.name}" is past its review date`, evidence: `Review was due ${t.reviewDue}.`, impact: "Stale definitions undermine trust in the glossary.", fix: "Have the owner re-confirm or update the definition.", link: { to: "/catalog", tab: "glossary" } });
+    if (t.status === "Deprecated" && t.cdeIds.length)
+      out.push({ category: "Metadata", severity: "medium", title: `Deprecated term "${t.name}" is still linked to CDEs`, evidence: `${t.cdeIds.length} CDE(s) still point to a retired definition.`, impact: "Reports may be built on a definition the business has withdrawn.", fix: "Relink the CDEs to the replacement term.", link: { to: "/catalog", tab: "glossary" } });
+  }
+  for (const f of m.flows ?? []) {
+    if (f.mode === "Manual" && !f.controlled && f.cdeIds.length)
+      out.push({ category: "Lineage", severity: "high", title: `Manual, uncontrolled flow ${sysName(m, f.from)} → ${sysName(m, f.to)}`, evidence: `Carries ${f.cdeIds.length} CDE(s) with no reconciliation control.`, impact: "Errors introduced by hand reach reports undetected.", fix: "Add a reconciliation control and plan automation of the flow.", link: { to: "/catalog", tab: "lineage" } });
+  }
+  for (const s of m.systems ?? []) {
+    if (!s.custodianRoleId)
+      out.push({ category: "Storage & Operations", severity: "medium", title: `System "${s.name}" has no custodian`, evidence: `${s.layer} system (${s.tech}) without technical custody.`, impact: "Nobody is responsible for availability, access and recovery of the data.", fix: "Assign a custodian role.", link: { to: "/catalog", tab: "systems" } });
+    if (!s.recoveryTested && (s.classification === "Restricted" || s.classification === "Confidential"))
+      out.push({ category: "Storage & Operations", severity: "medium", title: `Recovery of "${s.name}" not tested`, evidence: `${s.classification} data with no restore test in the last 12 months.`, impact: "An outage could cause permanent loss of sensitive data.", fix: "Schedule and evidence a restore test.", link: { to: "/catalog", tab: "systems" } });
+  }
+  return out;
+}
+
+export const daysUntil = (iso: string, now = Date.now()) => Math.round((Date.parse(iso) - now) / DAY);
