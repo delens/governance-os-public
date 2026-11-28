@@ -1,0 +1,376 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CommitInput, PageHeader, RagDot, RoleSelect, SevBadge, tabSearch } from "@/components/gov/ui";
+import { Sparkline } from "@/components/gov/charts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
+import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
+import { getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
+import type { AiDataset, Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
+import { DQ_DIMENSIONS } from "@/domain/types";
+import { BIAS_DISCLAIMER, biasScreen, cdesWithoutRule, DI_THRESHOLD, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
+
+export const Route = createFileRoute("/configure")({
+  validateSearch: tabSearch,
+  head: () => ({ meta: [
+    { title: "Controls & KPIs · Governance OS" },
+    { name: "description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
+    { property: "og:title", content: "Controls & KPIs · Governance OS" },
+    { property: "og:description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
+  ] }),
+  component: Configure,
+});
+
+const TABS = ["workflows", "rules", "controls", "kpis"] as const;
+
+function Configure() {
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "workflows";
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Controls & KPIs" desc="Turn the design into operating procedures: workflows with SLAs and escalation, a DQ rule library linked to CDEs, the control framework and KPIs." />
+      <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
+        <TabsList>
+          <TabsTrigger value="workflows">Workflows</TabsTrigger>
+          <TabsTrigger value="rules">DQ rules</TabsTrigger>
+          <TabsTrigger value="controls">Controls</TabsTrigger>
+          <TabsTrigger value="kpis">KPIs</TabsTrigger>
+        </TabsList>
+        <TabsContent value="workflows"><WorkflowsTab /></TabsContent>
+        <TabsContent value="rules"><RulesTab /></TabsContent>
+        <TabsContent value="controls"><ControlsTab /></TabsContent>
+        <TabsContent value="kpis"><KpisTab /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/* ---------- Workflows ---------- */
+
+function WorkflowsTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [sel, setSel] = useState(m.workflows[0]?.id ?? "");
+  const wf = m.workflows.find((w) => w.id === sel) ?? m.workflows[0];
+  if (!wf) return <p className="text-sm text-muted-foreground">No workflows.</p>;
+  const proc = m.processes.find((p) => p.id === wf.processId);
+  const warnings = workflowWarnings(m, wf);
+  const tot = totalSla(wf);
+  const updWf = (fn: (w: Workflow) => void) => edit((x) => { const t = x.workflows.find((w) => w.id === wf.id); if (t) fn(t); });
+  const updStep = (sid: string, fn: (s: WorkflowStep) => void) => updWf((w) => { const s = w.steps.find((y) => y.id === sid); if (s) fn(s); });
+  const move = (i: number, d: -1 | 1) => updWf((w) => { const j = i + d; if (j < 0 || j >= w.steps.length) return; [w.steps[i], w.steps[j]] = [w.steps[j]!, w.steps[i]!]; });
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <Card className="self-start">
+        <CardContent className="p-2">
+          {m.workflows.map((w) => {
+            const ws = workflowWarnings(m, w);
+            const worst = ws.some((x) => x.severity === "critical") ? "red" : ws.some((x) => x.severity === "high") ? "amber" : ws.length ? "amber" : "green";
+            return (
+              <button key={w.id} type="button" onClick={() => setSel(w.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted", w.id === wf.id && "bg-muted font-medium")}>
+                <RagDot rag={worst} /><span className="flex-1 truncate">{w.name}</span>{ws.length > 0 && <span className="font-mono text-xs text-muted-foreground">{ws.length}</span>}
+              </button>
+            );
+          })}
+        </CardContent>
+      </Card>
+      <div className="space-y-4">
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="text-sm">{wf.name}</CardTitle>
+              <div className="text-xs text-muted-foreground">{proc?.name}{proc?.regulatory && " · compliance-critical process"}</div>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <span>End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && <span className="text-muted-foreground"> / {COMPLIANCE_WINDOW_HOURS}h window</span>}</span>
+              <Button size="sm" onClick={() => updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: "r-hodg", slaHours: 24, escalationRoleId: "r-cdo", escalateAfterHours: 36 }); })}><Plus className="h-4 w-4" />Add step</Button>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-x-auto pb-4">
+            <div className="flex min-w-max items-stretch gap-1">
+              {wf.steps.map((s, i) => {
+                const role = getRole(m, s.roleId);
+                const stepWarn = warnings.filter((w) => w.stepId === s.id);
+                const bad = stepWarn.some((w) => w.severity === "critical" || w.severity === "high");
+                return (
+                  <div key={s.id} className="flex items-center gap-1">
+                    <div className={cn("w-60 space-y-2 rounded-lg border bg-card p-3", bad && "border-destructive/60", isVacant(role) && "border-2 border-dashed border-destructive")}>
+                      <div className="flex items-center gap-1">
+                        <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
+                        <CommitInput value={s.name} className="h-7 flex-1 font-medium" onCommit={(v) => updStep(s.id, (t) => { t.name = v || t.name; })} />
+                      </div>
+                      <div><Label className="text-[11px] text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div><Label className="text-[11px] text-muted-foreground">SLA (h)</Label><CommitInput type="number" min={1} value={s.slaHours} onCommit={(v) => updStep(s.id, (t) => { t.slaHours = Math.max(1, Number(v) || 1); })} /></div>
+                        <div><Label className="text-[11px] text-muted-foreground">Escalate after (h)</Label><CommitInput type="number" min={1} value={s.escalateAfterHours ?? ""} placeholder="—" onCommit={(v) => updStep(s.id, (t) => { if (v) t.escalateAfterHours = Math.max(1, Number(v) || 1); else delete t.escalateAfterHours; })} /></div>
+                      </div>
+                      <div><Label className="text-[11px] text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
+                      {stepWarn.map((w, k) => <div key={k} className="flex items-start gap-1 text-[11px]"><SevBadge s={w.severity} /><span className="text-muted-foreground">{w.kind.replace("_", " ")}</span></div>)}
+                      <div className="flex justify-end gap-0.5">
+                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)} title="Move earlier"><ArrowUp className="h-3 w-3 -rotate-90" /></Button>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === wf.steps.length - 1} onClick={() => move(i, 1)} title="Move later"><ArrowDown className="h-3 w-3 -rotate-90" /></Button>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={wf.steps.length <= 1} onClick={() => updWf((w) => { w.steps = w.steps.filter((y) => y.id !== s.id); })} title="Remove step"><Trash2 className="h-3 w-3" /></Button>
+                      </div>
+                    </div>
+                    {i < wf.steps.length - 1 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Workflow checks ({warnings.length})</CardTitle></CardHeader>
+          <CardContent className="space-y-1.5">
+            {warnings.length === 0 && <p className="text-sm text-muted-foreground">No issues: every step has an owner, an escalation path and SLAs within the compliance window.</p>}
+            {warnings.map((w, k) => <div key={k} className="flex items-center gap-2 text-sm"><SevBadge s={w.severity} /><span>{w.message}</span></div>)}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Controls ---------- */
+
+function ControlsTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const upd = (id: string, fn: (c: Control) => void) => edit((x) => { const t = x.controls.find((c) => c.id === id); if (t) fn(t); });
+  return (
+    <div className="space-y-4">
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-sm">Control framework ({m.controls.length})</CardTitle>
+        <Button size="sm" onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: "r-hodg", linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add control</Button>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead /></TableRow></TableHeader>
+          <TableBody>
+            {m.controls.map((c) => (
+              <TableRow key={c.id}>
+                <TableCell><CommitInput value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></TableCell>
+                <TableCell>
+                  <Select value={c.type} onValueChange={(v) => upd(c.id, (t) => { t.type = v as Control["type"]; })}>
+                    <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="preventive">Preventive</SelectItem><SelectItem value="detective">Detective</SelectItem><SelectItem value="corrective">Corrective</SelectItem></SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell><CommitInput className="w-32" value={c.frequency} onCommit={(v) => upd(c.id, (t) => { t.frequency = v; })} /></TableCell>
+                <TableCell><RoleSelect m={m} value={c.ownerRoleId} className={isVacant(getRole(m, c.ownerRoleId)) ? "border-destructive" : undefined} onChange={(v) => v && upd(c.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
+                <TableCell>
+                  <Select value={c.linkedProcessId} onValueChange={(v) => upd(c.id, (t) => { t.linkedProcessId = v; })}>
+                    <SelectTrigger className="h-8 w-48 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <div className="mt-3 flex gap-2 text-xs text-muted-foreground">
+          <Badge variant="outline">{m.controls.filter((c) => c.type === "preventive").length} preventive</Badge>
+          <Badge variant="outline">{m.controls.filter((c) => c.type === "detective").length} detective</Badge>
+          <Badge variant="outline">{m.controls.filter((c) => c.type === "corrective").length} corrective</Badge>
+          {m.processes.filter((p) => !m.controls.some((c) => c.linkedProcessId === p.id)).map((p) => <Badge key={p.id} variant="destructive">No control on {p.name}</Badge>)}
+        </div>
+      </CardContent>
+    </Card>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <OwnershipPanel />
+      <BiasPanel />
+    </div>
+    </div>
+  );
+}
+
+/* ---------- KPIs ---------- */
+
+function KpisTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle></CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {m.kpis.map((k) => (
+              <TableRow key={k.id}>
+                <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
+                <TableCell className="font-medium">{k.name}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{k.formula}</TableCell>
+                <TableCell className="font-mono text-sm">
+                  {k.metric ? <>{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></>
+                    : <CommitInput type="number" className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
+                </TableCell>
+                <TableCell><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
+                <TableCell><Sparkline values={[...k.history, kpiCurrent(m, k)]} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ---------- DQ rules ---------- */
+
+function RulesTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [dim, setDim] = useState<"all" | DQDimension>("all");
+  const upd = (id: string, fn: (r: DQRule) => void) => edit((x) => { const t = x.dqRules.find((r) => r.id === id); if (t) fn(t); });
+  const rules = dim === "all" ? m.dqRules : m.dqRules.filter((r) => r.dimension === dim);
+  const tolIssues = toleranceFindings(m);
+  const noRule = cdesWithoutRule(m);
+  const cdeName = (id: string) => m.cdes.find((c) => c.id === id)?.name ?? id;
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center gap-2 pb-2">
+          <CardTitle className="mr-auto text-sm">Rule library ({m.dqRules.length}) — inventory of validation rules</CardTitle>
+          <Select value={dim} onValueChange={(v) => setDim(v as typeof dim)}>
+            <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">All dimensions</SelectItem>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button size="sm" onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add rule</Button>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <Table>
+            <TableHeader><TableRow><TableHead /><TableHead className="min-w-56">Rule</TableHead><TableHead>Dimension</TableHead><TableHead>Threshold</TableHead><TableHead>Pass</TableHead><TableHead className="min-w-64">Linked CDEs · tolerance %</TableHead><TableHead /></TableRow></TableHeader>
+            <TableBody>
+              {rules.map((r) => {
+                const failing = r.links.some((l) => r.passRate < l.tolerance);
+                return (
+                  <TableRow key={r.id} className="align-top">
+                    <TableCell className="pt-4"><RagDot rag={!r.links.length ? "amber" : failing ? "red" : "green"} /></TableCell>
+                    <TableCell>
+                      <CommitInput value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
+                      <div className="mt-1 text-[11px] text-muted-foreground">{r.check}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1"><span className="font-mono text-[10px] text-muted-foreground">{r.id}</span></div>
+                    </TableCell>
+                    <TableCell>
+                      <Select value={r.dimension} onValueChange={(v) => upd(r.id, (t) => { t.dimension = v as DQDimension; })}>
+                        <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell><CommitInput type="number" className="w-20" min={0} max={100} value={r.threshold} onCommit={(v) => upd(r.id, (t) => { t.threshold = Math.min(100, Math.max(0, Number(v) || 0)); })} /></TableCell>
+                    <TableCell><CommitInput type="number" className={cn("w-20", failing && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = Math.min(100, Math.max(0, Number(v) || 0)); })} /></TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        {r.links.map((l) => (
+                          <div key={l.cdeId} className="flex items-center gap-1.5">
+                            <span className={cn("min-w-0 flex-1 truncate text-xs", r.passRate < l.tolerance && "text-destructive")}>{cdeName(l.cdeId)}</span>
+                            <CommitInput type="number" className={cn("w-20", l.tolerance < r.threshold && "border-warning")} min={0} max={100} value={l.tolerance} onCommit={(v) => upd(r.id, (t) => { const x = t.links.find((y) => y.cdeId === l.cdeId); if (x) x.tolerance = Math.min(100, Math.max(0, Number(v) || 0)); })} />
+                            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Unlink CDE" onClick={() => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); })}><Trash2 className="h-3.5 w-3.5" /></Button>
+                          </div>
+                        ))}
+                        <Select value="" onValueChange={(v) => upd(r.id, (t) => { if (!t.links.some((y) => y.cdeId === v)) t.links.push({ cdeId: v, tolerance: t.threshold }); })}>
+                          <SelectTrigger className="h-7 w-full text-xs text-muted-foreground"><SelectValue placeholder="+ Link CDE" /></SelectTrigger>
+                          <SelectContent>{m.cdes.filter((c) => !r.links.some((l) => l.cdeId === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                    </TableCell>
+                    <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Delete rule" onClick={() => edit((x) => { x.dqRules = x.dqRules.filter((y) => y.id !== r.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <p className="mt-3 text-[11px] text-muted-foreground">Threshold is the library default (minimum pass %). Tolerance is the value agreed with the data owner for each CDE; a tolerance below the threshold is flagged. Each rule belongs to one of the eight standard data quality dimensions.</p>
+        </CardContent>
+      </Card>
+      <div className="space-y-4 xl:self-start">
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">CDE coverage</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            <div className="flex items-baseline justify-between"><span className="text-muted-foreground">CDEs with ≥ 1 rule</span><span className="font-mono text-lg font-semibold">{ruleCoveragePct(m)}%</span></div>
+            {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-[10px] font-normal">{c.name}</Badge>)}</div></div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Tolerance consistency</CardTitle></CardHeader>
+          <CardContent className="space-y-1.5 text-xs">
+            {tolIssues.length === 0 ? <p className="text-muted-foreground">All tolerances are consistent.</p> : tolIssues.map((f, i) => (
+              <div key={i} className="rounded border border-warning/40 bg-warning/10 p-2">
+                {f.kind === "loosened" ? <><span className="font-medium">{f.cde.name}</span>: “{f.rule.name}” at {f.tolerance}% vs library {f.rule.threshold}%</>
+                  : <><span className="font-medium">{f.cde.name}</span>: {f.dimension} tolerances differ ({f.tolerances.join("% / ")}%)</>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Data controls: ownership consistency, AI bias ---------- */
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+function OwnershipPanel() {
+  const m = useModel();
+  const fs = ownershipFindings(m);
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Ownership matrix consistency</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1.5 text-xs">
+        <p className="text-muted-foreground">Each CDE should have a business data owner and a data steward from its own domain, in different roles.</p>
+        {fs.length === 0 ? <p className="text-success">Ownership matrix is consistent.</p> : fs.map((f) => (
+          <div key={f.key} className="flex items-start gap-2 rounded border p-2">
+            <SevBadge s={f.severity} />
+            <div className="min-w-0 flex-1"><div className="font-medium">{f.title}</div><div className="text-muted-foreground">{f.cdeIds.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}</div></div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BiasPanel() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const upd = (id: string, fn: (d: AiDataset) => void) => edit((x) => { const t = x.aiDatasets.find((d) => d.id === id); if (t) fn(t); });
+  const rate = (v: string) => Math.min(1, Math.max(0, Number(v) || 0));
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">AI training-data bias screen</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-xs">
+        {m.aiDatasets.map(biasScreen).map(({ ds, ratio, flagged, note }) => (
+          <div key={ds.id} className={cn("rounded-md border p-2.5", flagged && "border-warning/50 bg-warning/10")}>
+            <div className="flex items-center gap-2"><span className="font-medium">{ds.name}</span><span className={cn("ml-auto font-mono font-semibold", flagged ? "text-warning-foreground" : "text-success")}>DI {ratio ?? "n/a"}</span></div>
+            <div className="text-muted-foreground">{ds.system} · {ds.protectedAttribute} · {fmt(ds.rows)} rows</div>
+            <div className="mt-2 grid grid-cols-3 items-end gap-2">
+              <label className="space-y-0.5"><span className="text-muted-foreground">Reference group rate</span><CommitInput type="number" value={ds.privilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.privilegedRate = rate(v); })} /></label>
+              <label className="space-y-0.5"><span className="text-muted-foreground">Comparison group rate</span><CommitInput type="number" value={ds.unprivilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.unprivilegedRate = rate(v); })} /></label>
+              <label className="flex h-8 items-center gap-1.5"><input type="checkbox" checked={ds.documented} onChange={(e) => upd(ds.id, (t) => { t.documented = e.target.checked; })} />Documented</label>
+            </div>
+            <div className="mt-1.5">{note}</div>
+          </div>
+        ))}
+        <p className="rounded-md border border-dashed p-2 text-[11px] text-muted-foreground"><span className="font-semibold">Heuristic.</span> {BIAS_DISCLAIMER} Threshold {DI_THRESHOLD}.</p>
+      </CardContent>
+    </Card>
+  );
+}

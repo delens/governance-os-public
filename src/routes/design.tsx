@@ -1,0 +1,359 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Plus, Trash2, UserX } from "lucide-react";
+import { CommitInput, PageHeader, RoleSelect, tabSearch } from "@/components/gov/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { ORG_MODELS } from "@/domain/practice";
+import { checkRaciRow } from "@/domain/engine/raci";
+import { getRole, isVacant } from "@/domain/engine/helpers";
+import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role } from "@/domain/types";
+
+export const Route = createFileRoute("/design")({
+  validateSearch: tabSearch,
+  head: () => ({ meta: [
+    { title: "Operating model · Governance OS" },
+    { name: "description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
+    { property: "og:title", content: "Operating model · Governance OS" },
+    { property: "og:description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
+  ] }),
+  component: Design,
+});
+
+const TABS = ["model", "roles", "raci", "rights"] as const;
+
+function Design() {
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "model";
+  const [editRole, setEditRole] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Operating model" desc="Define who decides what: governance bodies and roles, RACI per governance process, and decision rights with escalation paths." />
+      <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
+        <TabsList>
+          <TabsTrigger value="model">Operating model</TabsTrigger>
+          <TabsTrigger value="roles">Roles</TabsTrigger>
+          <TabsTrigger value="raci">RACI</TabsTrigger>
+          <TabsTrigger value="rights">Decision rights</TabsTrigger>
+        </TabsList>
+        <TabsContent value="model"><ModelTab onEdit={setEditRole} /></TabsContent>
+        <TabsContent value="roles"><RolesTab onEdit={setEditRole} /></TabsContent>
+        <TabsContent value="raci"><RaciTab /></TabsContent>
+        <TabsContent value="rights"><RightsTab /></TabsContent>
+      </Tabs>
+      <RoleSheet roleId={editRole} onClose={() => setEditRole(null)} />
+    </div>
+  );
+}
+
+/* ---------- Operating model diagram ---------- */
+
+function RoleChip({ m, r, onEdit }: { m: ModelState; r: Role; onEdit: (id: string) => void }) {
+  const vacant = isVacant(r);
+  const noBackup = vacant && (!r.backupRoleId || isVacant(getRole(m, r.backupRoleId)));
+  return (
+    <button type="button" onClick={() => onEdit(r.id)}
+      className={cn("w-full rounded border px-2 py-1 text-left text-xs transition-colors hover:bg-muted",
+        vacant ? "border-2 border-dashed border-destructive bg-destructive/5" : "bg-background")}>
+      <div className="font-medium">{r.name}</div>
+      <div className={cn("flex items-center gap-1", vacant ? "text-destructive" : "text-muted-foreground")}>
+        {vacant ? <><UserX className="h-3 w-3" />VACANT{noBackup && " · no backup"}</> : <>{r.holder} · {r.capacity}%</>}
+      </div>
+    </button>
+  );
+}
+
+function BodyNode({ m, b, onEdit }: { m: ModelState; b: GovernanceBody; onEdit: (id: string) => void }) {
+  const children = m.bodies.filter((x) => x.parentId === b.id);
+  const roles = m.roles.filter((r) => r.bodyId === b.id);
+  return (
+    <div className="flex flex-col items-center">
+      <div className="w-56 rounded-lg border bg-card p-2.5 shadow-sm">
+        <div className="text-sm font-semibold leading-tight">{b.name}</div>
+        <div className="mb-1.5 text-[11px] text-muted-foreground">{b.cadence} · {b.members} members</div>
+        <div className="space-y-1">{roles.map((r) => <RoleChip key={r.id} m={m} r={r} onEdit={onEdit} />)}</div>
+      </div>
+      {children.length > 0 && (
+        <>
+          <div className="h-4 w-px bg-border" />
+          <div className="flex gap-4 border-t pt-4">
+            {children.map((c) => <BodyNode key={c.id} m={m} b={c} onEdit={onEdit} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
+  const vacant = m.roles.filter((r) => isVacant(r)).length;
+  const model = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated")) ?? ORG_MODELS[2]!;
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Organisation model</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">How the governance office relates to the business units. The structure below stays the same; the model changes who decides what, and how consistent the units must be.</p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Organisation model">
+            {ORG_MODELS.map((o) => {
+              const on = model.id === o.id;
+              return (
+                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => edit((x) => { x.orgModel = o.id; })}
+                  className={cn("print-keep-button flex h-full flex-col rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold">{o.name}</span>
+                    {on ? <Badge className="text-[10px]">Selected</Badge> : <span className="h-4 w-4 rounded-full border" aria-hidden />}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{o.summary}</p>
+                  <div className="mt-3 space-y-2 border-t pt-3 text-xs">
+                    <div><div className="text-[10px] font-medium uppercase tracking-wide text-success">Fits when</div><p className="mt-0.5 leading-relaxed">{o.bestWhen}</p></div>
+                    <div><div className="text-[10px] font-medium uppercase tracking-wide text-warning-foreground">Watch out</div><p className="mt-0.5 leading-relaxed">{o.watchOut}</p></div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="rounded-lg border bg-muted/40 p-4 text-xs">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for Halvard Group</div>
+            <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">{model.implications.map((i) => <li key={i}>{i}</li>)}</ul>
+          </div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardTitle className="text-sm">Governance structure</CardTitle>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><span className="h-3 w-5 rounded border-2 border-dashed border-destructive" />Vacant role ({vacant})</span>
+            <span>Click a role to edit</span>
+          </div>
+        </CardHeader>
+        <CardContent className="overflow-x-auto pb-6">
+          <div className="flex min-w-max justify-center gap-6">{roots.map((b) => <BodyNode key={b.id} m={m} b={b} onEdit={onEdit} />)}</div>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Critical data element ownership</CardTitle></CardHeader>
+        <CardContent className="overflow-x-auto">
+          <Table>
+            <TableHeader><TableRow><TableHead>CDE</TableHead><TableHead>Domain</TableHead><TableHead>Reports</TableHead><TableHead className="w-56">Owner</TableHead><TableHead className="w-56">Steward</TableHead><TableHead>Lineage</TableHead><TableHead>Certified</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {m.cdes.map((c) => {
+                const unowned = !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
+                return (
+                  <TableRow key={c.id} className={cn(unowned && "bg-destructive/5")}>
+                    <TableCell className="font-medium">{c.name}{unowned && <Badge variant="destructive" className="ml-2 text-[10px]">No owner</Badge>}</TableCell>
+                    <TableCell className="text-xs">{c.domain}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{c.regulatoryReports.join(", ")}</TableCell>
+                    <TableCell><RoleSelect m={m} value={c.ownerRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.ownerRoleId = v ?? null; })} /></TableCell>
+                    <TableCell><RoleSelect m={m} value={c.stewardRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.stewardRoleId = v ?? null; })} /></TableCell>
+                    <TableCell className={cn("font-mono text-xs", c.lineageCoverage < 60 && "text-destructive")}>{c.lineageCoverage}%</TableCell>
+                    <TableCell><Switch checked={c.certified} onCheckedChange={(v) => edit((x) => { x.cdes.find((y) => y.id === c.id)!.certified = v; })} /></TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/* ---------- Role edit sheet ---------- */
+
+function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => void }) {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const r = getRole(m, roleId);
+  const upd = (fn: (r: Role) => void) => edit((x) => { const t = x.roles.find((y) => y.id === roleId); if (t) fn(t); });
+  return (
+    <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-[400px] sm:max-w-[400px]">
+        {r && (
+          <>
+            <SheetHeader><SheetTitle>{r.name}</SheetTitle><SheetDescription>{m.bodies.find((b) => b.id === r.bodyId)?.name}</SheetDescription></SheetHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-1.5"><Label>Role name</Label><CommitInput value={r.name} onCommit={(v) => upd((t) => { t.name = v || t.name; })} /></div>
+              <div className="space-y-1.5">
+                <Label>Holder</Label>
+                <CommitInput value={r.holder ?? ""} placeholder="Vacant" onCommit={(v) => upd((t) => { t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} />
+                {r.holder && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => upd((t) => { t.holder = null; t.capacity = 0; })}><UserX className="h-3 w-3" />Mark vacant</Button>}
+              </div>
+              <div className="space-y-1.5"><Label>Availability for governance ({r.capacity}%)</Label><CommitInput type="number" min={0} max={100} value={r.capacity} onCommit={(v) => upd((t) => { t.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></div>
+              <div className="space-y-1.5"><Label>Body</Label>
+                <Select value={r.bodyId} onValueChange={(v) => upd((t) => { t.bodyId = v; })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>{m.bodies.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5"><Label>Domain</Label>
+                <Select value={r.domain ?? "__none"} onValueChange={(v) => upd((t) => { if (v === "__none") delete t.domain; else t.domain = v as Domain; })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="__none">— none —</SelectItem>{DOMAINS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5"><Label>Backup role</Label>
+                <RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => upd((t) => { if (v && v !== t.id) t.backupRoleId = v; else delete t.backupRoleId; })} />
+              </div>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ---------- Roles table ---------- */
+
+function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0 }); });
+  const removeRole = (id: string) => edit((x) => {
+    x.roles = x.roles.filter((r) => r.id !== id);
+    x.roles.forEach((r) => { if (r.backupRoleId === id) delete r.backupRoleId; });
+    Object.values(x.raci).forEach((row) => { delete row[id]; });
+    x.cdes.forEach((c) => { if (c.ownerRoleId === id) c.ownerRoleId = null; if (c.stewardRoleId === id) c.stewardRoleId = null; });
+  });
+  const inUse = (id: string) => m.workflows.some((w) => w.steps.some((s) => s.roleId === id || s.escalationRoleId === id)) || m.decisionRights.some((d) => d.ownerRoleId === id || d.escalationRoleId === id) || m.controls.some((c) => c.ownerRoleId === id);
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-sm">Roles ({m.roles.length})</CardTitle>
+        <Button size="sm" onClick={addRole}><Plus className="h-4 w-4" />Add role</Button>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+          <TableBody>
+            {m.roles.map((r) => {
+              const vacant = isVacant(r);
+              const backupOk = r.backupRoleId && !isVacant(getRole(m, r.backupRoleId));
+              return (
+                <TableRow key={r.id}>
+                  <TableCell><button className="font-medium hover:underline" onClick={() => onEdit(r.id)}>{r.name}</button></TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{m.bodies.find((b) => b.id === r.bodyId)?.name}</TableCell>
+                  <TableCell><CommitInput className="w-36" value={r.holder ?? ""} placeholder="VACANT" onCommit={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} /></TableCell>
+                  <TableCell className="text-xs">{r.domain ?? "—"}</TableCell>
+                  <TableCell><CommitInput type="number" className="w-20" value={r.capacity} onCommit={(v) => edit((x) => { x.roles.find((y) => y.id === r.id)!.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></TableCell>
+                  <TableCell><RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; if (v && v !== r.id) t.backupRoleId = v; else delete t.backupRoleId; })} /></TableCell>
+                  <TableCell>
+                    {vacant ? <Badge variant="destructive" className="text-[10px]">{backupOk ? "Vacant · backup" : "Vacant · no backup"}</Badge>
+                      : r.capacity < 50 ? <Badge variant="outline" className="border-warning text-[10px]">Low capacity</Badge>
+                      : !r.backupRoleId ? <Badge variant="outline" className="text-[10px]">No backup</Badge>
+                      : <Badge variant="secondary" className="text-[10px]">OK</Badge>}
+                  </TableCell>
+                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" disabled={inUse(r.id)} title={inUse(r.id) ? "Used in workflows, decision rights or controls" : "Remove role"} onClick={() => removeRole(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ---------- RACI grid ---------- */
+
+const RACI_CLS: Record<string, string> = { R: "bg-chart-3 text-white", A: "bg-primary text-primary-foreground", C: "bg-chart-2/40", I: "bg-muted text-muted-foreground" };
+
+function RaciTab() {
+  const m = useModel();
+  const cycle = useGov((s) => s.cycleRaci);
+  const checks = useMemo(() => Object.fromEntries(m.processes.map((p) => [p.id, checkRaciRow(m, p.id)])), [m]);
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+        <CardTitle className="text-sm">RACI matrix — click a cell to cycle R → A → C → I → blank</CardTitle>
+        <div className="flex gap-1.5 text-[11px]">{(["R", "A", "C", "I"] as const).map((k) => <span key={k} className={cn("rounded px-1.5 py-0.5 font-mono", RACI_CLS[k])}>{k}</span>)}<span className="text-muted-foreground">Exactly one A and at least one filled R per process</span></div>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <table className="text-xs">
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 min-w-48 bg-card p-1 text-left font-medium">Process</th>
+              <th className="min-w-28 p-1 text-left font-medium">Validation</th>
+              {m.roles.map((r) => (
+                <th key={r.id} className="h-36 w-9 p-0 align-bottom font-normal">
+                  <div className={cn("mx-auto w-5 whitespace-nowrap [writing-mode:vertical-rl] rotate-180", isVacant(r) && "text-destructive")}>{r.name}{isVacant(r) && " (vacant)"}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {m.processes.map((p) => {
+              const c = checks[p.id]!;
+              return (
+                <tr key={p.id} className="border-t">
+                  <td className="sticky left-0 z-10 bg-card p-1.5"><div className="font-medium">{p.name}</div>{p.regulatory && <div className="text-[10px] text-muted-foreground">Compliance-critical</div>}</td>
+                  <td className="p-1">
+                    {c.issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge>
+                      : <div className="flex flex-col gap-0.5">{c.issues.map((i) => <Badge key={i} variant="destructive" className="w-fit text-[10px]">{i}</Badge>)}</div>}
+                  </td>
+                  {m.roles.map((r) => {
+                    const v = m.raci[p.id]?.[r.id] ?? null;
+                    return (
+                      <td key={r.id} className="p-0.5 text-center">
+                        <button type="button" onClick={() => cycle(p.id, r.id)} aria-label={`${p.name} / ${r.name}: ${v ?? "blank"}`}
+                          className={cn("h-7 w-7 rounded border font-mono font-semibold transition-colors hover:ring-2 hover:ring-ring/40", v ? RACI_CLS[v] : "bg-background")}>{v ?? ""}</button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ---------- Decision rights ---------- */
+
+function RightsTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const upd = (id: string, fn: (d: ModelState["decisionRights"][number]) => void) => edit((x) => { const t = x.decisionRights.find((d) => d.id === id); if (t) fn(t); });
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-sm">Decision rights</CardTitle>
+        <Button size="sm" onClick={() => edit((x) => { x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: "r-hodg", escalationRoleId: "r-cdo", threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
+      </CardHeader>
+      <CardContent className="overflow-x-auto">
+        <Table>
+          <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>
+          <TableBody>
+            {m.decisionRights.map((d) => {
+              const ownerVacant = isVacant(getRole(m, d.ownerRoleId));
+              return (
+                <TableRow key={d.id}>
+                  <TableCell><CommitInput value={d.decision} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></TableCell>
+                  <TableCell><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
+                  <TableCell><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
+                  <TableCell><CommitInput value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
+                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== d.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
