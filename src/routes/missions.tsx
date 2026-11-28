@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { controlsForMission, kpisForMission } from "@/domain/engine/links";
+import { kpiCurrent } from "@/domain/engine/metrics";
 import { useMemo, useState, type ReactNode } from "react";
 import { Calculator, FileDown, PencilLine, Printer } from "lucide-react";
 import { PageHeader, Stat } from "@/components/gov/ui";
@@ -179,7 +181,7 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
             </Section>
           </TabsContent>
           <TabsContent value="measures">
-            <Section title="Measures" desc="Live values update from the model; manual values are entered by the programme."
+            <Section title="Measures" desc="Tracked alongside the mission. They do not change the coverage score, which is 50% assessed practice, 30% approved outputs and 20% practice progress. Live values update from the model; manual values are entered by the programme."
               aside={<div className="flex gap-3 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Calculator className="h-3.5 w-3.5 text-primary" />Live</span><span className="inline-flex items-center gap-1"><PencilLine className="h-3.5 w-3.5" />Manual</span></div>}>
               <ul className="space-y-2">{measures.map((d) => { const cur = metricCurrent(m, d); const rag = metricRag(m, d); const unit = d.unit === "%" ? "%" : ` ${d.unit}`; const live = d.kind === "live"; return (
                 <li key={d.id} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-3", live ? "border-l-4 border-l-primary" : "border-dashed")}>
@@ -194,6 +196,15 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
                   </div>
                 </li>); })}</ul>
             </Section>
+                      {(() => { const ks = kpisForMission(m, mission.id); const cs = controlsForMission(m, mission.id); return (
+              <Section title="Programme KPIs and controls" desc="From Controls & KPIs. Linked by what they measure or the process they control. Not part of the coverage score."
+                aside={<div className="flex gap-2 print:hidden"><Button asChild size="sm" variant="outline"><Link to="/configure" search={{ tab: "kpis" }}>KPIs</Link></Button><Button asChild size="sm" variant="outline"><Link to="/configure" search={{ tab: "controls" }}>Controls</Link></Button></div>}>
+                {ks.length + cs.length === 0 ? <p className="text-xs text-muted-foreground">No KPI or control is linked to this mission yet. Add a live KPI or a control on a related process in Controls & KPIs.</p> : (
+                  <ul className="space-y-1.5 text-xs">
+                    {ks.map((k) => <li key={k.id} className="flex items-center justify-between gap-2 rounded border p-2"><span><Badge variant="outline" className="mr-1.5 text-[10px]">KPI</Badge>{k.name}</span><span className="font-mono">{kpiCurrent(m, k)} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span></span></li>)}
+                    {cs.map((c) => <li key={c.id} className="flex items-center justify-between gap-2 rounded border p-2"><span><Badge variant="outline" className="mr-1.5 text-[10px]">Control</Badge>{c.name}</span><span className="text-muted-foreground">{c.frequency}</span></li>)}
+                  </ul>)}
+              </Section>); })()}
           </TabsContent>
           <TabsContent value="raci" className="space-y-3">
             <Section title="Key roles"><div className="flex flex-wrap gap-1.5">{roles.map((r) => <Badge key={r} variant="secondary" className="font-normal">{r}</Badge>)}</div></Section>

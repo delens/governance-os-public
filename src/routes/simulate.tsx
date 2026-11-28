@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { SCENARIOS } from "@/domain/scenarios";
-import { defaultChoices, simulate } from "@/domain/engine/simulation";
+import { comparisonBaseline, defaultChoices, simulate } from "@/domain/engine/simulation";
 import type { RiskLevel, SimEventKind, SimulationRun } from "@/domain/types";
 import { toast } from "sonner";
 
@@ -45,6 +45,10 @@ function Simulate() {
   const [playing, setPlaying] = useState(false);
   const [token, setToken] = useState(0);
   const saved = useRef(-1);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [replay, setReplay] = useState<SimulationRun | null>(null);
+  const replayRef = useRef<HTMLDivElement>(null);
+  const openReplay = (r: SimulationRun) => { setReplay(r); setTimeout(() => replayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const sc = SCENARIOS.find((s) => s.id === scId)!;
   const started = revealed > 0;
   const result = useMemo(() => simulate(m, sc, choices), [m, sc, choices]);
@@ -62,7 +66,7 @@ function Simulate() {
   useEffect(() => {
     if (complete && saved.current !== token) {
       saved.current = token;
-      addRun({ scenarioId: sc.id, choices, result });
+      setSavedId(addRun({ scenarioId: sc.id, choices, result }));
     }
   }, [complete, token, sc.id, choices, result, addRun]);
 
@@ -73,9 +77,9 @@ function Simulate() {
     toast.success("All 5 scenarios run with default decisions", { description: "See run history below and weaknesses in Validate." });
   };
 
-  const runsForSc = m.runs.filter((r) => r.scenarioId === sc.id);
-  const current = complete ? runsForSc[runsForSc.length - 1] : undefined;
-  const prev = complete ? runsForSc[runsForSc.length - 2] : runsForSc[runsForSc.length - 1];
+  // Compare only the run just saved with an earlier run that took the same decisions.
+  const current = complete ? m.runs.find((r) => r.id === savedId && r.scenarioId === sc.id) : undefined;
+  const prev = comparisonBaseline(m.runs, current?.id);
 
   return (
     <div className="space-y-5">
@@ -187,8 +191,10 @@ function Simulate() {
         </div>
       </div>
 
+      {replay && <div ref={replayRef}><RunReplay run={replay} onClose={() => setReplay(null)} /></div>}
+
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Run history ({m.runs.length})</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Run history ({m.runs.length})</CardTitle><p className="text-xs text-muted-foreground">Click a run to see its timeline, decisions and weaknesses.</p></CardHeader>
         <CardContent className="overflow-x-auto">
           {m.runs.length === 0 ? <p className="text-sm text-muted-foreground">No runs yet.</p> : (
             <Table>
@@ -198,8 +204,8 @@ function Simulate() {
                   const s = SCENARIOS.find((x) => x.id === r.scenarioId);
                   const labels = s?.decisionPoints.map((d) => d.options.find((o) => o.id === r.choices[d.id])?.label).filter(Boolean).join(" → ");
                   return (
-                    <TableRow key={r.id}>
-                      <TableCell className="whitespace-nowrap text-xs">{new Date(r.date).toLocaleString()}</TableCell>
+                    <TableRow key={r.id} className={cn("cursor-pointer hover:bg-muted/50", replay?.id === r.id && "bg-primary/5")} onClick={() => openReplay(r)}>
+                      <TableCell className="whitespace-nowrap text-xs"><button type="button" className="underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); openReplay(r); }}>{new Date(r.date).toLocaleString()}</button></TableCell>
                       <TableCell className="text-xs"><Badge variant="outline" className="mr-1 font-mono">{s?.code}</Badge>{s?.title}</TableCell>
                       <TableCell className="font-mono text-xs">v{r.modelVersion}</TableCell>
                       <TableCell className="max-w-64 truncate text-xs text-muted-foreground" title={labels}>{labels}</TableCell>
@@ -219,12 +225,49 @@ function Simulate() {
   );
 }
 
+function RunReplay({ run, onClose }: { run: SimulationRun; onClose: () => void }) {
+  const s = SCENARIOS.find((x) => x.id === run.scenarioId);
+  const r = run.result;
+  const decisions = s?.decisionPoints.map((d) => ({ prompt: d.prompt, label: d.options.find((o) => o.id === run.choices[d.id])?.label })).filter((d) => d.label) ?? [];
+  return (
+    <Card className="border-primary/40">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
+        <div>
+          <CardTitle className="text-sm">Replay: {s?.code} {s?.title}</CardTitle>
+          <div className="text-xs text-muted-foreground">{new Date(run.date).toLocaleString()} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={r.outcome === "Resolved" ? "secondary" : "destructive"} className="text-[10px]">{r.outcome}</Badge></div>
+        </div>
+        <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
+      </CardHeader>
+      <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <ol className="relative space-y-2 border-l pl-5">
+          {r.events.map((e, i) => {
+            const K = KIND[e.kind];
+            return (
+              <li key={i}>
+                <span className={cn("absolute -left-[9px] flex h-4 w-4 items-center justify-center rounded-full bg-background", K.cls)}><K.icon className="h-3.5 w-3.5" /></span>
+                <div className="flex flex-wrap items-baseline gap-x-2"><span className="font-mono text-xs text-muted-foreground">T+{Math.round(e.t)}h</span><span className="text-xs font-semibold">{e.actor}</span></div>
+                <div className={cn("text-sm", (e.kind === "failure" || e.kind === "bottleneck") && K.cls)}>{e.action}</div>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="space-y-3 text-xs">
+          <div><div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">Decisions taken</div>
+            {decisions.length ? <ul className="space-y-1">{decisions.map((d, i) => <li key={i}><span className="text-muted-foreground">{d.prompt}</span> → <span className="font-medium">{d.label}</span></li>)}</ul> : <p className="text-muted-foreground">No decision points reached.</p>}</div>
+          {r.bottlenecks.length > 0 && <div><div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">Bottlenecks</div><ul className="list-disc space-y-0.5 pl-4">{r.bottlenecks.map((b, i) => <li key={i}>{b}</li>)}</ul></div>}
+          {r.weaknesses.length > 0 && <div><div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">Weaknesses exposed</div>{r.weaknesses.map((w) => <WeaknessRow key={w.id} w={w} />)}</div>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Compare({ prev, cur }: { prev: SimulationRun; cur: SimulationRun }) {
   const ds = cur.result.score - prev.result.score;
   const dh = cur.result.totalHours - prev.result.totalHours;
   return (
     <div className="rounded-md border bg-muted/40 p-2 text-xs">
-      <div className="mb-1 font-medium">vs previous run (model v{prev.modelVersion})</div>
+      <div className="mb-1 font-medium">vs your previous run with the same decisions (model v{prev.modelVersion})</div>
       <div className="flex gap-4">
         <span>Score <span className={cn("font-mono font-semibold", ds > 0 ? "text-success" : ds < 0 ? "text-destructive" : "")}>{ds > 0 ? "+" : ""}{ds}</span></span>
         <span>Time <span className={cn("font-mono font-semibold", dh < 0 ? "text-success" : dh > 0 ? "text-destructive" : "")}>{dh > 0 ? "+" : ""}{dh}h</span></span>
