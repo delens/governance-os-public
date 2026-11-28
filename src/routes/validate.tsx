@@ -1,0 +1,128 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Wand2 } from "lucide-react";
+import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { findWeaknesses, healthScore, SEV_ORDER } from "@/domain/engine/validation";
+import { SCENARIOS } from "@/domain/scenarios";
+import type { Severity } from "@/domain/types";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/validate")({
+  head: () => ({ meta: [
+    { title: "Validate · Governance OS" },
+    { name: "description", content: "Validate the Halvard Group governance model: weaknesses, health score and fixes." },
+    { property: "og:title", content: "Validate · Governance OS" },
+    { property: "og:description", content: "Validate the Halvard Group governance model: weaknesses, health score and fixes." },
+  ] }),
+  component: Validate,
+});
+
+const SEV_COLOR: Record<Severity, string> = { critical: "var(--destructive)", high: "oklch(0.68 0.17 45)", medium: "var(--chart-2)", low: "var(--muted-foreground)" };
+
+function Validate() {
+  const m = useModel();
+  const applyFix = useGov((s) => s.applyFix);
+  const ws = useMemo(() => findWeaknesses(m), [m]);
+  const health = healthScore(ws);
+  const [cat, setCat] = useState<string | null>(null);
+  const cats = [...new Set(ws.map((w) => w.category))];
+  const chart = cats.map((c) => ({ category: c, ...Object.fromEntries(SEV_ORDER.map((s) => [s, ws.filter((w) => w.category === c && w.severity === s).length])) }));
+  const shown = cat ? ws.filter((w) => w.category === cat) : ws;
+  const fixable = ws.filter((w) => w.autoFix);
+  const lastPerSc = SCENARIOS.map((s) => ({ s, r: [...m.runs].reverse().find((r) => r.scenarioId === s.id) }));
+
+  const applyAll = () => {
+    // Re-detect after each fix: earlier fixes can resolve or change later ones.
+    let n = 0;
+    const done = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const next = findWeaknesses(useGov.getState().model).find((w) => w.autoFix && !done.has(JSON.stringify(w.autoFix)));
+      if (!next) break;
+      done.add(JSON.stringify(next.autoFix));
+      applyFix(next.autoFix!); n++;
+    }
+    toast.success(`${n} fix${n === 1 ? "" : "es"} applied`, { description: "Remaining weaknesses need a design decision." });
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Review" desc="Automated checks across RACI, vacancies, workflows, CDE ownership and stewardship, lineage, DQ rules and tolerances, ownership consistency, AI data, DQ SLAs and maturity gaps — each with its governance impact and a fix."
+        actions={fixable.length > 0 && <Button onClick={applyAll}><Wand2 className="h-4 w-4" />Apply all simple fixes ({fixable.length})</Button>} />
+
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <Card>
+          <CardContent className="flex flex-col items-center p-5">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Model health score</div>
+            <div className="relative my-3 h-32 w-32">
+              <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--muted)" strokeWidth="3" />
+                <circle cx="18" cy="18" r="15.9" fill="none" stroke={health >= 75 ? "var(--success)" : health >= 50 ? "var(--warning)" : "var(--destructive)"} strokeWidth="3" strokeDasharray={`${health} 100`} strokeLinecap="round" />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold">{health}</div>
+            </div>
+            <div className="grid w-full grid-cols-2 gap-1.5 text-xs">
+              {SEV_ORDER.map((s) => <div key={s} className="flex items-center justify-between rounded border px-2 py-1"><SevBadge s={s} /><span className="font-mono">{ws.filter((w) => w.severity === s).length}</span></div>)}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-0"><CardTitle className="text-sm">Weaknesses by category — click a bar to filter</CardTitle></CardHeader>
+          <CardContent className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} onClick={(e) => { const c = (e as { activeLabel?: string } | null)?.activeLabel; if (c) setCat(cat === c ? null : c); }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                <XAxis dataKey="category" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip cursor={{ fill: "var(--muted)" }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                {SEV_ORDER.map((s) => <Bar key={s} dataKey={s} stackId="a" fill={SEV_COLOR[s]} className="cursor-pointer" />)}
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center gap-1.5 pb-2">
+            <CardTitle className="mr-2 text-sm">Weaknesses ({shown.length})</CardTitle>
+            <Badge variant={cat === null ? "default" : "outline"} className="cursor-pointer" onClick={() => setCat(null)}>All</Badge>
+            {cats.map((c) => <Badge key={c} variant={cat === c ? "default" : "outline"} className="cursor-pointer" onClick={() => setCat(cat === c ? null : c)}>{c}</Badge>)}
+          </CardHeader>
+          <CardContent>
+            {shown.length === 0 ? <p className="text-sm text-muted-foreground">No weaknesses. The model passes all checks.</p>
+              : SEV_ORDER.map((s) => {
+                const list = shown.filter((w) => w.severity === s);
+                if (!list.length) return null;
+                return (
+                  <div key={s} className="mb-3">
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s} ({list.length})</div>
+                    {list.map((w) => <WeaknessRow key={w.id} w={w} />)}
+                  </div>
+                );
+              })}
+          </CardContent>
+        </Card>
+        <Card className="self-start">
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Stress-test coverage</CardTitle></CardHeader>
+          <CardContent className="space-y-1.5">
+            {lastPerSc.map(({ s, r }) => (
+              <div key={s.id} className="flex items-center gap-2 text-sm">
+                <Badge variant="outline" className="font-mono">{s.code}</Badge>
+                <span className="min-w-0 flex-1 truncate text-xs">{s.title}</span>
+                {r ? <span className={cn("font-mono text-xs font-semibold", r.result.score >= 70 ? "text-success" : r.result.score >= 45 ? "text-warning-foreground" : "text-destructive")}>{r.result.score}{r.modelVersion !== m.version && <span className="ml-1 font-normal text-muted-foreground">(v{r.modelVersion})</span>}</span> : <span className="text-xs text-muted-foreground">not run</span>}
+              </div>
+            ))}
+            <p className="pt-1 text-[11px] text-muted-foreground">Scores marked with an older model version are stale — re-run in Simulate after applying fixes.</p>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

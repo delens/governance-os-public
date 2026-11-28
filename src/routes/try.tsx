@@ -1,0 +1,137 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import { PublicShell } from "@/components/gov/PublicShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { CONFIDENCE, DIAGNOSTIC, type Confidence } from "@/domain/diagnostic";
+import { MISSIONS } from "@/domain/missions";
+import { MATURITY_LEVELS } from "@/domain/practice";
+import { submitDiagnostic } from "@/lib/cloud/diagnostics";
+import { isCloudConfigured } from "@/lib/cloud/client";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/try")({
+  head: () => ({ meta: [
+    { title: "Free diagnostic · Governance OS" },
+    { name: "description", content: "Ten workplace situations. Pick the behaviour that is closest to what happens today. No account needed." },
+    { property: "og:title", content: "Free diagnostic · Governance OS" },
+    { property: "og:description", content: "Ten workplace situations. Pick the behaviour that is closest to what happens today. No account needed." },
+  ] }),
+  component: TryDiagnostic,
+});
+
+const QUICK = DIAGNOSTIC.filter((q) => q.inQuick);
+
+function TryDiagnostic() {
+  const navigate = useNavigate();
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [confidence, setConfidence] = useState<Record<string, Confidence>>({});
+  const [openId, setOpenId] = useState(QUICK[0]?.id ?? "");
+  const [busy, setBusy] = useState(false);
+  const current = QUICK.find((q) => q.id === openId) ?? QUICK[0];
+  const answered = QUICK.filter((q) => answers[q.id] != null).length;
+  const ready = answered === QUICK.length;
+
+  const onSubmit = async () => {
+    if (!ready) return;
+    setBusy(true);
+    const payload = { answers, notes, confidence };
+    try {
+      if (isCloudConfigured()) {
+        const shareId = await submitDiagnostic(payload);
+        sessionStorage.setItem("govos-public-diagnostic", JSON.stringify({ shareId, ...payload }));
+        await navigate({ to: "/results/$shareId", params: { shareId } });
+        return;
+      }
+      sessionStorage.setItem("govos-public-diagnostic", JSON.stringify({ shareId: "local", ...payload }));
+      await navigate({ to: "/results/$shareId", params: { shareId: "local" } });
+    } catch (err) {
+      sessionStorage.setItem("govos-public-diagnostic", JSON.stringify({ shareId: "local", ...payload }));
+      toast.message(err instanceof Error ? err.message : "The result was kept in this browser only.");
+      await navigate({ to: "/results/$shareId", params: { shareId: "local" } });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const progress = useMemo(() => `${answered} of ${QUICK.length}`, [answered]);
+
+  return (
+    <PublicShell>
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        <h1 className="text-3xl font-semibold tracking-tight">Free diagnostic</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Ten situations you would recognise at work. Pick the behaviour closest to what actually happens today. This is not a scored quiz — the result is a short list of where to start.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">{progress} answered</p>
+
+        <ol className="mt-6 grid gap-2">
+          {QUICK.map((q, i) => {
+            const val = answers[q.id];
+            const active = current?.id === q.id;
+            return (
+              <li key={q.id}>
+                <button type="button" onClick={() => setOpenId(q.id)}
+                  className={cn("flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:border-primary/50", active && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                  <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs", val ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{val ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium">{q.title}</span>
+                      <Badge variant="outline" className="text-[10px]">{MISSIONS.find((x) => x.id === q.missionId)?.short}</Badge>
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{q.situation}</span>
+                  </span>
+                </button>
+                {active && current && (
+                  <div className="mt-2 space-y-3 rounded-lg border bg-card p-4">
+                    <p className="text-sm font-medium leading-relaxed">{current.situation}</p>
+                    <fieldset className="space-y-2">
+                      <legend className="sr-only">What happens today</legend>
+                      {current.levels.map((label, idx) => {
+                        const n = idx + 1;
+                        const on = (answers[current.id] ?? 0) === n;
+                        return (
+                          <label key={n} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm leading-relaxed hover:border-primary/50", on && "border-primary bg-primary/5")}>
+                            <input type="radio" className="mt-1" name={current.id} checked={on} onChange={() => setAnswers((a) => ({ ...a, [current.id]: n }))} />
+                            <span>
+                              <span className="block text-xs font-medium text-muted-foreground">{MATURITY_LEVELS[idx]!.name}</span>
+                              {label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                    <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
+                      <div>
+                        <div className="mb-1 text-xs font-medium text-muted-foreground">Notes or evidence (optional)</div>
+                        <Textarea className="min-h-20 text-sm" value={notes[current.id] ?? ""} placeholder="A policy, a ticket, a meeting — whatever would help a colleague see why you chose this."
+                          onChange={(e) => setNotes((n) => ({ ...n, [current.id]: e.target.value }))} />
+                      </div>
+                      <div>
+                        <div className="mb-1 text-xs font-medium text-muted-foreground">How sure are you?</div>
+                        <Select value={confidence[current.id] ?? ""} onValueChange={(v) => setConfidence((c) => ({ ...c, [current.id]: v as Confidence }))}>
+                          <SelectTrigger className="h-9" aria-label="Confidence"><SelectValue placeholder="Optional" /></SelectTrigger>
+                          <SelectContent>{CONFIDENCE.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-8 flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">{ready ? "Ready when you are." : `Answer the remaining ${QUICK.length - answered} to see your report.`}</p>
+          <Button disabled={!ready || busy} onClick={() => void onSubmit()}>{busy ? "Saving…" : "See my report"}</Button>
+        </div>
+      </div>
+    </PublicShell>
+  );
+}
