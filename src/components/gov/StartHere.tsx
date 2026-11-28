@@ -47,27 +47,26 @@ export function ModeChooser() {
     }
   };
 
-  const options = [
-    { id: "demo" as const, active: !own, icon: FlaskConical, title: "Try the demo company", body: "Halvard Group is a made-up manufacturer and distributor, pre-filled with typical gaps. Best for a first look.", cta: "Load the demo" },
-    { id: "own" as const, active: own, icon: Sparkles, title: "Start my own", body: "An empty model for your company. Answer the diagnostic first, then fill in the rest as you go.", cta: "Start my own" },
-  ];
+  const [editingNames, setEditingNames] = useState(false);
+  const m = useModel();
+  const showNames = editingNames || (own && !m.orgName);
+  const target = own ? "demo" : "own";
 
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-2">
-        {options.map((o) => (
-          <Card key={o.id} className={cn("shadow-none", o.active && "border-primary ring-1 ring-primary")}>
-            <CardContent className="flex h-full flex-col gap-2 p-4">
-              <div className="flex items-center gap-2">
-                <o.icon className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold">{o.title}</span>
-                {o.active && <span className="ml-auto rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-primary-foreground">You are here</span>}
-              </div>
-              <p className="flex-1 text-sm text-muted-foreground">{o.body}</p>
-              {!o.active && <Button variant="outline" size="sm" className="self-start" onClick={() => setPending(o.id)}>{o.cta}</Button>}
-            </CardContent>
-          </Card>
-        ))}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-card px-3 py-2 text-sm">
+          {own ? <Sparkles className="h-4 w-4 text-primary" /> : <FlaskConical className="h-4 w-4 text-primary" />}
+          <span className="min-w-0">
+            Working on <span className="font-semibold">{companyLabel(m)}</span>
+            <span className="text-muted-foreground"> · {own ? "your own model" : "demo company, made up and pre-filled with typical gaps"} · {officeLabel(m)}</span>
+          </span>
+          <span className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start my own"}</Button>
+          </span>
+        </div>
+        {showNames && <CompanyDetails />}
       </div>
       <AlertDialog open={pending !== null} onOpenChange={(v) => { if (!v) setPending(null); }}>
         <AlertDialogContent>
@@ -113,11 +112,11 @@ export function CompanyDetails() {
   );
 }
 
-/** What the app is, the three steps, a checklist with progress, and the next recommended step. */
-export function StartHere() {
+export interface Gap { to: string; label: string; why: string }
+
+/** Everything above the fold: the workspace bar and one card saying what to do next. */
+export function StartHereTop({ gap }: { gap?: Gap | null }) {
   const m = useModel();
-  const own = useIsOwn();
-  const [editingNames, setEditingNames] = useState(false);
   const visited = useVisited();
   const j = computeJourney(m, visited);
   const { plan } = useAuth();
@@ -127,8 +126,61 @@ export function StartHere() {
   const lockedAhead = !next && j.steps.some((s) => !s.done);
 
   return (
-    <section aria-label="Start here" className="space-y-4">
+    <section aria-label="Start here" className="space-y-3">
       <PendingDiagnosticCard />
+      <ModeChooser />
+      {gap ? (
+        <Card className="border-primary/40 bg-primary/5 shadow-sm">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="min-w-0 max-w-2xl">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Biggest gap to close</div>
+              <div className="mt-0.5 text-lg font-semibold leading-snug">{gap.label}</div>
+              <div className="mt-0.5 text-sm text-muted-foreground">{gap.why}</div>
+              {next && <div className="mt-1 text-xs text-muted-foreground">Next on your checklist: <Link to={next.to} className="font-medium text-foreground underline-offset-2 hover:underline">{next.title}</Link></div>}
+            </div>
+            <Button asChild size="lg"><Link to={gap.to}>Go <ArrowRight className="h-4 w-4" /></Link></Button>
+          </CardContent>
+        </Card>
+      ) : next ? (
+        <Card className="border-primary/40 bg-primary/5 shadow-sm">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="min-w-0 max-w-2xl">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Your next step</div>
+              <div className="mt-0.5 text-lg font-semibold leading-snug">{next.title}</div>
+              <div className="mt-0.5 text-sm text-muted-foreground">You get: {next.makes}. {next.status}.</div>
+            </div>
+            <Button asChild size="lg"><Link to={next.to}>{next.cta} <ArrowRight className="h-4 w-4" /></Link></Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {!gap && lockedAhead && (
+        <Card className="shadow-none">
+          <CardContent className="flex flex-wrap items-center gap-2 p-4 text-sm">
+            <Lock className="h-4 w-4 text-muted-foreground" />
+            <span>The next steps (design, stress-test, roadmap) are part of Pro. You can try all of them on the demo company without an account.</span>
+          </CardContent>
+        </Card>
+      )}
+      {!gap && !next && !lockedAhead && (
+        <Card className="border-success/40 bg-success/10 shadow-none">
+          <CardContent className="p-4 text-sm"><span className="font-semibold">All six steps done.</span> Keep improving: open Review to see what is still weak.</CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
+
+/** What the app is, the three steps and the checklist with progress. */
+export function StartHereBottom() {
+  const m = useModel();
+  const visited = useVisited();
+  const j = computeJourney(m, visited);
+  const { plan } = useAuth();
+  const allowed = (to: string) => { const f = featureForPath(to); return f === null || canUse(plan, f); };
+  const next = j.next && allowed(j.next.to) ? j.next : j.steps.find((s) => !s.done && allowed(s.to)) ?? null;
+
+  return (
+    <section aria-label="Your checklist" className="space-y-4">
       <p className="max-w-3xl text-base">{VALUE_LINE}</p>
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -149,48 +201,6 @@ export function StartHere() {
             </Card>
           );
         })}
-      </div>
-
-      {next && (
-        <Card className="border-primary/40 bg-primary/5 shadow-sm">
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="min-w-0 max-w-2xl">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Your next step</div>
-              <div className="mt-1 text-lg font-semibold leading-snug">{next.title}</div>
-              <div className="mt-1 text-sm text-muted-foreground">You get: {next.makes}. {next.status}.</div>
-            </div>
-            <Button asChild size="lg"><Link to={next.to}>{next.cta} <ArrowRight className="h-4 w-4" /></Link></Button>
-          </CardContent>
-        </Card>
-      )}
-      {lockedAhead && (
-        <Card className="shadow-none">
-          <CardContent className="flex flex-wrap items-center gap-2 p-4 text-sm">
-            <Lock className="h-4 w-4 text-muted-foreground" />
-            <span>The next steps (design, stress-test, roadmap) are part of Pro. You can try all of them on the demo company without an account.</span>
-          </CardContent>
-        </Card>
-      )}
-      {!next && !lockedAhead && (
-        <Card className="border-success/40 bg-success/10 shadow-none">
-          <CardContent className="p-4 text-sm"><span className="font-semibold">All six steps done.</span> Keep improving: open Review to see what is still weak.</CardContent>
-        </Card>
-      )}
-
-      <div className="space-y-2">
-        <h2 className="text-sm font-semibold">Which company are you working on?</h2>
-        <ModeChooser />
-        {editingNames || (own && !m.orgName) ? (
-          <div className="space-y-1">
-            <CompanyDetails />
-            {editingNames && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditingNames(false)}>Done</Button>}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>Company: <span className="font-medium text-foreground">{companyLabel(m)}</span> · Data governance team: <span className="font-medium text-foreground">{officeLabel(m)}</span></span>
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditingNames(true)}>Edit names</Button>
-          </div>
-        )}
       </div>
 
       <Card className="shadow-none">

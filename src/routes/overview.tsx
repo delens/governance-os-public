@@ -3,11 +3,12 @@ import { useMemo } from "react";
 import { Progress } from "@/components/ui/progress";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { cn } from "@/lib/utils";
-import { ArrowRight, BookOpen, ClipboardCheck } from "lucide-react";
+import { BookOpen, ClipboardCheck } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat, WeaknessRow } from "@/components/gov/ui";
 import { EmptyState, Term } from "@/components/gov/help";
-import { StartHere } from "@/components/gov/StartHere";
+import { StartHereBottom, StartHereTop } from "@/components/gov/StartHere";
 import { ProBadge } from "@/components/gov/ProBadge";
+import { aiRuleGaps, aiRulesCoverage } from "@/domain/engine/ai-rules";
 import { MaturityRadar } from "@/components/gov/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,15 +68,24 @@ function Overview() {
     <div className="space-y-5">
       <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`} />
 
-      <StartHere />
+      <StartHereTop gap={own && answered === 0 ? null : next} />
 
       {own && answered === 0 ? (
+        <>
+        <StartHereBottom />
         <EmptyState
           title="Your dashboard fills in after the diagnostic"
           body="Answer a few short situations about how things work today. Scores, weak spots and a plan appear here as you go."
           action={<Button asChild size="lg"><Link to="/assess"><ClipboardCheck className="h-4 w-4" />Start the diagnostic</Link></Button>}
           hint="Takes about ten minutes. Nothing is right or wrong."
         />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span>Already know where you are going?</span>
+          {([["/design", "Operating model"], ["/configure", "Controls & KPIs"], ["/ai-rules", "AI data rules"], ["/simulate", "Stress-test"]] as const).map(([to, label]) => (
+            <Link key={to} to={to} className="inline-flex items-center text-foreground underline-offset-2 hover:underline">{label}<ProBadge to={to} /></Link>
+          ))}
+        </div>
+        </>
       ) : (
       <>
       <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">How you are doing</h2>
@@ -87,18 +97,9 @@ function Overview() {
         <Stat label="Last simulation" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
 
-      {!own && <StarterDiagnostic />}
+      <StartHereBottom />
 
-      <Card className="border-primary/40 bg-primary/5 shadow-sm">
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="min-w-0 max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Biggest gap to close</div>
-            <div className="mt-1 text-lg font-semibold leading-snug">{next.label}</div>
-            <div className="mt-1 text-sm text-muted-foreground">{next.why}</div>
-          </div>
-          <Button asChild size="lg"><Link to={next.to}>Go <ArrowRight className="h-4 w-4" /></Link></Button>
-        </CardContent>
-      </Card>
+      {!own && <StarterDiagnostic />}
 
       <MissionCoverage />
 
@@ -156,6 +157,8 @@ function Overview() {
             })}
           </CardContent>
         </Card>
+        <div className="space-y-4">
+        <AiRulesCard />
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-sm">Need a hand?</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -163,10 +166,31 @@ function Overview() {
             <Button asChild variant="outline" size="sm"><Link to="/glossary"><BookOpen className="h-4 w-4" />Open the glossary</Link></Button>
           </CardContent>
         </Card>
+        </div>
       </div>
       </>
       )}
     </div>
+  );
+}
+
+function AiRulesCard() {
+  const m = useModel();
+  const rules = m.aiRules ?? [];
+  const gaps = aiRuleGaps(m);
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-1">
+        <CardTitle className="text-sm">AI data rules</CardTitle>
+        <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/ai-rules">Open →<ProBadge to="/ai-rules" /></Link></Button>
+      </CardHeader>
+      <CardContent className="space-y-1 text-sm">
+        {rules.length === 0
+          ? <p className="text-muted-foreground">No rules yet. Decide which company data AI tools may use.</p>
+          : <><p><span className="font-mono">{rules.filter((r) => r.permission !== null).length}</span> of {rules.length} sources have a decision. <span className="font-mono">{aiRulesCoverage(m)}%</span> are in good shape.</p>
+            <p className="text-muted-foreground">{gaps.length ? `${gaps.length} gap${gaps.length > 1 ? "s" : ""} to close.` : "No gaps."}</p></>}
+      </CardContent>
+    </Card>
   );
 }
 

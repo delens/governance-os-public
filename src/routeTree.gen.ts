@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AiRulesRouteImport } from './routes/ai-rules'
 import { Route as AssessRouteImport } from './routes/assess'
 import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as ChangeRouteImport } from './routes/change'
@@ -36,6 +37,11 @@ import { Route as ResultsShareIdRouteImport } from './routes/results.$shareId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiRulesRoute = AiRulesRouteImport.update({
+  id: '/ai-rules',
+  path: '/ai-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssessRoute = AssessRouteImport.update({
@@ -151,6 +157,7 @@ const ResultsShareIdRoute = ResultsShareIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
   '/change': typeof ChangeRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
   '/change': typeof ChangeRoute
@@ -202,6 +210,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
   '/change': typeof ChangeRoute
@@ -229,6 +238,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ai-rules'
     | '/assess'
     | '/catalog'
     | '/change'
@@ -254,6 +264,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ai-rules'
     | '/assess'
     | '/catalog'
     | '/change'
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ai-rules'
     | '/assess'
     | '/catalog'
     | '/change'
@@ -305,6 +317,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AiRulesRoute: typeof AiRulesRoute
   AssessRoute: typeof AssessRoute
   CatalogRoute: typeof CatalogRoute
   ChangeRoute: typeof ChangeRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-rules': {
+      id: '/ai-rules'
+      path: '/ai-rules'
+      fullPath: '/ai-rules'
+      preLoaderRoute: typeof AiRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assess': {
@@ -497,6 +517,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AiRulesRoute: AiRulesRoute,
   AssessRoute: AssessRoute,
   CatalogRoute: CatalogRoute,
   ChangeRoute: ChangeRoute,
