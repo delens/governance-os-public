@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DOMAINS, type Domain, type Workflow } from "@/domain/types";
 import { useGov, useModel } from "@/store/model";
-import { RoleSelect } from "./ui";
+import { MissionSelect, RoleSelect } from "./ui";
+import { defaultRoleIds } from "@/domain/engine/helpers";
 
 type DialogProps = { open: boolean; onClose: () => void };
 
@@ -19,8 +20,9 @@ export function NewWorkflowDialog({ open, onClose, onCreated }: DialogProps & { 
   const proc = m.processes.find((p) => p.id === pid);
   const save = () => {
     if (!proc) return;
-    const doer = m.roles[1] ?? m.roles[0];
-    const boss = m.roles[0];
+    const { owner, escalation } = defaultRoleIds(m);
+    const doer = m.roles.find((r) => r.id === owner);
+    const boss = m.roles.find((r) => r.id === escalation) ?? doer;
     if (!doer || !boss) return;
     const id = `wf-${Date.now()}`;
     const step = (n: number, name: string, roleId: string, slaHours: number, escalate: boolean): Workflow["steps"][number] => ({
@@ -51,8 +53,9 @@ export function NewWorkflowDialog({ open, onClose, onCreated }: DialogProps & { 
             <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
           </Select>
           {proc && <p className="text-xs text-muted-foreground">{proc.description}</p>}
+          {m.roles.length === 0 && <p className="text-xs text-destructive">Add a role on the Operating model page first. Every step needs someone to do it.</p>}
         </div>
-        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!proc} onClick={save}>Create workflow</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!proc || m.roles.length === 0} onClick={save}>Create workflow</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -66,9 +69,10 @@ export function NewKpiDialog({ open, onClose }: DialogProps) {
   const [unit, setUnit] = useState("%");
   const [target, setTarget] = useState("90");
   const [direction, setDirection] = useState<"higher" | "lower">("higher");
+  const [missionId, setMissionId] = useState<string | undefined>(undefined);
   const save = () => {
     edit((x) => {
-      x.kpis.push({ id: `kpi-${Date.now()}`, name: name.trim(), formula: formula.trim() || "Describe how it is calculated", target: Number(target) || 0, current: 0, unit: unit.trim() || "%", direction, history: [] });
+      x.kpis.push({ id: `kpi-${Date.now()}`, name: name.trim(), formula: formula.trim() || "Describe how it is calculated", target: Number(target) || 0, current: 0, unit: unit.trim() || "%", direction, history: [], ...(missionId ? { missionId } : {}) });
     });
     setName(""); setFormula(""); onClose();
   };
@@ -92,6 +96,8 @@ export function NewKpiDialog({ open, onClose }: DialogProps) {
               </Select>
             </div>
           </div>
+          <Label>Mission it reports to (optional)</Label>
+          <MissionSelect label="Mission" value={missionId} onChange={setMissionId} className="h-9 w-full" />
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!name.trim()} onClick={save}>Add measure</Button></DialogFooter>
       </DialogContent>

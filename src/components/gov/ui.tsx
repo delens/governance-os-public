@@ -10,6 +10,7 @@ import type { ModelState, Severity, Weakness } from "@/domain/types";
 import { useGov } from "@/store/model";
 import { PageIntro } from "./help";
 import { PAGE_GUIDE } from "@/domain/guide";
+import { MISSIONS } from "@/domain/missions";
 import { toast } from "sonner";
 
 export function PageHeader({ title, desc, actions }: { title: string; desc?: string; actions?: ReactNode }) {
@@ -95,5 +96,18 @@ export function CommitInput({ value, onCommit, type = "text", className, placeho
     <Input key={String(value)} type={type} defaultValue={value} placeholder={placeholder} min={min} max={max} className={cn("h-8 text-xs", className)}
       onBlur={(e) => { if (e.target.value !== String(value)) onCommit(e.target.value); }}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+  );
+}
+
+/** Pick the mission a measure or control reports to. "Auto" follows the live metric or the linked process. */
+export function MissionSelect({ value, autoLabel, onChange, className, label }: { value?: string | undefined; autoLabel?: string | undefined; onChange: (v: string | undefined) => void; className?: string | undefined; label: string }) {
+  return (
+    <Select value={value ?? "__auto"} onValueChange={(v) => onChange(v === "__auto" ? undefined : v)}>
+      <SelectTrigger className={cn("h-8 w-36 text-xs", className)} aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__auto">{autoLabel ? `Auto: ${autoLabel}` : "Not linked"}</SelectItem>
+        {MISSIONS.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }

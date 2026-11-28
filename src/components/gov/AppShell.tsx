@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, Download, RotateCcw, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, LogIn, LogOut, Compass, HelpCircle } from "lucide-react";
+import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, Download, RotateCcw, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, HelpCircle } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ const WORK = [
   { to: "/catalog", title: "Catalogue", icon: BookOpen },
   { to: "/dq-issues", title: "Quality", icon: AlertTriangle },
   { to: "/protect", title: "Responsible use", icon: Shield },
+  { to: "/ai-rules", title: "AI data rules", icon: Bot },
   { to: "/change", title: "Adoption", icon: Megaphone },
 ] as const;
 const PLAN = [

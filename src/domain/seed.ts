@@ -2,6 +2,8 @@ import { DIAGNOSTIC, mapLegacyAnswers } from "./diagnostic";
 import { KNOWLEDGE_AREAS } from "./knowledge";
 import { MISSIONS } from "./missions";
 import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
+import { AI_RULES } from "./seed-ai-rules";
+import { AI_CONTROL, AI_KPI } from "./engine/ai-rules";
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
 
@@ -197,6 +199,7 @@ const CONTROLS: Control[] = [
   { id: "c15", name: "Board reports only from certified datasets", type: "preventive", frequency: "Per release", ownerRoleId: "r-compliance-lead", linkedProcessId: "p-report-cert" },
   { id: "c16", name: "Disposal evidence against retention schedule", type: "detective", frequency: "Quarterly", ownerRoleId: "r-custodian", linkedProcessId: "p-retention" },
   { id: "c17", name: "Datasheet and bias record before model training", type: "preventive", frequency: "Per dataset", ownerRoleId: "r-ai-lead", linkedProcessId: "p-ai-data" },
+  structuredClone(AI_CONTROL),
 ];
 
 const KPIS: Kpi[] = [
@@ -212,6 +215,7 @@ const KPIS: Kpi[] = [
   { id: "k10", name: "% CDEs linked to an approved term", formula: "CDEs implementing an approved glossary term / total CDEs", target: 90, current: 0, unit: "%", direction: "higher", metric: "cde_term_linked", history: [20, 24, 28, 32, 36, 40] },
   { id: "k11", name: "% data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 0, unit: "%", direction: "higher", metric: "flows_controlled", history: [25, 30, 33, 38, 42, 42] },
   { id: "k12", name: "% knowledge-area artefacts approved", formula: "Approved artefacts / artefacts in the register", target: 80, current: 0, unit: "%", direction: "higher", metric: "artefacts_approved", history: [18, 22, 26, 29, 32, 34] },
+  structuredClone(AI_KPI),
 ];
 
 /**
@@ -231,8 +235,24 @@ function mapLegacyTargets(old: Record<string, number> | undefined): Record<strin
   return out;
 }
 
+/**
+ * AI data rules were added without a schema bump. A saved model without them gets the demo rules (plus their
+ * measure and review control) if it is the demo, or an empty list if it is the person's own.
+ */
+function withAiRules(old: ModelState): ModelState {
+  if (Array.isArray(old.aiRules)) return old;
+  if (old.kind === "own") return { ...old, aiRules: [] };
+  const has = (list: { id: string }[] | undefined, id: string) => (list ?? []).some((x) => x.id === id);
+  return {
+    ...old,
+    aiRules: structuredClone(AI_RULES),
+    kpis: has(old.kpis, AI_KPI.id) ? old.kpis : [...(old.kpis ?? []), structuredClone(AI_KPI)],
+    controls: has(old.controls, AI_CONTROL.id) ? old.controls : [...(old.controls ?? []), structuredClone(AI_CONTROL)],
+  };
+}
+
 export function upgradeModel(old: ModelState): ModelState {
-  if (old.schemaVersion === SCHEMA_VERSION) return old;
+  if (old.schemaVersion === SCHEMA_VERSION) return withAiRules(old);
   // A person's own model never receives demo records: keep everything they have and fill only
   // missing fields from the empty model.
   if (old.kind === "own") {
@@ -240,6 +260,7 @@ export function upgradeModel(old: ModelState): ModelState {
     return { ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions };
   }
   const seed = createSeed();
+  if (!Array.isArray(old.aiRules)) old = { ...old, aiRules: seed.aiRules };
   const mergeById = <T extends { id: string }>(cur: T[] | undefined, extra: T[]) =>
     [...(cur ?? []), ...extra.filter((x) => !(cur ?? []).some((o) => o.id === x.id))];
   // Versions before 2.0 used a different demo organisation: refresh content, keep matching answers and targets.
@@ -355,6 +376,7 @@ export function createSeed(): ModelState {
     dqIssues: [...DQ_ISSUES, ...HISTORICAL_ISSUES],
     dqRules: DQ_RULES,
     aiDatasets: AI_DATASETS,
+    aiRules: structuredClone(AI_RULES),
     terms: structuredClone(TERMS),
     systems: structuredClone(SYSTEMS),
     flows: structuredClone(FLOWS),
@@ -389,6 +411,7 @@ export function createBlankModel(): ModelState {
   m.dqIssues = [];
   m.dqRules = [];
   m.aiDatasets = [];
+  m.aiRules = [];
   m.terms = [];
   m.systems = [];
   m.flows = [];
