@@ -39,13 +39,14 @@ export function rememberedWorkspaceId(): string | null {
   return localStorage.getItem(WORKSPACE_ID_KEY);
 }
 
+/** The email shown in the app comes from the live session only; it is not read from our tables. */
 export async function loadProfile(userId: string, email?: string | null): Promise<ProfileSummary | null> {
   const sb = getSupabase();
   if (!sb) return null;
-  const { data, error } = await sb.from("profiles").select("id, email, display_name, plan").eq("id", userId).maybeSingle();
+  const { data, error } = await sb.from("profiles").select("id, display_name, plan").eq("id", userId).maybeSingle();
   if (error) throw error;
   if (!data) return { id: userId, email: email ?? null, displayName: null, plan: "free" };
-  return { id: data.id, email: data.email ?? email ?? null, displayName: data.display_name, plan: parsePlan(data.plan) };
+  return { id: data.id, email: email ?? null, displayName: data.display_name, plan: parsePlan(data.plan) };
 }
 
 export async function listWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
