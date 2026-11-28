@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { attachDiagnosticEmail, fetchDiagnostic } from "@/lib/cloud/diagnostics";
 import { modelFromAnswers } from "@/domain/engine/from-answers";
+import { readPendingDiagnostic } from "@/lib/pending-diagnostic";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/results/$shareId")({
@@ -27,10 +28,11 @@ function readLocal(): LocalSaved | null {
   if (typeof sessionStorage === "undefined") return null;
   try {
     const raw = sessionStorage.getItem("govos-public-diagnostic");
-    return raw ? JSON.parse(raw) as LocalSaved : null;
-  } catch {
-    return null;
-  }
+    if (raw) return JSON.parse(raw) as LocalSaved;
+  } catch { /* unreadable: try the saved copy */ }
+  // A new tab or a returning visit has no session copy: fall back to the saved pending diagnostic.
+  const pending = readPendingDiagnostic();
+  return pending ? { shareId: "local", answers: pending.answers, ...(pending.notes ? { notes: pending.notes } : {}), ...(pending.confidence ? { confidence: pending.confidence } : {}) } : null;
 }
 
 function ResultsPage() {
