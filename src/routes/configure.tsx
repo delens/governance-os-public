@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { CommitInput, PageHeader, RagDot, RoleSelect, SevBadge, tabSearch } from "@/components/gov/ui";
+import { CommitInput, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
+import { tabSearch } from "@/lib/gov-utils";
 import { Sparkline } from "@/components/gov/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
+import { EmptyState } from "@/components/gov/help";
+import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
 import { getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
-import type { AiDataset, Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
+import type { Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
 import { DQ_DIMENSIONS } from "@/domain/types";
-import { BIAS_DISCLAIMER, biasScreen, cdesWithoutRule, DI_THRESHOLD, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
+import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: tabSearch,
@@ -62,7 +65,14 @@ function WorkflowsTab() {
   const edit = useGov((s) => s.edit);
   const [sel, setSel] = useState(m.workflows[0]?.id ?? "");
   const wf = m.workflows.find((w) => w.id === sel) ?? m.workflows[0];
-  if (!wf) return <p className="text-sm text-muted-foreground">No workflows.</p>;
+  const [creating, setCreating] = useState(false);
+  if (!wf) return (
+    <>
+      <EmptyState title="No workflows yet" body="A workflow is the path a request takes, such as approving a new definition, with a deadline for each step."
+        action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Create a workflow</Button>} hint="You get three starter steps to edit." />
+      <NewWorkflowDialog open={creating} onClose={() => setCreating(false)} onCreated={setSel} />
+    </>
+  );
   const proc = m.processes.find((p) => p.id === wf.processId);
   const warnings = workflowWarnings(m, wf);
   const tot = totalSla(wf);
@@ -83,8 +93,10 @@ function WorkflowsTab() {
               </button>
             );
           })}
+          <Button variant="ghost" size="sm" className="mt-1 w-full justify-start text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />New workflow</Button>
         </CardContent>
       </Card>
+      <NewWorkflowDialog open={creating} onClose={() => setCreating(false)} onCreated={setSel} />
       <div className="space-y-4">
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
@@ -191,7 +203,7 @@ function ControlsTab() {
     </Card>
     <div className="grid gap-4 xl:grid-cols-2">
       <OwnershipPanel />
-      <BiasPanel />
+      <Card><CardContent className="space-y-2 p-4 text-sm"><div className="font-medium">AI training data</div><p className="text-muted-foreground">Screening of datasets used by AI systems lives on the Responsible use page, next to the ethics reviews.</p><Button asChild size="sm" variant="outline"><Link to="/protect">Open Responsible use</Link></Button></CardContent></Card>
     </div>
     </div>
   );
@@ -202,9 +214,17 @@ function ControlsTab() {
 function KpisTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
+  const [adding, setAdding] = useState(false);
+  if (m.kpis.length === 0) return (
+    <>
+      <EmptyState title="No measures yet" body="A measure is a number you track to see whether governance is working, for example the share of critical data with a named owner."
+        action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button>} />
+      <NewKpiDialog open={adding} onClose={() => setAdding(false)} />
+    </>
+  );
   return (
     <Card>
-      <CardHeader className="pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle></CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
           <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead></TableRow></TableHeader>
@@ -225,6 +245,7 @@ function KpisTab() {
           </TableBody>
         </Table>
       </CardContent>
+      <NewKpiDialog open={adding} onClose={() => setAdding(false)} />
     </Card>
   );
 }
@@ -323,7 +344,6 @@ function RulesTab() {
 
 /* ---------- Data controls: ownership consistency, AI bias ---------- */
 
-const fmt = (n: number) => n.toLocaleString("en-US");
 
 function OwnershipPanel() {
   const m = useModel();
@@ -346,31 +366,3 @@ function OwnershipPanel() {
   );
 }
 
-function BiasPanel() {
-  const m = useModel();
-  const edit = useGov((s) => s.edit);
-  const upd = (id: string, fn: (d: AiDataset) => void) => edit((x) => { const t = x.aiDatasets.find((d) => d.id === id); if (t) fn(t); });
-  const rate = (v: string) => Math.min(1, Math.max(0, Number(v) || 0));
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">AI training-data bias screen</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 text-xs">
-        {m.aiDatasets.map(biasScreen).map(({ ds, ratio, flagged, note }) => (
-          <div key={ds.id} className={cn("rounded-md border p-2.5", flagged && "border-warning/50 bg-warning/10")}>
-            <div className="flex items-center gap-2"><span className="font-medium">{ds.name}</span><span className={cn("ml-auto font-mono font-semibold", flagged ? "text-warning-foreground" : "text-success")}>DI {ratio ?? "n/a"}</span></div>
-            <div className="text-muted-foreground">{ds.system} · {ds.protectedAttribute} · {fmt(ds.rows)} rows</div>
-            <div className="mt-2 grid grid-cols-3 items-end gap-2">
-              <label className="space-y-0.5"><span className="text-muted-foreground">Reference group rate</span><CommitInput type="number" value={ds.privilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.privilegedRate = rate(v); })} /></label>
-              <label className="space-y-0.5"><span className="text-muted-foreground">Comparison group rate</span><CommitInput type="number" value={ds.unprivilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.unprivilegedRate = rate(v); })} /></label>
-              <label className="flex h-8 items-center gap-1.5"><input type="checkbox" checked={ds.documented} onChange={(e) => upd(ds.id, (t) => { t.documented = e.target.checked; })} />Documented</label>
-            </div>
-            <div className="mt-1.5">{note}</div>
-          </div>
-        ))}
-        <p className="rounded-md border border-dashed p-2 text-[11px] text-muted-foreground"><span className="font-semibold">Heuristic.</span> {BIAS_DISCLAIMER} Threshold {DI_THRESHOLD}.</p>
-      </CardContent>
-    </Card>
-  );
-}

@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowRight, Plus, Search } from "lucide-react";
-import { PageHeader, RoleSelect, Stat, tabSearch } from "@/components/gov/ui";
+import { PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
+import { tabSearch } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
+import { EmptyState } from "@/components/gov/help";
+import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type Domain, type GlossaryTerm, type TermStatus } from "@/domain/types";
 
@@ -90,7 +93,10 @@ function Glossary() {
         <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>
       </div>
       <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Lifecycle: {TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · approval requires owner, steward and a definition.</div>
-      {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
+      {m.terms.length === 0 ? (
+        <EmptyState title="No glossary terms yet" body="Write down what your key business words mean, such as active customer or net sales, so everyone uses the same definition."
+          action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add your first term</Button>} hint="Start with the words people argue about most." />
+      ) : rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
         <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Domain</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead><TableHead>Steward</TableHead><TableHead>CDEs</TableHead><TableHead>Review due</TableHead></TableRow></TableHeader>
           <TableBody>{rows.map((t) => (
             <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
@@ -161,16 +167,26 @@ function NewTerm({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 function Lineage() {
   const m = useModel();
-  const [cde, setCde] = useState<string>("cde-rev");
+  const [cde, setCde] = useState<string>(m.cdes.some((c) => c.id === "cde-rev") ? "cde-rev" : (m.cdes[0]?.id ?? ""));
+  const [addingCde, setAddingCde] = useState(false);
   const path = useMemo(() => lineagePath(m, cde), [m, cde]);
   const flows = flowsForCde(m, cde);
   const el = m.cdes.find((c) => c.id === cde);
   const term = m.terms.find((t) => t.cdeIds.includes(cde));
   const name = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  if (m.cdes.length === 0) return (
+    <>
+      <EmptyState title="No critical data elements yet" body="Add the pieces of data the business cannot run without, such as customer address or unit price. Then you can follow each one from source to report."
+        action={<Button onClick={() => setAddingCde(true)}><Plus className="h-4 w-4" />Add a critical data element</Button>} />
+      <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
+    </>
+  );
   return (
     <div className="space-y-3">
       <Card><CardContent className="flex flex-wrap items-center gap-3 p-4">
         <Label>Critical data element</Label>
+        <Button size="sm" variant="outline" className="order-last" onClick={() => setAddingCde(true)}><Plus className="h-4 w-4" />Add</Button>
+        <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
         <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{m.cdes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
         {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} · used in {el.regulatoryReports.join(", ")}</span>}
       </CardContent></Card>

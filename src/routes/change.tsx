@@ -15,7 +15,7 @@ import { Slider } from "@/components/ui/slider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useGov, useModel } from "@/store/model";
-import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, ETHICS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus, type EthicsReview, type EthicsStatus } from "@/domain/practice";
+import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus } from "@/domain/practice";
 import { roleLabel } from "@/domain/engine/helpers";
 import { metricCurrent } from "@/domain/engine/practice";
 

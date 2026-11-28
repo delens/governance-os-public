@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, Trash2, UserX } from "lucide-react";
-import { CommitInput, PageHeader, RoleSelect, tabSearch } from "@/components/gov/ui";
+import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
+import { tabSearch } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import { useGov, useModel } from "@/store/model";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow } from "@/domain/engine/raci";
 import { getRole, isVacant } from "@/domain/engine/helpers";
+import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role } from "@/domain/types";
 
 export const Route = createFileRoute("/design")({
@@ -97,6 +100,7 @@ function BodyNode({ m, b, onEdit }: { m: ModelState; b: GovernanceBody; onEdit: 
 
 function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
+  const own = m.kind === "own";
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
@@ -127,7 +131,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             })}
           </div>
           <div className="rounded-lg border bg-muted/40 p-4 text-xs">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for Halvard Group</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for {own ? "your company" : "Halvard Group"}</div>
             <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">{model.implications.map((i) => <li key={i}>{i}</li>)}</ul>
           </div>
         </CardContent>
@@ -222,13 +226,12 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0 }); });
-  const removeRole = (id: string) => edit((x) => {
-    x.roles = x.roles.filter((r) => r.id !== id);
-    x.roles.forEach((r) => { if (r.backupRoleId === id) delete r.backupRoleId; });
-    Object.values(x.raci).forEach((row) => { delete row[id]; });
-    x.cdes.forEach((c) => { if (c.ownerRoleId === id) c.ownerRoleId = null; if (c.stewardRoleId === id) c.stewardRoleId = null; });
-  });
-  const inUse = (id: string) => m.workflows.some((w) => w.steps.some((s) => s.roleId === id || s.escalationRoleId === id)) || m.decisionRights.some((d) => d.ownerRoleId === id || d.escalationRoleId === id) || m.controls.some((c) => c.ownerRoleId === id);
+  const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
+  const tryRemove = (id: string, name: string) => {
+    const refs = roleReferences(m, id);
+    if (refs.length) setBlocked({ name, refs });
+    else edit((x) => removeRoleFrom(x, id));
+  };
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -256,13 +259,25 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
                       : !r.backupRoleId ? <Badge variant="outline" className="text-[10px]">No backup</Badge>
                       : <Badge variant="secondary" className="text-[10px]">OK</Badge>}
                   </TableCell>
-                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" disabled={inUse(r.id)} title={inUse(r.id) ? "Used in workflows, decision rights or controls" : "Remove role"} onClick={() => removeRole(r.id)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" title="Remove role" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );
             })}
           </TableBody>
         </Table>
       </CardContent>
+      <AlertDialog open={blocked !== null} onOpenChange={(v) => { if (!v) setBlocked(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{blocked?.name} is still responsible for {blocked?.refs.length} item{blocked?.refs.length === 1 ? "" : "s"}</AlertDialogTitle>
+            <AlertDialogDescription>Give these to another role first, then delete this one.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
+            {blocked?.refs.map((ref, i) => <li key={i}><span className="text-xs text-muted-foreground">{ref.kind}:</span> {ref.label}</li>)}
+          </ul>
+          <AlertDialogFooter><AlertDialogCancel>Close</AlertDialogCancel></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
