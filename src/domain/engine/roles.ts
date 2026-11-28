@@ -23,6 +23,7 @@ export function roleReferences(m: ModelState, id: string): RoleReference[] {
   for (const t of m.terms ?? []) if (t.ownerRoleId === id || t.stewardRoleId === id) out.push({ kind: "Glossary term", label: t.name });
   for (const s of m.systems ?? []) if (s.custodianRoleId === id) out.push({ kind: "System", label: s.name });
   for (const a of m.aiDatasets) if (a.ownerRoleId === id) out.push({ kind: "AI dataset", label: a.name });
+  for (const a of m.aiRules ?? []) if (a.ownerRoleId === id) out.push({ kind: "AI data rule", label: a.source });
   for (const e of m.ethicsReviews ?? []) if (e.ownerRoleId === id) out.push({ kind: "Ethics review", label: e.title });
   for (const c of m.commsPlan ?? []) if (c.ownerRoleId === id) out.push({ kind: "Communication", label: `${c.audience}: ${c.message}` });
   for (const i of m.dqIssues) if (i.ownerRoleId === id && i.stage !== "Closed") out.push({ kind: "Quality issue", label: i.title });
@@ -37,6 +38,7 @@ export function removeRoleFrom(m: ModelState, id: string): void {
   m.cdes.forEach((c) => { if (c.ownerRoleId === id) c.ownerRoleId = null; if (c.stewardRoleId === id) c.stewardRoleId = null; });
   (m.terms ?? []).forEach((t) => { if (t.ownerRoleId === id) t.ownerRoleId = null; if (t.stewardRoleId === id) t.stewardRoleId = null; });
   (m.systems ?? []).forEach((s) => { if (s.custodianRoleId === id) s.custodianRoleId = null; });
+  (m.aiRules ?? []).forEach((a) => { if (a.ownerRoleId === id) a.ownerRoleId = null; });
   m.dqIssues.forEach((i) => { if (i.ownerRoleId === id) i.ownerRoleId = null; });
   m.workflows.forEach((w) => w.steps.forEach((s) => { if (s.escalationRoleId === id) { delete s.escalationRoleId; delete s.escalateAfterHours; } }));
 }

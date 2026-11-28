@@ -11,9 +11,10 @@ export function newSystem(): DataSystem {
   return { id: `sys-${Date.now()}`, name: "New system", layer: "Source", tech: "", custodianRoleId: null, recoveryTested: false, classification: "Internal" };
 }
 
-/** Call only when systemReferences is empty. */
+/** Call only when systemReferences is empty. AI data rules that named the system keep their source name and lose the link. */
 export function removeSystemFrom(m: ModelState, id: string): void {
   m.systems = m.systems.filter((s) => s.id !== id);
+  (m.aiRules ?? []).forEach((a) => { if (a.systemId === id) a.systemId = null; });
 }
 
 /** Why a hop cannot be added, or null. */

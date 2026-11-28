@@ -1,9 +1,11 @@
+import { aiRulesCoverage } from "./ai-rules";
 import { ruleCoveragePct } from "./dq";
 import type { Kpi, ModelState } from "../types";
 
 export function kpiCurrent(m: ModelState, k: Kpi): number {
   const n = m.cdes.length || 1;
   switch (k.metric) {
+    case "ai_rules_covered": return aiRulesCoverage(m);
     case "cde_owned": return Math.round((m.cdes.filter((c) => c.ownerRoleId).length / n) * 100);
     case "cde_certified": return Math.round((m.cdes.filter((c) => c.certified).length / n) * 100);
     case "lineage": {
