@@ -8,7 +8,7 @@ Live: https://governance-os.onrender.com
 
 - **Public diagnostic** (`/try`): ten workplace situations, a short report (`/results/:id`) and a 90-day starting plan. No account needed. The result is kept in the browser and can become a workspace after sign-in.
 - **Start here** (`/overview`): what the app does, a six-step checklist, the next step and a choice between the demo company and your own model. Company and data office names are editable here.
-- **Six missions** (`/missions`): Decide & be accountable, Trust the data, Know your data, Protect & use responsibly, Run the data estate, Make it stick. Each mission has outputs, practice progress and measures that roll up into coverage.
+- **Six missions** (`/missions`): Decide & be accountable, Trust the data, Know your data, Protect & use responsibly, Run the data estate, Make it stick. Coverage combines assessed practice (50%), approved outputs (30%) and practice progress (20%). Each mission also lists its measures and the linked KPIs and controls; these are tracked alongside coverage and do not change it.
 - **Design**: operating model (bodies, roles, RACI, decision rights), controls & KPIs, catalogue (glossary, systems, lineage), quality issues, responsible use (privacy and AI data), adoption.
 - **Plan**: roadmap and policy library, stress-test scenarios, review (weaknesses with fixes), blueprint (print/Markdown/JSON).
 - **Demo company**: Halvard Group, a made-up manufacturer and distributor. Everything is fictional.

@@ -7,6 +7,7 @@ import { ArrowRight, BookOpen, ClipboardCheck } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat, WeaknessRow } from "@/components/gov/ui";
 import { EmptyState, Term } from "@/components/gov/help";
 import { StartHere } from "@/components/gov/StartHere";
+import { ProBadge } from "@/components/gov/ProBadge";
 import { MaturityRadar } from "@/components/gov/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ function Overview() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm">Top weaknesses</CardTitle>
-            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →</Link></Button>
+            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →<ProBadge to="/validate" /></Link></Button>
           </CardHeader>
           <CardContent>
             {ws.length ? ws.slice(0, 5).map((w) => <WeaknessRow key={w.id} w={w} />) : <p className="text-sm text-muted-foreground">No weaknesses detected.</p>}
@@ -123,6 +124,7 @@ function Overview() {
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-sm">KPIs</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
+            {m.kpis.length === 0 && <p className="text-sm text-muted-foreground">No measures added yet. Add one in Controls & KPIs<ProBadge to="/configure" /> to track whether governance is working.</p>}
             {m.kpis.slice(0, 6).map((k) => (
               <div key={k.id} className="flex items-center gap-2 text-sm">
                 <RagDot rag={kpiRag(m, k)} />
@@ -131,13 +133,13 @@ function Overview() {
                 <span className="font-mono text-xs text-muted-foreground">/ {k.target}</span>
               </div>
             ))}
-            {m.kpis.length > 6 && <Button asChild variant="link" size="sm" className="h-auto px-0"><Link to="/configure" search={{ tab: "kpis" }}>All measures →</Link></Button>}
+            {m.kpis.length > 6 && <Button asChild variant="link" size="sm" className="h-auto px-0"><Link to="/configure" search={{ tab: "kpis" }}>All measures →<ProBadge to="/configure" /></Link></Button>}
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm">Recent simulation runs</CardTitle>
-            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Simulate →</Link></Button>
+            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Simulate →<ProBadge to="/simulate" /></Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
             {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Try one of five pressure scenarios and see where the model breaks.</p>}
@@ -175,7 +177,7 @@ function MissionCoverage() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-1">
         <CardTitle className="text-sm">Mission coverage</CardTitle>
-        <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/missions">All missions →</Link></Button>
+        <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/missions">All missions →<ProBadge to="/missions" /></Link></Button>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {scores.map((s) => (

@@ -116,6 +116,8 @@ export function CompanyDetails() {
 /** What the app is, the three steps, a checklist with progress, and the next recommended step. */
 export function StartHere() {
   const m = useModel();
+  const own = useIsOwn();
+  const [editingNames, setEditingNames] = useState(false);
   const visited = useVisited();
   const j = computeJourney(m, visited);
   const { plan } = useAuth();
@@ -178,7 +180,17 @@ export function StartHere() {
       <div className="space-y-2">
         <h2 className="text-sm font-semibold">Which company are you working on?</h2>
         <ModeChooser />
-        <CompanyDetails />
+        {editingNames || (own && !m.orgName) ? (
+          <div className="space-y-1">
+            <CompanyDetails />
+            {editingNames && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditingNames(false)}>Done</Button>}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Company: <span className="font-medium text-foreground">{companyLabel(m)}</span> · Data governance team: <span className="font-medium text-foreground">{officeLabel(m)}</span></span>
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditingNames(true)}>Edit names</Button>
+          </div>
+        )}
       </div>
 
       <Card className="shadow-none">
