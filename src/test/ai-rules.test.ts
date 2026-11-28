@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createBlankModel, createSeed, upgradeModel } from "@/domain/seed";
-import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue } from "@/domain/engine/ai-rules";
+import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, importAiSources, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue, today } from "@/domain/engine/ai-rules";
 import { kpiCurrent } from "@/domain/engine/metrics";
 import { roleReferences, removeRoleFrom } from "@/domain/engine/roles";
 import { removeSystemFrom } from "@/domain/engine/estate";
-import { findWeaknesses } from "@/domain/engine/validation";
+import { applyAllAutoFixes, findWeaknesses } from "@/domain/engine/validation";
 import { buildBlueprint } from "@/domain/engine/blueprint";
 import { missionForControl, missionForKpi } from "@/domain/engine/links";
 import { PAGE_GUIDE, GLOSSARY } from "@/domain/guide";
@@ -35,7 +35,11 @@ describe("AI data rules: gaps", () => {
     expect(g.action).toEqual({ kind: "setPermission", permission: "Allowed if anonymised" });
     expect(applyAiGap(m, g)).toBe(true);
     expect(m.aiRules[0]!.permission).toBe("Allowed if anonymised");
-    expect(kinds(m)).toEqual([]);
+    expect(kinds(m)).toEqual(["conditions"]);
+  });
+  it("flags Allowed if anonymised when the conditions are blank", () => {
+    expect(kinds(withRules([rule({ permission: "Allowed if anonymised", conditions: "" })]))).toEqual(["conditions"]);
+    expect(kinds(withRules([rule({ permission: "Allowed if anonymised", conditions: "Remove names first" })]))).toEqual([]);
   });
   it("flags a review that is overdue or never done, and marks it reviewed today", () => {
     const old = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
@@ -103,6 +107,8 @@ describe("AI data rules: demo data and measures", () => {
     const sec = bp.sections.find((s) => s.title.startsWith("15."))!;
     expect(sec.md).toContain("AI data usage rules");
     expect(sec.md).toContain("Shared mailboxes");
+    expect(sec.md).toContain("Conditions");
+    expect(sec.md).toContain("Last reviewed");
     expect(bp.sections.map((s) => s.title.split(".")[0])).toEqual(bp.sections.map((_, i) => String(i + 1)));
   });
 });
@@ -163,6 +169,55 @@ describe("AI data rules: saved models", () => {
     const old = { ...clone(createSeed()), schemaVersion: "govos/2.2" } as Partial<ModelState>;
     delete old.aiRules;
     expect(upgradeModel(old as ModelState).aiRules.length).toBeGreaterThan(0);
+  });
+  it("points the review control at a remaining role and process if the demo ones were removed", () => {
+    const old = clone(createSeed()) as Partial<ModelState>;
+    delete old.aiRules;
+    old.kpis = old.kpis!.filter((k) => k.id !== AI_KPI.id);
+    old.controls = old.controls!.filter((c) => c.id !== AI_CONTROL.id);
+    old.roles = old.roles!.filter((r) => r.id !== "r-ai-lead");
+    old.processes = old.processes!.filter((p) => p.id !== "p-ai-data");
+    const up = upgradeModel(old as ModelState);
+    const c = up.controls.find((x) => x.id === AI_CONTROL.id)!;
+    expect(c).toBeDefined();
+    expect(up.roles.some((r) => r.id === c.ownerRoleId)).toBe(true);
+    expect(up.processes.some((p) => p.id === c.linkedProcessId)).toBe(true);
+    expect(c.ownerRoleId).not.toBe("r-ai-lead");
+    expect(c.linkedProcessId).not.toBe("p-ai-data");
+  });
+  it("coerces a missing or null aiRules list on an own save", () => {
+    const cur = { ...clone(createBlankModel()), aiRules: null } as unknown as ModelState;
+    expect(upgradeModel(cur).aiRules).toEqual([]);
+    const older = { ...clone(createBlankModel()), schemaVersion: "govos/2.0", aiRules: null } as unknown as ModelState;
+    const up = upgradeModel(older);
+    expect(up.aiRules).toEqual([]);
+    expect(up.kpis.some((k) => k.id === AI_KPI.id)).toBe(false);
+  });
+});
+
+describe("AI data rules: Review auto-fix and import", () => {
+  it("lets Apply all simple fixes resolve personal data, logging and review gaps", () => {
+    const old = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+    const m = withRules([
+      rule({ id: "a", sensitivity: "Personal data", permission: "Allowed", conditions: "Remove names first" }),
+      rule({ id: "b", sensitivity: "Confidential", logged: false }),
+      rule({ id: "c", reviewed: old }),
+    ]);
+    expect(kinds(m).sort()).toEqual(["logging", "personal_allowed", "review"]);
+    const fixed = applyAllAutoFixes(m);
+    expect(kinds(fixed)).toEqual([]);
+    expect(fixed.aiRules.find((r) => r.id === "a")!.permission).toBe("Allowed if anonymised");
+    expect(fixed.aiRules.find((r) => r.id === "b")!.logged).toBe(true);
+    expect(fixed.aiRules.find((r) => r.id === "c")!.reviewed).toBe(today());
+    expect(findWeaknesses(m).some((w) => w.autoFix?.kind === "fixAiRule")).toBe(true);
+  });
+  it("imports new source names, keeps names with commas, and skips duplicates and a CSV header", () => {
+    const m = withRules([rule({ source: "CRM customer records" })]);
+    expect(importAiSources(m, "Shared mailboxes (sales, orders, support)\nCRM customer records\n")).toBe(1);
+    expect(m.aiRules.map((r) => r.source)).toEqual(["CRM customer records", "Shared mailboxes (sales, orders, support)"]);
+    expect(importAiSources(m, "Source,Owner\n\"Supplier contracts\",Legal\nCRM customer records,Existing\n")).toBe(1);
+    expect(m.aiRules.at(-1)!.source).toBe("Supplier contracts");
+    expect(importAiSources(m, "supplier contracts\n")).toBe(0);
   });
 });
 

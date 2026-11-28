@@ -93,22 +93,32 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
 
-114 tests in total at this snapshot.
+119 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot adds one new module (AI data rules) and applies the third review (7 proposals). Each proposal was checked against the code and adapted, not pasted. Fixes from the first two reviews are still in place.
+This snapshot applies the fourth review (8 proposals) on top of the AI data rules module and the third review. Each proposal was checked against the code and adapted, not pasted. Fixes from the first three reviews are still in place.
+
+### Fixed in round 4
+1. **Saved-model migration** — an older demo save now gets the coverage measure and review control through `addAiRulesTracking`, so if the original AI lead role or AI-data process was removed, the control is attached to a role and process that still exist. An own save with a missing or null `aiRules` field is normalised to an empty list and never receives demo rules.
+2. **Conditions gap** — "Allowed if anonymised" with blank Conditions is now a medium gap ("Anonymisation steps not written down"). The one-click "Require anonymising" fix therefore no longer leaves the rule incomplete.
+3. **Review auto-fix** — one-click AI rule fixes (require anonymising, switch logging on, mark reviewed today) are available on the Review page and in "Apply all simple fixes". Gaps that need a person (owner, decision, tools, conditions) still open the rule.
+4. **AI data rules page** — a vacant owner role is shown in red, not muted grey. Changing a decision in the matrix that still needs approved tools or conditions shows a toast with an "Edit details" action. "Track it" stays open until both the measure and the review control exist, and offers "Add the review control" when only the measure is present.
+5. **Blueprint** — the AI data usage rules table in section 15 now includes Conditions, Logged and Last reviewed.
+6. **Import a list of sources** — "Import list" on the AI data rules page accepts one name per line, or a CSV whose first column is the source name (a Source header is skipped). Names already on the list are skipped, and names with commas are kept when pasted as a list.
+7. **Default mission** — a new measure starts on the Decide mission, and a new control starts on Decide when there is no process to inherit from. A short note appears when existing measures or controls are still not linked.
+8. **Tests** — migration with removed demo role/process, own save with null `aiRules`, the conditions gap, Review auto-fix, and source import.
 
 ### New: AI data rules (`/ai-rules`)
 A generic module any company can use to decide which of its data AI tools may use. The demo (Halvard Group) shows ten typical sources: shared mailboxes, CRM records, customer files, supplier contracts, orders, product specifications, the public catalogue, warehouse data, employee records and meeting transcripts.
 - **Data**: `ModelState.aiRules: AiRule[]` (`types.ts`). Each rule has a source name, an optional link to a catalogue system, an owner role, a sensitivity (Public, Internal, Confidential, Personal data), a permission (Allowed, Allowed if anonymised, Internal AI tools only, Not allowed, or no decision yet), approved AI tools (free text), conditions, whether prompts and outputs are logged, and the last review date.
 - **Page**: stat cards, a matrix of sources against the decision (click a dot to change it), a list of gaps with a fix button each, create / edit / delete (delete asks first), an empty state, a "Track it" card that adds a coverage measure and a quarterly review control, an intro box and seven glossary entries, and a tour step.
-- **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
+- **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging, and Allowed if anonymised with blank Conditions. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
 - **Wiring**: gaps appear in Review (category "AI data rules") and the blueprint (section 15); live KPI "AI data rules coverage" (`ai_rules_covered`, mission Protect) and a quarterly control; a card on Start here; menu entry; link from Responsible use. Deleting a role that owns a rule is blocked and listed; deleting a system unlinks it from rules.
 - **Plan**: part of Pro with the other design pages (`featureForPath` → `operating-model`). Free keeps the quick diagnostic and the overview.
-- **Saved models**: no schema bump. `upgradeModel` adds the demo rules, measure and control to an older demo save, and an empty list to an own workspace, so own data is never mixed with demo records. A model that already has the field is returned unchanged.
+- **Saved models**: no schema bump. `upgradeModel` adds the demo rules, measure and control to an older demo save (attaching the control to a role and process that still exist), and an empty list to an own workspace, so own data is never mixed with demo records. A model that already has the field is returned unchanged.
 - The module records decisions only. Nothing is enforced in any tool and there is no AI at runtime.
 
 ### Fixed in round 3
@@ -123,8 +133,7 @@ A generic module any company can use to decide which of its data AI tools may us
 
 ### Still open
 - Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
-- No import of a list of sources (CSV); sources are added one at a time.
-- The mission link for a manual KPI or a control on a custom process is "Not linked" until chosen.
+- Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones now default to Decide, and a note lists any that are still unlinked).
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
