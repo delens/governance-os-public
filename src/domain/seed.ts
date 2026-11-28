@@ -3,7 +3,7 @@ import { KNOWLEDGE_AREAS } from "./knowledge";
 import { MISSIONS } from "./missions";
 import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
 import { AI_RULES } from "./seed-ai-rules";
-import { AI_CONTROL, AI_KPI } from "./engine/ai-rules";
+import { AI_CONTROL, AI_KPI, addAiRulesTracking } from "./engine/ai-rules";
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
 
@@ -242,13 +242,14 @@ function mapLegacyTargets(old: Record<string, number> | undefined): Record<strin
 function withAiRules(old: ModelState): ModelState {
   if (Array.isArray(old.aiRules)) return old;
   if (old.kind === "own") return { ...old, aiRules: [] };
-  const has = (list: { id: string }[] | undefined, id: string) => (list ?? []).some((x) => x.id === id);
-  return {
+  const next: ModelState = {
     ...old,
     aiRules: structuredClone(AI_RULES),
-    kpis: has(old.kpis, AI_KPI.id) ? old.kpis : [...(old.kpis ?? []), structuredClone(AI_KPI)],
-    controls: has(old.controls, AI_CONTROL.id) ? old.controls : [...(old.controls ?? []), structuredClone(AI_CONTROL)],
+    kpis: [...(old.kpis ?? [])],
+    controls: [...(old.controls ?? [])],
   };
+  addAiRulesTracking(next);
+  return next;
 }
 
 export function upgradeModel(old: ModelState): ModelState {
@@ -257,7 +258,7 @@ export function upgradeModel(old: ModelState): ModelState {
   // missing fields from the empty model.
   if (old.kind === "own") {
     const blank = createBlankModel();
-    return { ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions };
+    return { ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions, aiRules: Array.isArray(old.aiRules) ? old.aiRules : [] };
   }
   const seed = createSeed();
   if (!Array.isArray(old.aiRules)) old = { ...old, aiRules: seed.aiRules };

@@ -5,7 +5,7 @@ import { gapList } from "./maturity";
 import { catalogWeaknesses } from "./knowledge";
 import { activityPct } from "./practice";
 import { getRole, isVacant, clamp, defaultRoleIds } from "./helpers";
-import { aiRuleGaps, type AiGapKind } from "./ai-rules";
+import { aiRuleGaps, applyAiGap, type AiGapKind } from "./ai-rules";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, toleranceFindings } from "./dq";
 
 export const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
@@ -22,6 +22,7 @@ const AI_IMPACT: Record<AiGapKind, string> = {
   owner: "Nobody can say yes or no when someone asks to use this data with AI.",
   decision: "People guess, and the data may end up in a tool nobody checked.",
   personal_allowed: "Information about people can leave the company inside prompts.",
+  conditions: "People know data must be anonymised, but not which fields to strip.",
   tools: "People pick their own tools, including ones the company has not checked.",
   logging: "If something goes wrong, nobody can see what was shared.",
   review: "The rule may no longer match the tools or the data.",
@@ -117,8 +118,10 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
       add({ category: "AI data", severity: "medium", title: `Dataset governance not documented: "${ds.name}"`, evidence: "Origin, preparation steps, assumptions and data gaps are not recorded.", impact: "Dataset fitness for purpose cannot be demonstrated or reviewed.", fix: "Complete the dataset documentation.", link: { to: "/protect" } });
   }
 
-  for (const g of aiRuleGaps(m, now))
-    add({ category: "AI data rules", severity: g.severity, title: `${g.source}: ${g.title.toLowerCase()}`, evidence: g.title + ".", impact: AI_IMPACT[g.kind], fix: g.fix, link: { to: "/ai-rules" } });
+  for (const g of aiRuleGaps(m, now)) {
+    const canFix = g.action.kind !== "edit";
+    add({ category: "AI data rules", severity: g.severity, title: `${g.source}: ${g.title.toLowerCase()}`, evidence: g.title + ".", impact: AI_IMPACT[g.kind], fix: g.fix, link: { to: "/ai-rules" }, ...(canFix ? { autoFix: { kind: "fixAiRule", ruleId: g.ruleId, gapId: g.id } } : {}) });
+  }
 
   for (const i of m.dqIssues) {
     if (i.stage !== "Closed" && new Date(i.slaDue).getTime() < now)
@@ -165,6 +168,11 @@ export function applyAutoFix(m: ModelState, f: AutoFix): ModelState {
     case "setTolerance":
       n.dqRules = n.dqRules.map((r) => r.id !== f.ruleId ? r : { ...r, links: r.links.map((l) => (l.cdeId === f.cdeId ? { ...l, tolerance: f.tolerance } : l)) });
       break;
+    case "fixAiRule": {
+      const gap = aiRuleGaps(n).find((g) => g.id === f.gapId && g.ruleId === f.ruleId);
+      if (gap) applyAiGap(n, gap);
+      break;
+    }
   }
   n.version += 1;
   return n;

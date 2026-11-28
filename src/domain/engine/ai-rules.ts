@@ -7,7 +7,7 @@ const DAY = 86400000;
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export type AiGapKind = "owner" | "decision" | "personal_allowed" | "tools" | "logging" | "review";
+export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review";
 
 /** What the Fix button does for a gap. "edit" opens the rule so the person can decide. */
 export type AiGapAction =
@@ -62,6 +62,8 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       fix: "Choose what AI tools may do with this data. If unsure, start with Not allowed.", fixLabel: "Decide", action: { kind: "edit" } });
     if (r.sensitivity === "Personal data" && r.permission === "Allowed") add({ kind: "personal_allowed", severity: "high", title: "Personal data allowed with no anonymisation",
       fix: "Change the decision to Allowed if anonymised, then say how in Conditions.", fixLabel: "Require anonymising", action: { kind: "setPermission", permission: "Allowed if anonymised" } });
+    if (r.permission === "Allowed if anonymised" && !r.conditions.trim()) add({ kind: "conditions", severity: "medium", title: "Anonymisation steps not written down",
+      fix: "Write in Conditions which identifying fields must be removed first.", fixLabel: "Add conditions", action: { kind: "edit" } });
     if (permits(r) && !r.tools.trim()) add({ kind: "tools", severity: "medium", title: "No approved AI tools listed",
       fix: "List the AI tools people may use with this data.", fixLabel: "List tools", action: { kind: "edit" } });
     if (permits(r) && sensitive(r.sensitivity) && !r.logged) add({ kind: "logging", severity: "medium", title: "Prompts and outputs are not logged",
@@ -107,6 +109,31 @@ export function newAiRule(): AiRule {
 
 export function removeAiRuleFrom(m: ModelState, id: string): void {
   m.aiRules = (m.aiRules ?? []).filter((r) => r.id !== id);
+}
+
+/** First column if the paste is a CSV whose header starts with Source; otherwise each line is a full name (commas allowed). */
+function firstCsvCell(line: string): string {
+  const q = line.match(/^"((?:[^"]|"")*)"/);
+  if (q) return q[1]!.replace(/""/g, '"');
+  return line.split(",")[0] ?? "";
+}
+
+/** Add one rule per new source name. Returns how many were added. Skips blanks and names already on the list. */
+export function importAiSources(m: ModelState, raw: string): number {
+  m.aiRules ??= [];
+  const existing = new Set(m.aiRules.map((r) => r.source.trim().toLowerCase()));
+  const lines = raw.split(/\r?\n/);
+  const csv = /^(?:source|source name)\s*,/i.test(lines[0]?.trim() ?? "");
+  let added = 0;
+  for (const line of lines) {
+    const source = (csv ? firstCsvCell(line) : line).trim();
+    if (!source || /^(source|source name)$/i.test(source)) continue;
+    if (existing.has(source.toLowerCase())) continue;
+    existing.add(source.toLowerCase());
+    m.aiRules.push({ ...newAiRule(), id: `air-${Date.now()}-${added}`, source });
+    added += 1;
+  }
+  return added;
 }
 
 export const AI_KPI: Kpi = { id: "k-ai-rules", name: "AI data rules coverage", formula: "Sources with an owner, a decision and a review in the last 12 months / all sources", target: 90, current: 0, unit: "%", direction: "higher", metric: "ai_rules_covered", history: [30, 40, 50, 50, 60, 60] };

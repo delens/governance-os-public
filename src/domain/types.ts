@@ -216,7 +216,8 @@ export type AutoFix =
   | { kind: "addEscalation"; workflowId: string; stepId: string; roleId: string }
   | { kind: "assignCdeOwner"; cdeId: string; roleId: string }
   | { kind: "assignCdeSteward"; cdeId: string; roleId: string }
-  | { kind: "setTolerance"; ruleId: string; cdeId: string; tolerance: number };
+  | { kind: "setTolerance"; ruleId: string; cdeId: string; tolerance: number }
+  | { kind: "fixAiRule"; ruleId: string; gapId: string };
 
 export interface Weakness {
   id: string;
