@@ -66,7 +66,7 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
       add({ category: "CDE ownership", severity: c.regulatoryReports.length ? "critical" : "high", title: `CDE "${c.name}" has no accountable owner`, evidence: c.ownerRoleId ? "Owner role is vacant." : "No owner assigned.", impact: "Nobody can take or defend decisions on the data element; fixes and sign-offs stall.", fix: "Assign a named business data owner.", link: { to: "/design", tab: "model" }, ...(owner && !c.ownerRoleId ? { autoFix: { kind: "assignCdeOwner", cdeId: c.id, roleId: owner } as AutoFix } : {}) });
     }
     if (c.regulatoryReports.length && c.lineageCoverage < 60)
-      add({ category: "Lineage", severity: "medium", title: `Low lineage on "${c.name}" (${c.lineageCoverage}%)`, evidence: `Feeds ${c.regulatoryReports.join(", ")}.`, impact: "Changes and errors cannot be traced to their source; impact analysis is slow.", fix: "Extend automated lineage.", link: { to: "/assess" } });
+      add({ category: "Lineage", severity: "medium", title: `Low lineage on "${c.name}" (${c.lineageCoverage}%)`, evidence: `Feeds ${c.regulatoryReports.join(", ")}.`, impact: "Changes and errors cannot be traced to their source; impact analysis is slow.", fix: "Extend automated lineage.", link: { to: "/catalog", tab: "lineage" } });
   }
 
   for (const c of m.cdes) {
@@ -98,9 +98,9 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
   for (const ds of m.aiDatasets) {
     const b = biasScreen(ds);
     if (b.flagged)
-      add({ category: "AI data", severity: "high", title: `Possible bias in "${ds.name}"`, evidence: `${b.note} ${BIAS_DISCLAIMER.split(".")[0]}.`, impact: "The AI system may produce unfair outcomes for some groups.", fix: "Examine the data and document mitigation measures before release.", link: { to: "/configure", tab: "controls" } });
+      add({ category: "AI data", severity: "high", title: `Possible bias in "${ds.name}"`, evidence: `${b.note} ${BIAS_DISCLAIMER.split(".")[0]}.`, impact: "The AI system may produce unfair outcomes for some groups.", fix: "Examine the data and document mitigation measures before release.", link: { to: "/protect" } });
     if (!ds.documented)
-      add({ category: "AI data", severity: "medium", title: `Dataset governance not documented: "${ds.name}"`, evidence: "Origin, preparation steps, assumptions and data gaps are not recorded.", impact: "Dataset fitness for purpose cannot be demonstrated or reviewed.", fix: "Complete the dataset documentation.", link: { to: "/configure", tab: "controls" } });
+      add({ category: "AI data", severity: "medium", title: `Dataset governance not documented: "${ds.name}"`, evidence: "Origin, preparation steps, assumptions and data gaps are not recorded.", impact: "Dataset fitness for purpose cannot be demonstrated or reviewed.", fix: "Complete the dataset documentation.", link: { to: "/protect" } });
   }
 
   for (const i of m.dqIssues) {
@@ -113,10 +113,12 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
 
   for (const w of catalogWeaknesses(m, now)) add(w);
   const ethicsApproved = (m.ethicsReviews ?? []).filter((r) => r.status === "Approved").length;
+  if (m.aiDatasets.length > 0 && ethicsApproved === 0)
+    add({ category: "Ethics", severity: "high", title: "AI datasets are in use without an approved ethics review", evidence: `${m.aiDatasets.length} AI dataset${m.aiDatasets.length > 1 ? "s" : ""} recorded; no review in the register is approved.`, impact: "Significant uses of data reach production without anyone having examined their effects.", fix: "Log a review for each significant AI use on the Responsible use page and take it to a decision.", link: { to: "/protect" } });
   if ((m.artefacts ?? {})["eth-principles"] !== "Approved")
     add({ category: "Ethics", severity: "medium", title: "Data handling principles are not yet approved", evidence: "The ethics policy artefact is still draft or missing.", impact: "Significant data uses can go live without a shared view of what 'fair' means.", fix: "Approve the handling principles and apply them to new uses.", link: { to: "/protect" } });
   if ((m.commsPlan ?? []).length === 0)
-    add({ category: "Change", severity: "medium", title: "No communication plan is in place", evidence: "The change programme has no planned audiences or messages.", impact: "The operating model stays on paper; people keep working the old way.", fix: "Add audiences, messages and owners on the Change & communication page.", link: { to: "/change" } });
+    add({ category: "Change", severity: "medium", title: "No communication plan is in place", evidence: "The change programme has no planned audiences or messages.", impact: "The operating model stays on paper; people keep working the old way.", fix: "Add audiences, messages and owners on the Adoption page.", link: { to: "/change" } });
   if (activityPct(m, "ethics") < 30)
     add({ category: "Ethics", severity: "low", title: "Ethics practice activities have barely started", evidence: "Fewer than 30% of the ethics activity checklist is complete.", impact: "Risk reviews will be improvised when a sensitive use appears.", fix: "Work through the ethics practices, starting with principles and the risk model.", link: { to: "/missions" } });
   return out.sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity));

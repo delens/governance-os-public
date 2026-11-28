@@ -2,7 +2,6 @@ import type { ModelState } from "../types";
 import {
   ADOPTION_CHECKPOINTS,
   PRACTICE_ACTIVITIES,
-  PRACTICE_METRICS,
   activitiesFor,
   metricsFor,
   practicesForMission,
@@ -67,7 +66,7 @@ export function metricRag(m: ModelState, def: PracticeMetricDef): "green" | "amb
   return cur <= def.target ? "green" : cur <= def.target * 1.25 ? "amber" : "red";
 }
 
-export function practiceSnapshot(m: ModelState, areaId: string, now = Date.now()) {
+export function practiceSnapshot(m: ModelState, areaId: string, _now = Date.now()) {
   const acts = activitiesFor(areaId);
   const done = acts.filter((a) => (m.activityStatus ?? {})[a.id] === "done").length;
   const mets = metricsFor(areaId);

@@ -1,6 +1,6 @@
 import type { ModelState, RiskLevel, Scenario, SimEvent, SimulationResult, Weakness } from "../types";
 import { checkRaciRow } from "./raci";
-import { clamp, getRole, roleLabel } from "./helpers";
+import { clamp, getRole, officeLabel, roleLabel } from "./helpers";
 
 const RISK: RiskLevel[] = ["Low", "Medium", "High", "Critical"];
 
@@ -27,7 +27,7 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
       if (!cde.ownerRoleId || vacant(cde.ownerRoleId)) {
         t += 24; clarity -= 25;
         bottlenecks.push(`${cde.name} has no accountable owner`);
-        push({ t, actor: "Enterprise Data Office", action: `No owner for "${cde.name}" — searching for accountable party (+24h).`, kind: "bottleneck" });
+        push({ t, actor: officeLabel(m), action: `No owner for "${cde.name}" — searching for accountable party (+24h).`, kind: "bottleneck" });
         weak({ category: "CDE ownership", severity: "critical", title: `Unowned CDE: ${cde.name}`, evidence: `Simulation ${sc.code}: no owner could act.`, impact: "Nobody can take or defend decisions on the data element; fixes and sign-offs stall.", fix: "Assign a named data owner.", link: { to: "/design", tab: "model" } });
       } else push({ t, actor: label(cde.ownerRoleId), action: `Owner of "${cde.name}" notified.`, kind: "info" });
       if (sc.requireLineage && cde.lineageCoverage < sc.requireLineage) {
@@ -62,6 +62,13 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
 
   const steps = wf?.steps ?? [];
   const dpAt = (i: number) => sc.decisionPoints.filter((d) => Math.min(d.afterStep, Math.max(steps.length - 1, 0)) === i);
+
+  if (steps.length === 0 && !unresolved) {
+    unresolved = true; clarity -= 30;
+    bottlenecks.push(`No workflow defined for "${proc?.name ?? sc.processId}"`);
+    push({ t, actor: "—", action: "No workflow defined for this process — the scenario cannot progress.", kind: "failure" });
+    weak({ category: "Workflow", severity: "critical", title: `No workflow for ${proc?.name ?? "this process"}`, evidence: `Simulation ${sc.code}: outcome Unresolved.`, impact: "Nobody knows which steps to follow, so the issue stays open.", fix: "Create a workflow for the process with an owner and a deadline for each step.", link: { to: "/configure", tab: "workflows" } });
+  }
 
   for (let i = 0; i < steps.length && !unresolved; i++) {
     const s = steps[i]!;
