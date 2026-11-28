@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Plus, Trash2, UserX } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
+import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,8 +17,9 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow } from "@/domain/engine/raci";
-import { getRole, isVacant } from "@/domain/engine/helpers";
+import { companyLabel, defaultRoleIds, getRole, isVacant } from "@/domain/engine/helpers";
 import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
+import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role } from "@/domain/types";
 
@@ -76,13 +78,13 @@ function RoleChip({ m, r, onEdit }: { m: ModelState; r: Role; onEdit: (id: strin
   );
 }
 
-function BodyNode({ m, b, onEdit }: { m: ModelState; b: GovernanceBody; onEdit: (id: string) => void }) {
+function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBody; onEdit: (id: string) => void; onEditBody: (id: string) => void }) {
   const children = m.bodies.filter((x) => x.parentId === b.id);
   const roles = m.roles.filter((r) => r.bodyId === b.id);
   return (
     <div className="flex flex-col items-center">
       <div className="w-56 rounded-lg border bg-card p-2.5 shadow-sm">
-        <div className="text-sm font-semibold leading-tight">{b.name}</div>
+        <button type="button" className="text-left text-sm font-semibold leading-tight hover:underline" onClick={() => onEditBody(b.id)} title="Edit body">{b.name}</button>
         <div className="mb-1.5 text-[11px] text-muted-foreground">{b.cadence} · {b.members} members</div>
         <div className="space-y-1">{roles.map((r) => <RoleChip key={r.id} m={m} r={r} onEdit={onEdit} />)}</div>
       </div>
@@ -90,7 +92,7 @@ function BodyNode({ m, b, onEdit }: { m: ModelState; b: GovernanceBody; onEdit: 
         <>
           <div className="h-4 w-px bg-border" />
           <div className="flex gap-4 border-t pt-4">
-            {children.map((c) => <BodyNode key={c.id} m={m} b={c} onEdit={onEdit} />)}
+            {children.map((c) => <BodyNode key={c.id} m={m} b={c} onEdit={onEdit} onEditBody={onEditBody} />)}
           </div>
         </>
       )}
@@ -100,11 +102,12 @@ function BodyNode({ m, b, onEdit }: { m: ModelState; b: GovernanceBody; onEdit: 
 
 function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
-  const own = m.kind === "own";
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
   const model = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated")) ?? ORG_MODELS[2]!;
+  const [editBody, setEditBody] = useState<string | null>(null);
+  const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
   return (
     <div className="space-y-4">
       <Card>
@@ -131,7 +134,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             })}
           </div>
           <div className="rounded-lg border bg-muted/40 p-4 text-xs">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for {own ? "your company" : "Halvard Group"}</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for {companyLabel(m)}</div>
             <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">{model.implications.map((i) => <li key={i}>{i}</li>)}</ul>
           </div>
         </CardContent>
@@ -141,16 +144,24 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
           <CardTitle className="text-sm">Governance structure</CardTitle>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1"><span className="h-3 w-5 rounded border-2 border-dashed border-destructive" />Vacant role ({vacant})</span>
-            <span>Click a role to edit</span>
+            <span>Click a body or role to edit</span>
+            <Button size="sm" variant="outline" onClick={addBody}><Plus className="h-4 w-4" />Add body</Button>
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto pb-6">
-          <div className="flex min-w-max justify-center gap-6">{roots.map((b) => <BodyNode key={b.id} m={m} b={b} onEdit={onEdit} />)}</div>
+          {m.bodies.length === 0
+            ? <EmptyState title="No governance bodies yet" body="Bodies are the groups that meet and decide, such as a data council or a data office. Roles sit inside a body." action={<Button onClick={addBody}><Plus className="h-4 w-4" />Add a body</Button>} />
+            : <div className="flex min-w-max justify-center gap-6">{roots.map((b) => <BodyNode key={b.id} m={m} b={b} onEdit={onEdit} onEditBody={setEditBody} />)}</div>}
         </CardContent>
       </Card>
+      <BodySheet bodyId={editBody} onClose={() => setEditBody(null)} />
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Critical data element ownership</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
+          {m.cdes.length === 0 ? (
+            <EmptyState title="No critical data elements yet" body="Critical data elements are the few fields that matter most, such as customer ID or invoice amount. Add them in the Catalogue, then name an owner and a steward here."
+              action={<Button asChild variant="outline"><Link to="/catalog" search={{ tab: "lineage" }}>Open the Catalogue</Link></Button>} />
+          ) : (
           <Table>
             <TableHeader><TableRow><TableHead>CDE</TableHead><TableHead>Domain</TableHead><TableHead>Reports</TableHead><TableHead className="w-56">Owner</TableHead><TableHead className="w-56">Steward</TableHead><TableHead>Lineage</TableHead><TableHead>Certified</TableHead></TableRow></TableHeader>
             <TableBody>
@@ -170,9 +181,62 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
               })}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/* ---------- Body edit sheet ---------- */
+
+function BodySheet({ bodyId, onClose }: { bodyId: string | null; onClose: () => void }) {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const b = m.bodies.find((x) => x.id === bodyId);
+  const upd = (fn: (b: GovernanceBody) => void) => edit((x) => { const t = x.bodies.find((y) => y.id === bodyId); if (t) fn(t); });
+  const refs = b ? bodyReferences(m, b.id) : [];
+  const blocked = b ? bodyAndDescendants(m, b.id) : new Set<string>();
+  return (
+    <Sheet open={!!b} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="w-[400px] overflow-y-auto sm:max-w-[400px]">
+        {b && (
+          <>
+            <SheetHeader><SheetTitle>{b.name}</SheetTitle><SheetDescription>A group that meets and decides. Roles sit inside it.</SheetDescription></SheetHeader>
+            <div className="mt-4 space-y-4">
+              <div className="space-y-1.5"><Label>Name</Label><CommitInput value={b.name} onCommit={(v) => upd((t) => { t.name = v.trim() || t.name; })} /></div>
+              <div className="space-y-1.5"><Label>Type</Label>
+                <Select value={b.type} onValueChange={(v) => upd((t) => { t.type = v as GovernanceBody["type"]; })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>{BODY_TYPES.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5"><Label>Reports to</Label>
+                <Select value={b.parentId ?? "__none"} onValueChange={(v) => upd((t) => { if (v === "__none") delete t.parentId; else t.parentId = v; })}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="__none">Nobody (top level)</SelectItem>{m.bodies.filter((x) => !blocked.has(x.id)).map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5"><Label>What it does</Label><CommitInput value={b.description} placeholder="For example: approves policies and settles disputes" onCommit={(v) => upd((t) => { t.description = v.trim(); })} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label>Members</Label><CommitInput type="number" min={0} value={b.members} onCommit={(v) => upd((t) => { t.members = Math.max(0, Math.round(Number(v) || 0)); })} /></div>
+                <div className="space-y-1.5"><Label>Meets</Label><CommitInput value={b.cadence ?? ""} placeholder="Monthly" onCommit={(v) => upd((t) => { if (v.trim()) t.cadence = v.trim(); else delete t.cadence; })} /></div>
+              </div>
+              <div className="border-t pt-4">
+                {refs.length ? (
+                  <div className="space-y-1 text-xs">
+                    <div className="font-medium">Move these first to delete this body:</div>
+                    <ul className="list-disc pl-4 text-muted-foreground">{refs.map((r, i) => <li key={i}>{r.kind}: {r.label}</li>)}</ul>
+                  </div>
+                ) : (
+                  <Button size="sm" variant="outline" className="text-destructive" onClick={() => { edit((x) => removeBodyFrom(x, b.id)); onClose(); }}><Trash2 className="h-3.5 w-3.5" />Delete body</Button>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -289,12 +353,20 @@ const RACI_CLS: Record<string, string> = { R: "bg-chart-3 text-white", A: "bg-pr
 function RaciTab() {
   const m = useModel();
   const cycle = useGov((s) => s.cycleRaci);
+  const edit = useGov((s) => s.edit);
+  const [blockedProc, setBlockedProc] = useState<{ name: string; refs: RoleReference[] } | null>(null);
+  const removeProcess = (id: string, name: string) => {
+    const refs = processReferences(m, id);
+    if (refs.length) setBlockedProc({ name, refs });
+    else edit((x) => removeProcessFrom(x, id));
+  };
   const checks = useMemo(() => Object.fromEntries(m.processes.map((p) => [p.id, checkRaciRow(m, p.id)])), [m]);
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <CardTitle className="text-sm">RACI matrix — click a cell to cycle R → A → C → I → blank</CardTitle>
-        <div className="flex gap-1.5 text-[11px]">{(["R", "A", "C", "I"] as const).map((k) => <span key={k} className={cn("rounded px-1.5 py-0.5 font-mono", RACI_CLS[k])}>{k}</span>)}<span className="text-muted-foreground">Exactly one A and at least one filled R per process</span></div>
+        <div className="flex items-center gap-1.5 text-[11px]">{(["R", "A", "C", "I"] as const).map((k) => <span key={k} className={cn("rounded px-1.5 py-0.5 font-mono", RACI_CLS[k])}>{k}</span>)}<span className="text-muted-foreground">Exactly one A and at least one filled R per process</span>
+          <Button size="sm" variant="outline" className="ml-2" onClick={() => edit((x) => { x.processes.push(newProcess()); })}><Plus className="h-4 w-4" />Add process</Button></div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="text-xs">
@@ -314,7 +386,13 @@ function RaciTab() {
               const c = checks[p.id]!;
               return (
                 <tr key={p.id} className="border-t">
-                  <td className="sticky left-0 z-10 bg-card p-1.5"><div className="font-medium">{p.name}</div>{p.regulatory && <div className="text-[10px] text-muted-foreground">Compliance-critical</div>}</td>
+                  <td className="sticky left-0 z-10 bg-card p-1.5">
+                    <div className="flex items-center gap-1">
+                      <CommitInput className="h-7 w-44 font-medium" value={p.name} onCommit={(v) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t && v.trim()) t.name = v.trim(); })} />
+                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${p.name}`} onClick={() => removeProcess(p.id, p.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </div>
+                    <label className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
+                  </td>
                   <td className="p-1">
                     {c.issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge>
                       : <div className="flex flex-col gap-0.5">{c.issues.map((i) => <Badge key={i} variant="destructive" className="w-fit text-[10px]">{i}</Badge>)}</div>}
@@ -334,6 +412,16 @@ function RaciTab() {
           </tbody>
         </table>
       </CardContent>
+      <AlertDialog open={blockedProc !== null} onOpenChange={(v) => { if (!v) setBlockedProc(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{blockedProc?.name} is still in use</AlertDialogTitle>
+            <AlertDialogDescription>Move or delete these first. Built-in stress-test scenarios keep their process; rename it instead.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">{blockedProc?.refs.map((r, i) => <li key={i}><span className="text-xs text-muted-foreground">{r.kind}:</span> {r.label}</li>)}</ul>
+          <AlertDialogFooter><AlertDialogCancel>Close</AlertDialogCancel></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
@@ -348,7 +436,7 @@ function RightsTab() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm">Decision rights</CardTitle>
-        <Button size="sm" onClick={() => edit((x) => { x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: "r-hodg", escalationRoleId: "r-cdo", threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
+        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>

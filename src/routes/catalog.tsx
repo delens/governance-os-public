@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, Plus, Search } from "lucide-react";
-import { PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
+import { ArrowRight, Plus, Search, Trash2 } from "lucide-react";
+import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
+import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
 import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
-import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type Domain, type GlossaryTerm, type TermStatus } from "@/domain/types";
+import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type GlossaryTerm, type TermStatus } from "@/domain/types";
 
 export const Route = createFileRoute("/catalog")({
   validateSearch: tabSearch,
@@ -169,6 +170,8 @@ function Lineage() {
   const m = useModel();
   const [cde, setCde] = useState<string>(m.cdes.some((c) => c.id === "cde-rev") ? "cde-rev" : (m.cdes[0]?.id ?? ""));
   const [addingCde, setAddingCde] = useState(false);
+  const [addingHop, setAddingHop] = useState(false);
+  const edit = useGov((s) => s.edit);
   const path = useMemo(() => lineagePath(m, cde), [m, cde]);
   const flows = flowsForCde(m, cde);
   const el = m.cdes.find((c) => c.id === cde);
@@ -202,15 +205,18 @@ function Lineage() {
           </div>
         ))}
       </div>
-      <Card><CardHeader className="pb-2"><CardTitle className="text-base">Hops carrying this element</CardTitle></CardHeader>
-        <CardContent>{flows.length === 0 ? <p className="text-sm text-muted-foreground">No flows documented for this element yet: lineage is unknown. Document it with the data platform custodian.</p> : (
-          <Table><TableHeader><TableRow><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Mode</TableHead><TableHead>Control</TableHead></TableRow></TableHeader>
+      <Card><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-base">Hops carrying this element</CardTitle>
+        <Button size="sm" variant="outline" disabled={m.systems.length < 2} title={m.systems.length < 2 ? "Add at least two systems on the Systems tab first" : undefined} onClick={() => setAddingHop(true)}><Plus className="h-4 w-4" />Add hop</Button></CardHeader>
+        <CardContent>{flows.length === 0 ? <p className="text-sm text-muted-foreground">{m.systems.length < 2 ? "Add the systems this element passes through on the Systems tab, then record each hop here." : "No hops recorded for this element yet, so its lineage is unknown. Add each hop from where it is created to where it is used."}</p> : (
+          <Table><TableHeader><TableRow><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Mode</TableHead><TableHead>Control</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>{flows.map((f) => (
               <TableRow key={f.id}><TableCell>{name(f.from)}</TableCell><TableCell>{name(f.to)}</TableCell>
                 <TableCell><Badge variant="outline" className={cn(f.mode === "Manual" && "border-destructive/30 text-destructive")}>{f.mode}</Badge></TableCell>
-                <TableCell><FlowControl id={f.id} on={f.controlled} /></TableCell></TableRow>
+                <TableCell><FlowControl id={f.id} on={f.controlled} /></TableCell>
+                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove hop ${name(f.from)} to ${name(f.to)}`} onClick={() => edit((x) => removeHop(x, f.id, cde))}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell></TableRow>
             ))}</TableBody></Table>)}
         </CardContent></Card>
+      <NewHop open={addingHop} cdeId={cde} onClose={() => setAddingHop(false)} />
     </div>
   );
 }
@@ -220,20 +226,74 @@ function FlowControl({ id, on }: { id: string; on: boolean }) {
   return <label className="flex items-center gap-2 text-xs"><Switch checked={on} onCheckedChange={(v) => edit((x) => { x.flows.find((f) => f.id === id)!.controlled = v; })} aria-label="Reconciliation control in place" />{on ? "Reconciled" : "No control"}</label>;
 }
 
+function NewHop({ open, cdeId, onClose }: { open: boolean; cdeId: string; onClose: () => void }) {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [mode, setMode] = useState<DataFlow["mode"]>("Automated");
+  const problem = hopProblem(m, from, to);
+  const save = () => { if (problem) return; edit((x) => addHop(x, cdeId, from, to, mode)); setFrom(""); setTo(""); onClose(); };
+  const pick = (v: string, set: (v: string) => void, label: string) => (
+    <Select value={v} onValueChange={set}><SelectTrigger className="h-8 text-xs" aria-label={label}><SelectValue placeholder="Choose a system" /></SelectTrigger>
+      <SelectContent>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} · {s.layer}</SelectItem>)}</SelectContent></Select>
+  );
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Add a hop</DialogTitle></DialogHeader>
+        <p className="text-xs text-muted-foreground">A hop is one step the data takes, for example from the order system to the warehouse.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5"><Label>From</Label>{pick(from, setFrom, "From system")}</div>
+          <div className="space-y-1.5"><Label>To</Label>{pick(to, setTo, "To system")}</div>
+          <div className="space-y-1.5"><Label>How it moves</Label>
+            <Select value={mode} onValueChange={(v) => setMode(v as DataFlow["mode"])}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="Automated">Automated</SelectItem><SelectItem value="Manual">Manual (spreadsheet, email)</SelectItem></SelectContent></Select>
+          </div>
+        </div>
+        {from && to && problem && <p className="text-xs text-destructive">{problem}</p>}
+        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!!problem} onClick={save}>Add hop</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Systems() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
+  const [blocked, setBlocked] = useState<{ name: string; refs: { kind: string; label: string }[] } | null>(null);
+  const upd = (id: string, fn: (s: DataSystem) => void) => edit((x) => { const t = x.systems.find((y) => y.id === id); if (t) fn(t); });
+  const add = () => edit((x) => { x.systems.push(newSystem()); });
+  const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };
+  if (m.systems.length === 0) return (
+    <EmptyState title="No systems yet" body="List the applications, platforms and reports that hold your data. Then you can map how critical data moves between them and check that backups are tested."
+      action={<Button onClick={add}><Plus className="h-4 w-4" />Add a system</Button>} />
+  );
   return (
-    <Card><CardContent className="p-4">
-      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Technology</TableHead><TableHead>Classification</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead></TableRow></TableHeader>
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
+      <CardContent className="overflow-x-auto">
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Technology</TableHead><TableHead>Classification</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{m.systems.map((s) => (
           <TableRow key={s.id}>
-            <TableCell className="font-medium">{s.name}</TableCell><TableCell className="text-xs">{s.layer}</TableCell><TableCell className="text-xs">{s.tech}</TableCell>
-            <TableCell><Badge variant="outline" className="text-[10px]">{s.classification}</Badge></TableCell>
+            <TableCell><CommitInput className="w-44 font-medium" value={s.name} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
+            <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
+            <TableCell><CommitInput className="w-36" value={s.tech} placeholder="e.g. ERP, data warehouse" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim(); })} /></TableCell>
+            <TableCell><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
             <TableCell><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} /></TableCell>
+            <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
           </TableRow>
         ))}</TableBody></Table>
-    </CardContent></Card>
+      </CardContent>
+      <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{blocked?.name} still has lineage hops</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Remove these hops on the Lineage tab first.</p>
+          <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">{blocked?.refs.map((r, i) => <li key={i}>{r.label}</li>)}</ul>
+          <DialogFooter><Button variant="ghost" onClick={() => setBlocked(null)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }

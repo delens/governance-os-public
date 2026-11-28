@@ -17,7 +17,8 @@ import { EmptyState } from "@/components/gov/help";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
-import { getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
+import { missionForControl, missionForKpi } from "@/domain/engine/links";
+import { defaultRoleIds, getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
 import { DQ_DIMENSIONS } from "@/domain/types";
 import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
@@ -106,7 +107,7 @@ function WorkflowsTab() {
             </div>
             <div className="flex items-center gap-3 text-xs">
               <span>End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && <span className="text-muted-foreground"> / {COMPLIANCE_WINDOW_HOURS}h window</span>}</span>
-              <Button size="sm" onClick={() => updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: "r-hodg", slaHours: 24, escalationRoleId: "r-cdo", escalateAfterHours: 36 }); })}><Plus className="h-4 w-4" />Add step</Button>
+              <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => { const d = defaultRoleIds(m); updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); }); }}><Plus className="h-4 w-4" />Add step</Button>
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto pb-4">
@@ -165,11 +166,11 @@ function ControlsTab() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm">Control framework ({m.controls.length})</CardTitle>
-        <Button size="sm" onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: "r-hodg", linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add control</Button>
+        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add control</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.controls.map((c) => (
               <TableRow key={c.id}>
@@ -188,7 +189,8 @@ function ControlsTab() {
                     <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                <TableCell className="text-xs"><MissionLink mission={missionForControl(c)} /></TableCell>
+                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${c.name}`} onClick={() => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -211,6 +213,10 @@ function ControlsTab() {
 
 /* ---------- KPIs ---------- */
 
+function MissionLink({ mission }: { mission: { id: string; short: string } | undefined }) {
+  return mission ? <Link to="/missions" className="underline-offset-2 hover:underline" title="Open Missions">{mission.short}</Link> : <span className="text-muted-foreground">—</span>;
+}
+
 function KpisTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
@@ -227,12 +233,13 @@ function KpisTab() {
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead></TableRow></TableHeader>
           <TableBody>
             {m.kpis.map((k) => (
               <TableRow key={k.id}>
                 <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
                 <TableCell className="font-medium">{k.name}</TableCell>
+                <TableCell className="text-xs"><MissionLink mission={missionForKpi(k)} /></TableCell>
                 <TableCell className="text-xs text-muted-foreground">{k.formula}</TableCell>
                 <TableCell className="font-mono text-sm">
                   {k.metric ? <>{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></>
@@ -273,6 +280,10 @@ function RulesTab() {
           <Button size="sm" onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add rule</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
+          {m.dqRules.length === 0 ? (
+            <EmptyState title="No quality rules yet" body="A rule is a check on data, such as 'every customer has a country'. Link it to critical data elements with the pass rate you can accept."
+              action={<Button onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add a rule</Button>} />
+          ) : (
           <Table>
             <TableHeader><TableRow><TableHead /><TableHead className="min-w-56">Rule</TableHead><TableHead>Dimension</TableHead><TableHead>Threshold</TableHead><TableHead>Pass</TableHead><TableHead className="min-w-64">Linked CDEs · tolerance %</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
@@ -315,6 +326,7 @@ function RulesTab() {
               })}
             </TableBody>
           </Table>
+          )}
           <p className="mt-3 text-[11px] text-muted-foreground">Threshold is the library default (minimum pass %). Tolerance is the value agreed with the data owner for each CDE; a tolerance below the threshold is flagged. Each rule belongs to one of the eight standard data quality dimensions.</p>
         </CardContent>
       </Card>

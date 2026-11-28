@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useGov, useModel } from "@/store/model";
 import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus } from "@/domain/practice";
-import { roleLabel } from "@/domain/engine/helpers";
+import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { metricCurrent } from "@/domain/engine/practice";
 
 export const Route = createFileRoute("/change")({
@@ -139,10 +139,10 @@ function NewComms({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [audience, setAudience] = useState("");
   const [message, setMessage] = useState("");
   const [channel, setChannel] = useState("");
-  const [owner, setOwner] = useState<string | undefined>("r-hodg");
+  const [owner, setOwner] = useState<string | undefined>(() => defaultRoleIds(m).owner || undefined);
   const [cadence, setCadence] = useState("Monthly");
   const save = () => {
-    const item: CommsItem = { id: `cm-${Date.now()}`, audience: audience.trim(), message: message.trim(), channel: channel.trim() || "Briefing", ownerRoleId: owner ?? "r-hodg", cadence, status: "Planned" };
+    const item: CommsItem = { id: `cm-${Date.now()}`, audience: audience.trim(), message: message.trim(), channel: channel.trim() || "Briefing", ownerRoleId: owner ?? defaultRoleIds(m).owner, cadence, status: "Planned" };
     edit((x) => { x.commsPlan.push(item); });
     setAudience(""); setMessage(""); setChannel(""); onClose();
   };
