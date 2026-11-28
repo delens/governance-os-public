@@ -1,4 +1,4 @@
-import type { AiDataset, DataElement, DQDimension, DQRule, ModelState, Severity } from "../types";
+import type { AiDataset, DataElement, DQDimension, DQIssue, DQRule, ModelState, Severity } from "../types";
 import { getRole, isVacant } from "./helpers";
 
 /* ---------- DQ scorecard ---------- */
@@ -136,3 +136,17 @@ export function biasScreen(ds: AiDataset): BiasResult {
 
 export const BIAS_DISCLAIMER =
   "Heuristic screen only. The disparate-impact ratio and the 0.8 (four-fifths) rule of thumb flag datasets for examination; they do not prove or rule out discrimination and are not on their own sufficient for legal or regulatory compliance (for example under EU AI Act Art. 10).";
+
+const PLACEHOLDER = /^(to be (analysed|analyzed|defined|determined|confirmed)|tbd|tbc|n\/?a|none|unknown|pending|todo|-+|—|\?+)\.?$/i;
+
+/** True when a text field still holds a stand-in like "To be analysed" or is too short to mean anything. */
+export function isPlaceholder(text: string | undefined | null): boolean {
+  const t = (text ?? "").trim();
+  return t.length < 8 || PLACEHOLDER.test(t);
+}
+
+/** Why an issue cannot be closed yet, or null when it can. */
+export function closeBlocker(i: DQIssue): string | null {
+  const missing = [isPlaceholder(i.rootCause) && "root cause", isPlaceholder(i.remediation) && "remediation"].filter(Boolean);
+  return missing.length ? `Write the ${missing.join(" and ")} before closing this issue.` : null;
+}

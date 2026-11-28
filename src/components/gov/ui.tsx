@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,17 +8,25 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { ModelState, Severity, Weakness } from "@/domain/types";
 import { useGov } from "@/store/model";
+import { PageIntro } from "./help";
+import { PAGE_GUIDE } from "@/domain/guide";
 import { toast } from "sonner";
 
 export function PageHeader({ title, desc, actions }: { title: string; desc?: string; actions?: ReactNode }) {
+  const path = useRouterState({ select: (r) => r.location.pathname });
+  // Pages with a plain-language intro box show that instead of the longer technical description.
+  const shownDesc = PAGE_GUIDE[path] ? undefined : desc;
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {desc && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{desc}</p>}
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {shownDesc && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{shownDesc}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
-    </div>
+      <PageIntro />
+    </>
   );
 }
 
@@ -30,7 +38,7 @@ const SEV: Record<Severity, string> = {
 };
 export const SevBadge = ({ s }: { s: Severity }) => <Badge variant="outline" className={cn("uppercase text-[10px]", SEV[s])}>{s}</Badge>;
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
+export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
   return (
     <Card><CardContent className="p-4">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
@@ -79,14 +87,7 @@ export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: bool
   );
 }
 
-export function download(name: string, content: string, type = "application/json") {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement("a");
-  a.href = url; a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
-export const tabSearch = (s: Record<string, unknown>): { tab?: string } => (typeof s["tab"] === "string" ? { tab: s["tab"] } : {});
 
 /** Text/number input that commits on blur or Enter, so typing doesn't create a model version per keystroke. */
 export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined }) {

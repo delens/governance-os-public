@@ -1,5 +1,5 @@
 import type { ModelState, Severity } from "../types";
-import { DIAGNOSTIC, type DiagnosticDef, type EffortSize } from "../diagnostic";
+import { type DiagnosticDef, type EffortSize } from "../diagnostic";
 import { MISSIONS } from "../missions";
 import { questionsInPlay } from "./maturity";
 

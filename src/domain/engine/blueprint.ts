@@ -1,9 +1,9 @@
 import type { ModelState } from "../types";
-import { overallMaturity, gapList } from "./maturity";
+import { overallMaturity, gapList, missionScores } from "./maturity";
 import { findWeaknesses, healthScore } from "./validation";
 import { checkRaciRow } from "./raci";
 import { kpiCurrent, kpiRag, pctOwned } from "./metrics";
-import { roleLabel, getRole } from "./helpers";
+import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
@@ -25,7 +25,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
   const high = ws.filter((w) => w.severity === "high");
   const sections: BlueprintSection[] = [
     { id: "exec", title: "1. Executive summary", md: [
-      `Halvard Group's governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
+      `${companyLabel(m)}'s governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
       `${pctOwned(m)}% of the ${m.cdes.length} critical data elements have a named owner. ${crit.length} critical and ${high.length} high weaknesses remain open.`,
       last ? `The most recent simulation scored ${last.result.score}/100 (${last.result.outcome}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No simulation has been run yet.",
       "Top priorities:", ...ws.slice(0, 5).map((w) => `- ${w.title} — ${w.fix}`),
@@ -61,12 +61,12 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       `_${BIAS_DISCLAIMER}_`,
     ].join("\n\n") },
     { id: "artefacts", title: "9. Governance artefact register", md: table(["Artefact", "Status in this model"], [
-      ["Data governance policy and standards", `Assessment level ${m.answers["q3"] ?? "—"} / 5`],
+      ["Data governance policy and standards", `${m.artefacts["gov-policy"] ?? "Missing"} · decision practice ${missionScores(m).find((x) => x.missionId === "decide")?.score ?? 0} / 5`],
       ["Governance bodies and terms of reference", `${m.bodies.length} bodies with cadence and mandate`],
       ["Roles and responsibilities (RACI)", `${m.processes.filter((p) => checkRaciRow(m, p.id).status === "OK").length} of ${m.processes.length} processes clean`],
       ["Decision rights register", `${m.decisionRights.length} decisions with escalation`],
       ["CDE inventory with owners and stewards", `${m.cdes.length} CDEs; ${pctOwned(m)}% owned; ${m.cdes.filter((c) => c.stewardRoleId).length} with a steward`],
-      ["Business glossary", `${m.kpis.find((k) => k.id === "k6") ? kpiCurrent(m, m.kpis.find((k) => k.id === "k6")!) : "—"} terms approved`],
+      ["Business glossary", `${glossaryStats(m).approved} of ${glossaryStats(m).total} terms approved`],
       ["DQ rule inventory", `${m.dqRules.length} rules; ${ruleCoveragePct(m)}% CDE coverage`],
       ["DQ issue log", `${m.dqIssues.filter((i) => i.stage !== "Closed").length} open of ${m.dqIssues.length}`],
       ["Lineage documentation", `${m.cdes.filter((c) => c.lineageCoverage >= 80).length} of ${m.cdes.length} CDEs at ≥ 80% coverage`],
@@ -79,8 +79,8 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       "### Days 61–90: lift maturity", ...(gaps.length ? gaps.slice(0, 5).map((g) => `- ${g.domain}: ${g.action}`) : ["- All maturity targets met."]),
     ].join("\n") },
     { id: "areas", title: "11. Mission coverage", md: [
-      "Coverage combines assessed maturity (60%) with approved artefacts (40%).",
-      table(["Mission", "Practice / target", "Outputs", "Coverage", "Status"], missionCoverage(m).map((a) => [a.mission.name, `${a.maturity} / ${a.target}`, `${a.artefactPct}%`, `${a.coverage}%`, a.status])),
+      "Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%).",
+      table(["Mission", "Practice / target", "Outputs", "Progress", "Coverage", "Status"], missionCoverage(m).map((a) => [a.mission.name, `${a.maturity} / ${a.target}`, `${a.artefactPct}%`, `${a.activityPct}%`, `${a.coverage}%`, a.status])),
     ].join("\n\n") },
     { id: "catalog", title: "12. Business glossary & lineage", md: (() => {
       const g = glossaryStats(m, now);
@@ -97,7 +97,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       return items.length ? PHASES.map((p) => [`### ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- ${i.area}: ${i.title} (owner: ${getRole(m, i.ownerRoleId)?.name ?? "—"})`)].join("\n")).join("\n\n") : "All targets met and artefacts approved.";
     })() },
     { id: "policies", title: "14. Policy & standards library", md: table(["Policy / standard", "Area", "Key statement"], KNOWLEDGE_AREAS.map((a) => [a.policy.title, a.name, a.policy.statements[0] ?? ""])) },
-    { id: "orgchange", title: "16. Organisation, change and ethics", md: (() => {
+    { id: "orgchange", title: "15. Organisation, change and ethics", md: (() => {
       const org = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated"));
       const adopt = ADOPTION_CHECKPOINTS.map((c) => `- ${c.name}: ${m.adoption?.[c.id] ?? 1} / 5`).join("\n");
       const comms = (m.commsPlan ?? []).map((c) => `- ${c.audience} (${c.status}): ${c.message}`);
@@ -110,9 +110,9 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
         `Practice progress across all missions: ${activityPct(m)}%.`,
       ].join("\n\n");
     })() },
-    { id: "risks", title: "17. Open risks", md: ws.length ? table(["Severity", "Weakness", "Governance impact"], ws.map((w) => [w.severity.toUpperCase(), w.title, w.impact])) : "No open risks." },
+    { id: "risks", title: "16. Open risks", md: ws.length ? table(["Severity", "Weakness", "Governance impact"], ws.map((w) => [w.severity.toUpperCase(), w.title, w.impact])) : "No open risks." },
   ];
-  return { title: "Data Governance Operating Model Blueprint", subtitle: `Halvard Group · Enterprise Data Office · model v${m.version} · ${new Date(now).toISOString().slice(0, 10)}`, sections };
+  return { title: "Data Governance Operating Model Blueprint", subtitle: `${companyLabel(m)} · ${officeLabel(m)} · model v${m.version} · ${new Date(now).toISOString().slice(0, 10)}`, sections };
 }
 
 export function blueprintMarkdown(b: Blueprint): string {
