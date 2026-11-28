@@ -1,0 +1,223 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { ArrowRight, Plus, Search } from "lucide-react";
+import { PageHeader, RoleSelect, Stat, tabSearch } from "@/components/gov/ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
+import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type Domain, type GlossaryTerm, type TermStatus } from "@/domain/types";
+
+export const Route = createFileRoute("/catalog")({
+  validateSearch: tabSearch,
+  head: () => ({ meta: [
+    { title: "Catalogue & lineage · Governance OS" },
+    { name: "description", content: "Business glossary with term lifecycle, system catalogue and CDE lineage for Halvard Group." },
+    { property: "og:title", content: "Catalogue & lineage · Governance OS" },
+    { property: "og:description", content: "Business glossary, system catalogue and lineage." },
+  ] }),
+  component: Catalog,
+});
+
+const STATUS_TONE: Record<TermStatus, string> = {
+  Draft: "bg-muted text-muted-foreground",
+  "In review": "border-warning/40 bg-warning/20 text-warning-foreground",
+  Approved: "border-success/40 bg-success/10 text-success",
+  Deprecated: "border-destructive/30 bg-destructive/10 text-destructive line-through",
+};
+const today = () => new Date().toISOString().slice(0, 10);
+
+function Catalog() {
+  const { tab } = Route.useSearch();
+  const nav = useNavigate({ from: "/catalog" });
+  const m = useModel();
+  const st = glossaryStats(m);
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Catalogue & lineage" desc="Metadata at work: the business glossary with an owner-driven term lifecycle, the system catalogue, and lineage of every critical data element from source to report." />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Approved terms" value={`${st.approved} / ${st.total}`} sub={`${st.review} in review · ${st.draft} draft`} />
+        <Stat label="CDEs linked to an approved term" value={`${st.cdeLinkedPct}%`} tone={st.cdeLinkedPct >= 80 ? "good" : st.cdeLinkedPct >= 50 ? "warn" : "bad"} />
+        <Stat label="Terms past review date" value={st.overdue} tone={st.overdue ? "warn" : "good"} />
+        <Stat label="Manual flows" value={m.flows.filter((f) => f.mode === "Manual").length} sub={`${m.flows.filter((f) => !f.controlled).length} flows without control`} tone={m.flows.some((f) => f.mode === "Manual" && !f.controlled) ? "bad" : "good"} />
+      </div>
+      <Tabs value={tab ?? "glossary"} onValueChange={(v) => nav({ search: { tab: v } })}>
+        <TabsList><TabsTrigger value="glossary">Business glossary</TabsTrigger><TabsTrigger value="lineage">Lineage</TabsTrigger><TabsTrigger value="systems">Systems</TabsTrigger></TabsList>
+        <TabsContent value="glossary"><Glossary /></TabsContent>
+        <TabsContent value="lineage"><Lineage /></TabsContent>
+        <TabsContent value="systems"><Systems /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function Glossary() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"all" | TermStatus>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const rows = m.terms.filter((t) => (status === "all" || t.status === status) && (t.name + " " + t.definition + " " + t.synonyms.join(" ")).toLowerCase().includes(q.toLowerCase()));
+  const sel = m.terms.find((t) => t.id === open);
+  const role = (id: string | null) => m.roles.find((r) => r.id === id)?.name;
+  const move = (t: GlossaryTerm, to: TermStatus, note: string) => edit((x) => {
+    const y = x.terms.find((z) => z.id === t.id)!;
+    y.status = to; y.updated = today();
+    if (to === "Approved") y.reviewDue = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+    y.history.push({ at: new Date().toISOString(), status: to, note });
+  });
+  return (
+    <Card><CardContent className="space-y-3 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative"><Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search terms, definitions, synonyms" className="h-8 w-72 pl-8 text-sm" aria-label="Search glossary" /></div>
+        <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
+          <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All statuses</SelectItem>{TERM_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+        </Select>
+        <div className="flex-1" />
+        <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Lifecycle: {TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · approval requires owner, steward and a definition.</div>
+      {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
+        <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Domain</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead><TableHead>Steward</TableHead><TableHead>CDEs</TableHead><TableHead>Review due</TableHead></TableRow></TableHeader>
+          <TableBody>{rows.map((t) => (
+            <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
+              <TableCell><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
+              <TableCell className="text-xs">{t.domain}</TableCell>
+              <TableCell><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge></TableCell>
+              <TableCell className={cn("text-xs", !t.ownerRoleId && "text-destructive")}>{role(t.ownerRoleId) ?? "No owner"}</TableCell>
+              <TableCell className={cn("text-xs", !t.stewardRoleId && "text-destructive")}>{role(t.stewardRoleId) ?? "No steward"}</TableCell>
+              <TableCell className="font-mono text-xs">{t.cdeIds.length}</TableCell>
+              <TableCell className={cn("font-mono text-xs", termOverdue(t) && "text-warning-foreground font-semibold")}>{t.reviewDue}{termOverdue(t) && " (overdue)"}</TableCell>
+            </TableRow>
+          ))}</TableBody></Table>
+      )}
+      <Sheet open={!!sel} onOpenChange={(o) => !o && setOpen(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          {sel && (() => {
+            const next = nextTermStatus(sel.status); const blockers = termBlockers(sel);
+            const set = (fn: (t: GlossaryTerm) => void) => edit((x) => { const y = x.terms.find((z) => z.id === sel.id)!; fn(y); y.updated = today(); });
+            return (<>
+              <SheetHeader><SheetTitle>{sel.name}</SheetTitle><SheetDescription>{sel.domain} · {sel.classification} · updated {sel.updated}</SheetDescription></SheetHeader>
+              <div className="mt-4 space-y-3 text-sm">
+                <div><Label>Definition</Label><Textarea value={sel.definition} onChange={(e) => set((t) => { t.definition = e.target.value; })} rows={3} /></div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><Label>Owner</Label><RoleSelect m={m} value={sel.ownerRoleId} allowNone onChange={(v) => set((t) => { t.ownerRoleId = v ?? null; })} /></div>
+                  <div><Label>Steward</Label><RoleSelect m={m} value={sel.stewardRoleId} allowNone onChange={(v) => set((t) => { t.stewardRoleId = v ?? null; })} /></div>
+                  <div><Label>Classification</Label><Select value={sel.classification} onValueChange={(v) => set((t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
+                  <div><Label>Synonyms</Label><Input className="h-8 text-xs" value={sel.synonyms.join(", ")} onChange={(e) => set((t) => { t.synonyms = e.target.value.split(",").map((s) => s.trim()).filter(Boolean); })} /></div>
+                </div>
+                <div><Label>Implemented by CDEs</Label><div className="mt-1 flex flex-wrap gap-1">{sel.cdeIds.length ? sel.cdeIds.map((c) => <Badge key={c} variant="secondary">{m.cdes.find((x) => x.id === c)?.name ?? c}</Badge>) : <span className="text-xs text-muted-foreground">None</span>}</div></div>
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  {next && <Button size="sm" disabled={blockers.length > 0} onClick={() => move(sel, next, next === "Approved" ? "Approved by owner" : "Submitted for review")}>{next === "Approved" ? "Approve" : "Submit for review"}</Button>}
+                  {sel.status === "Approved" && <Button size="sm" variant="outline" onClick={() => move(sel, "Approved", "Definition re-confirmed by owner")}>Re-confirm (reset review date)</Button>}
+                  {sel.status === "In review" && <Button size="sm" variant="outline" onClick={() => move(sel, "Draft", "Returned to draft")}>Return to draft</Button>}
+                  {sel.status !== "Deprecated" && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => move(sel, "Deprecated", "Deprecated")}>Deprecate</Button>}
+                  {sel.status === "Deprecated" && sel.cdeIds.length > 0 && <Button size="sm" variant="outline" onClick={() => set((t) => { t.cdeIds = []; })}>Unlink CDEs</Button>}
+                </div>
+                {blockers.length > 0 && <ul className="list-disc pl-5 text-xs text-destructive">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
+                <div><Label>History</Label><ol className="mt-1 space-y-1 border-l pl-3 text-xs">{[...sel.history].reverse().map((h, i) => <li key={i}><span className="font-mono text-muted-foreground">{h.at.slice(0, 10)}</span> · <b>{h.status}</b> · {h.note}</li>)}</ol></div>
+              </div>
+            </>);
+          })()}
+        </SheetContent>
+      </Sheet>
+      <NewTerm open={adding} onClose={() => setAdding(false)} />
+    </CardContent></Card>
+  );
+}
+
+function NewTerm({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const edit = useGov((s) => s.edit);
+  const [name, setName] = useState(""); const [def, setDef] = useState(""); const [domain, setDomain] = useState<Domain>("Sales");
+  const save = () => {
+    const id = `t-${Date.now()}`;
+    edit((x) => { x.terms.unshift({ id, name: name.trim(), definition: def.trim(), domain, status: "Draft", ownerRoleId: null, stewardRoleId: null, cdeIds: [], synonyms: [], classification: "Internal", updated: today(), reviewDue: today(), history: [{ at: new Date().toISOString(), status: "Draft", note: "Created" }] }); });
+    setName(""); setDef(""); onClose();
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent><DialogHeader><DialogTitle>New glossary term</DialogTitle></DialogHeader>
+        <div className="space-y-2"><Label htmlFor="tn">Name</Label><Input id="tn" value={name} onChange={(e) => setName(e.target.value)} />
+          <Label htmlFor="td">Definition</Label><Textarea id="td" value={def} onChange={(e) => setDef(e.target.value)} />
+          <Label>Domain</Label><Select value={domain} onValueChange={(v) => setDomain(v as Domain)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{DOMAINS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent></Select></div>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!name.trim()} onClick={save}>Create draft</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Lineage() {
+  const m = useModel();
+  const [cde, setCde] = useState<string>("cde-rev");
+  const path = useMemo(() => lineagePath(m, cde), [m, cde]);
+  const flows = flowsForCde(m, cde);
+  const el = m.cdes.find((c) => c.id === cde);
+  const term = m.terms.find((t) => t.cdeIds.includes(cde));
+  const name = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  return (
+    <div className="space-y-3">
+      <Card><CardContent className="flex flex-wrap items-center gap-3 p-4">
+        <Label>Critical data element</Label>
+        <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{m.cdes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+        {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} · used in {el.regulatoryReports.join(", ")}</span>}
+      </CardContent></Card>
+      <div className="grid gap-3 md:grid-cols-4" role="list" aria-label="Lineage by layer">
+        {SYSTEM_LAYERS.map((layer) => (
+          <div key={layer} className="space-y-2" role="listitem">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{layer}</div>
+            {m.systems.filter((s) => s.layer === layer).map((s) => (
+              <div key={s.id} className={cn("rounded-md border p-2 text-xs", path.has(s.id) ? "border-primary bg-primary/10" : "opacity-50")}>
+                <div className="font-medium">{s.name}</div><div className="text-muted-foreground">{s.tech}</div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <Card><CardHeader className="pb-2"><CardTitle className="text-base">Hops carrying this element</CardTitle></CardHeader>
+        <CardContent>{flows.length === 0 ? <p className="text-sm text-muted-foreground">No flows documented for this element yet: lineage is unknown. Document it with the data platform custodian.</p> : (
+          <Table><TableHeader><TableRow><TableHead>From</TableHead><TableHead>To</TableHead><TableHead>Mode</TableHead><TableHead>Control</TableHead></TableRow></TableHeader>
+            <TableBody>{flows.map((f) => (
+              <TableRow key={f.id}><TableCell>{name(f.from)}</TableCell><TableCell>{name(f.to)}</TableCell>
+                <TableCell><Badge variant="outline" className={cn(f.mode === "Manual" && "border-destructive/30 text-destructive")}>{f.mode}</Badge></TableCell>
+                <TableCell><FlowControl id={f.id} on={f.controlled} /></TableCell></TableRow>
+            ))}</TableBody></Table>)}
+        </CardContent></Card>
+    </div>
+  );
+}
+
+function FlowControl({ id, on }: { id: string; on: boolean }) {
+  const edit = useGov((s) => s.edit);
+  return <label className="flex items-center gap-2 text-xs"><Switch checked={on} onCheckedChange={(v) => edit((x) => { x.flows.find((f) => f.id === id)!.controlled = v; })} aria-label="Reconciliation control in place" />{on ? "Reconciled" : "No control"}</label>;
+}
+
+function Systems() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  return (
+    <Card><CardContent className="p-4">
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Technology</TableHead><TableHead>Classification</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead></TableRow></TableHeader>
+        <TableBody>{m.systems.map((s) => (
+          <TableRow key={s.id}>
+            <TableCell className="font-medium">{s.name}</TableCell><TableCell className="text-xs">{s.layer}</TableCell><TableCell className="text-xs">{s.tech}</TableCell>
+            <TableCell><Badge variant="outline" className="text-[10px]">{s.classification}</Badge></TableCell>
+            <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
+            <TableCell><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} /></TableCell>
+          </TableRow>
+        ))}</TableBody></Table>
+    </CardContent></Card>
+  );
+}

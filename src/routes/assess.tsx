@@ -1,0 +1,221 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { PageHeader, SevBadge } from "@/components/gov/ui";
+import { MaturityRadar } from "@/components/gov/charts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
+import { horizonLabel, ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
+import { CONFIDENCE, DIAGNOSTIC, diagnosticById, type Confidence } from "@/domain/diagnostic";
+import { MISSIONS } from "@/domain/missions";
+import { MATURITY_FLOOR, MATURITY_LEVELS, maturityLevel } from "@/domain/practice";
+import { canUse } from "@/lib/cloud/plans";
+import { useAuth } from "@/lib/cloud/session";
+import { Paywall } from "@/components/gov/Paywall";
+
+export const Route = createFileRoute("/assess")({
+  head: () => ({ meta: [
+    { title: "Diagnose · Governance OS" },
+    { name: "description", content: "A scenario diagnostic for the Halvard Group operating model." },
+    { property: "og:title", content: "Diagnose · Governance OS" },
+    { property: "og:description", content: "A scenario diagnostic for the Halvard Group operating model." },
+  ] }),
+  component: Assess,
+});
+
+function Assess() {
+  const { plan: accountPlan } = useAuth();
+  const canFull = canUse(accountPlan, "full-diagnostic");
+  const [wantFull, setWantFull] = useState(false);
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const setAnswer = useGov((s) => s.setAnswer);
+  const qs = useMemo(() => questionsInPlay(m), [m]);
+  const scores = useMemo(() => missionScores(m), [m]);
+  const start = useMemo(() => whereToStart(m), [m]);
+  const plan = useMemo(() => ninetyDayPlan(m), [m]);
+  const overall = overallMaturity(m);
+  const level = maturityLevel(overall);
+  const [mission, setMission] = useState("all");
+  const [openId, setOpenId] = useState(qs[0]?.id ?? "");
+  const shown = mission === "all" ? qs : qs.filter((q) => q.missionId === mission);
+  const answered = qs.filter((q) => m.answers[q.id] != null).length;
+  const current = diagnosticById(openId) ?? shown[0];
+
+  const setMode = (mode: "quick" | "full") => {
+    if (mode === "full" && !canFull) { setWantFull(true); return; }
+    setWantFull(false);
+    edit((x) => { x.diagnosticMode = mode; });
+    const next = (mode === "quick" ? DIAGNOSTIC.filter((q) => q.inQuick) : DIAGNOSTIC)[0];
+    if (next) setOpenId(next.id);
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Diagnose" desc="Walk through situations you would recognise at work and pick the behaviour that is closest to what actually happens today. This is not a scored quiz: each answer is a short description of practice, and the result is a short list of where to start." />
+
+      {wantFull && !canFull && <Paywall feature="full-diagnostic" />}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex rounded-lg border p-1">
+          {([["quick", "Quick · 10 situations"], ["full", "Full · 18 situations"]] as const).map(([id, label]) => (
+            <Button key={id} size="sm" variant={(m.diagnosticMode ?? "full") === id ? "default" : "ghost"} className="h-8" onClick={() => setMode(id)}>{label}</Button>
+          ))}
+        </div>
+        <div className="text-sm text-muted-foreground">{answered} of {qs.length} answered · current practice <span className="font-medium text-foreground">{overall} · {level.name}</span></div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by mission">
+        {[{ id: "all", short: "All missions" }, ...MISSIONS].map((a) => (
+          <Button key={a.id} size="sm" variant={mission === a.id ? "default" : "outline"} className="h-7 text-xs" aria-pressed={mission === a.id} onClick={() => setMission(a.id)}>{a.short}</Button>
+        ))}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-3">
+          <ol className="grid gap-2">
+            {shown.map((q, i) => {
+              const val = m.answers[q.id];
+              const active = current?.id === q.id;
+              return (
+                <li key={q.id}>
+                  <button type="button" onClick={() => setOpenId(q.id)}
+                    className={cn("flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:border-primary/50", active && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                    <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs", val ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{val ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">{q.title}</span>
+                        <Badge variant="outline" className="text-[10px]">{MISSIONS.find((x) => x.id === q.missionId)?.short}</Badge>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{q.situation}</span>
+                    </span>
+                  </button>
+                  {active && current && (
+                    <div className="mt-2 space-y-3 rounded-lg border bg-card p-4">
+                      <p className="text-sm font-medium leading-relaxed">{current.situation}</p>
+                      <fieldset className="space-y-2">
+                        <legend className="sr-only">What happens today</legend>
+                        {current.levels.map((label, idx) => {
+                          const n = idx + 1;
+                          const on = (m.answers[current.id] ?? 0) === n;
+                          return (
+                            <label key={n} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm leading-relaxed hover:border-primary/50", on && "border-primary bg-primary/5")}>
+                              <input type="radio" className="mt-1" name={current.id} checked={on} onChange={() => setAnswer(current.id, n)} />
+                              <span>
+                                <span className="block text-xs font-medium text-muted-foreground">{MATURITY_LEVELS[idx]!.name}</span>
+                                {label}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </fieldset>
+                      <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
+                        <div>
+                          <div className="mb-1 text-xs font-medium text-muted-foreground">Notes or evidence (optional)</div>
+                          <Textarea className="min-h-20 text-sm" value={m.diagnosticNotes?.[current.id] ?? ""} placeholder="A policy, a ticket, a meeting — whatever would help a colleague see why you chose this."
+                            onChange={(e) => edit((x) => { (x.diagnosticNotes ??= {})[current.id] = e.target.value; })} />
+                        </div>
+                        <div>
+                          <div className="mb-1 text-xs font-medium text-muted-foreground">How sure are you?</div>
+                          <Select value={m.diagnosticConfidence?.[current.id] ?? ""} onValueChange={(v) => edit((x) => { (x.diagnosticConfidence ??= {})[current.id] = v as Confidence; })}>
+                            <SelectTrigger className="h-9" aria-label="Confidence"><SelectValue placeholder="Optional" /></SelectTrigger>
+                            <SelectContent>{CONFIDENCE.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="space-y-4 xl:sticky xl:top-16 xl:self-start">
+          <Card>
+            <CardHeader className="pb-1">
+              <CardTitle className="flex items-center justify-between text-sm">Practice across missions <span className="font-mono">{overall} / 5</span></CardTitle>
+              <CardDescription className="text-xs">{level.name} — {level.criteria}</CardDescription>
+            </CardHeader>
+            <CardContent><MaturityRadar data={scores} height={240} /></CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Where to start</CardTitle>
+              <CardDescription className="text-xs">Higher impact and lower effort first. Open a situation to change its answer.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Heatmap items={start} onOpen={setOpenId} />
+              {start.filter((i) => i.quickWin).length > 0 && (
+                <div className="mt-3">
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">Quick wins</div>
+                  <ul className="space-y-1">{start.filter((i) => i.quickWin).slice(0, 4).map((i) => (
+                    <li key={i.id}><button type="button" className="text-left text-xs hover:underline" onClick={() => setOpenId(i.id)}>{i.title}</button></li>
+                  ))}</ul>
+                </div>
+              )}
+              {start.length === 0 && <p className="text-sm text-muted-foreground">Every situation is at or above its target. Keep the notes current as the work changes.</p>}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">90-day plan</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {plan.length === 0 && <p className="text-sm text-muted-foreground">No gaps to plan yet.</p>}
+              {([30, 60, 90] as const).map((h) => {
+                const its = plan.filter((x) => x.horizon === h);
+                if (!its.length) return null;
+                return (
+                  <div key={h}>
+                    <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
+                    <ul className="mt-1 space-y-1">{its.map(({ item }) => (
+                      <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
+                        <button type="button" className="text-left hover:underline" onClick={() => setOpenId(item.id)}>{item.title}</button>
+                        <SevBadge s={item.severity} />
+                      </li>
+                    ))}</ul>
+                  </div>
+                );
+              })}
+              <Button asChild size="sm" variant="outline" className="w-full"><Link to="/roadmap">Open the roadmap <ArrowRight className="h-4 w-4" /></Link></Button>
+            </CardContent>
+          </Card>
+          <p className="text-[11px] text-muted-foreground">{MATURITY_FLOOR.name}: {MATURITY_FLOOR.criteria}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Heatmap({ items, onOpen }: { items: ReturnType<typeof whereToStart>; onOpen: (id: string) => void }) {
+  const cells = [
+    { effort: "S", impact: "high", label: "Do now", pred: (i: (typeof items)[number]) => i.effort === "S" && i.impact >= 4 },
+    { effort: "M", impact: "high", label: "Plan next", pred: (i: (typeof items)[number]) => i.effort !== "S" && i.impact >= 4 },
+    { effort: "S", impact: "rest", label: "Easy lifts", pred: (i: (typeof items)[number]) => i.effort === "S" && i.impact < 4 },
+    { effort: "M", impact: "rest", label: "Later", pred: (i: (typeof items)[number]) => i.effort !== "S" && i.impact < 4 },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {cells.map((c) => {
+        const its = items.filter(c.pred);
+        return (
+          <div key={c.label} className="rounded-md border bg-muted/30 p-2">
+            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {its.length === 0 && <span className="text-[11px] text-muted-foreground">—</span>}
+              {its.map((i) => (
+                <button key={i.id} type="button" title={i.title} onClick={() => onOpen(i.id)}
+                  className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>{MISSIONS.find((x) => x.id === i.missionId)?.short}</button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
