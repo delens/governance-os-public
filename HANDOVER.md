@@ -25,16 +25,18 @@ The demo organisation is the fictional **Halvard Group**, a manufacturing and di
 ## How to run
 
 ```bash
-npm install
-npm run dev
+bun install        # reference package manager (bun.lock is committed)
+bun run dev
 ```
 
-Then open the URL Vite prints (usually `http://localhost:8080`). The public landing page is `/`. The Halvard demo opens at `/overview` after you enter the app.
+npm also works on Node 24 (`npm install`, `npm run dev`). Then open the URL Vite prints. The public landing page is `/`. The Halvard demo opens at `/overview` after you enter the app.
 
 Other useful scripts:
 
 ```bash
 npm test              # Vitest, once
+npm run lint          # eslint (must pass)
+npx tsc --noEmit      # type check
 npm run build         # default production build
 npm run build:static  # static SPA build (GOVOS_STATIC=1), used for a free static host
 ```
@@ -79,11 +81,42 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `app-routing.test.tsx`
 - `engine.test.ts`
 - `governance.test.ts`
+- `journey.test.ts`
 - `knowledge.test.ts`
+- `onboarding.test.ts` (diagnostic result → workspace, company names)
 - `plans.test.ts`
 - `practice.test.ts`
+- `review-fixes.test.ts` (blueprint numbering, blank-model stress-test, deep links)
+- `roles-dq.test.ts` (role references on delete, quality-issue close guard)
+- `src/lib/cloud/providers.test.ts`
+
+83 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
+
+## Changes since last review
+
+The previous review (of the earlier public snapshot) listed bugs, onboarding, plan cues, naming, CRUD, role delete, quality issues, missions, tooling and tests. Status in this snapshot:
+
+### Fixed
+1. **Blueprint** — the policy row now uses the policy artefact status and decision practice (no "— / 5"); the coverage text matches the formula (50% assessed practice, 30% approved outputs, 20% practice progress) and the table shows a Progress column; sections are numbered 1–16 with no gap. (`src/domain/engine/blueprint.ts`)
+2. **Review deep links** — lineage findings open Catalogue → Lineage; AI data findings open Responsible use; "Adoption" replaces the old page name; AI datasets without an approved ethics review now raise a weakness. (`src/domain/engine/validation.ts`)
+3. **Apply all fixes** runs once and reports how many weaknesses it closed. (`src/routes/validate.tsx`)
+4. **Stress-test on a process with no workflow** now fails: a failure event, outcome Unresolved, and a critical Workflow weakness linking to Controls & KPIs → Workflows. (`src/domain/engine/simulation.ts`)
+5. **AI dataset panel** is one shared component with an empty state and an "Add dataset" dialog; Controls & KPIs links to it instead of duplicating it. (`src/components/gov/BiasPanel.tsx`)
+6. **Diagnostic → workspace** — the /try result (answers, notes, confidence, quick mode) is kept in the browser and survives a sign-in link opened in a new tab. After sign-in, Start here and the first-workspace dialog offer "Create workspace from my diagnostic". `modelFromAnswers` now builds on the empty model, not the demo. No change to the sign-in logic. (`src/lib/pending-diagnostic.ts`, `src/components/gov/PendingDiagnostic.tsx`, `src/components/gov/ImportLocalDialog.tsx`, `src/domain/engine/from-answers.ts`)
+7. **Plan cues** — menu items that need Pro show a lock and "Pro" for signed-in Free users; the checklist marks them too; the next step and "Biggest gap" never send a Free user to a paywall; sign-in and the Pro screen explain demo vs Free with an "Explore the demo" link; the demo-only "What the demo is showing you" card is hidden for own models. (`AppShell.tsx`, `StartHere.tsx`, `overview.tsx`, `Paywall.tsx`, `signin.tsx`)
+8. **Company and office names** — `orgName` / `officeName` on the model (optional, so no schema bump is needed; the seed sets Halvard Group / Enterprise Data Office). Editable on Start here; used in the overview header, blueprint, roadmap, policy library, simulations and file names. (`types.ts`, `helpers.ts` → `companyLabel`, `officeLabel`, `fileSlug`)
+9. **Role delete** — every reference is checked (workflow steps and escalations, decision rights, controls, critical data elements, glossary terms, systems, AI datasets, ethics reviews, communications, open quality issues). If any exist, a dialog lists them instead of a silently disabled button. Removing a role clears RACI cells, backups and all optional pointers. (`src/domain/engine/roles.ts`, `src/routes/design.tsx`)
+10. **Quality issues** — an issue cannot close while root cause or remediation is a placeholder ("To be analysed", "TBD", very short text); issues can move back a stage or be reopened, with history. (`src/domain/engine/dq.ts`, `src/store/model.ts`, `src/routes/dq-issues.tsx`)
+11. **Tooling** — README rewritten for the current product; eslint no longer runs prettier as a rule (the `format` script stays), `no-unused-vars` is on with `^_` ignores, non-component exports moved out of component files, and `npm run lint` passes. `@lovable.dev/vite-tanstack-config` is 2.27.2 in both `package.json` and `bun.lock`.
+12. **Tests** — added for all of the above (see Tests).
+
+### Still open
+- **CRUD** for governance bodies, processes, systems and lineage flows/hops (workflows, KPIs, critical data elements and AI datasets can already be created).
+- **Stress-test history** — past runs are listed but cannot yet be opened to replay their timeline; the run comparison edge case with a stale baseline is not fixed yet.
+- **Missions ↔ KPIs/controls** cross-links and a label showing which measures roll up into coverage.
+- `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
 
