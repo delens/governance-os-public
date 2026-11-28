@@ -88,34 +88,32 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `practice.test.ts`
 - `review-fixes.test.ts` (blueprint numbering, blank-model stress-test, deep links)
 - `roles-dq.test.ts` (role references on delete, quality-issue close guard)
+- `round2.test.ts` (own-model upgrade, body/process/system/hop guards, run comparison baseline, default roles, mission links)
 - `src/lib/cloud/providers.test.ts`
 
-83 tests in total at this snapshot.
+90 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-The previous review (of the earlier public snapshot) listed bugs, onboarding, plan cues, naming, CRUD, role delete, quality issues, missions, tooling and tests. Status in this snapshot:
+This snapshot answers the second review (8 proposals). Every proposal was checked against the code and adapted, not pasted. The first review's fixes are still in place (blueprint, review deep links, apply-all, stress-test with no workflow, AI dataset panel, diagnostic → workspace, plan cues, company names, role delete, quality-issue guards, tooling).
 
-### Fixed
-1. **Blueprint** — the policy row now uses the policy artefact status and decision practice (no "— / 5"); the coverage text matches the formula (50% assessed practice, 30% approved outputs, 20% practice progress) and the table shows a Progress column; sections are numbered 1–16 with no gap. (`src/domain/engine/blueprint.ts`)
-2. **Review deep links** — lineage findings open Catalogue → Lineage; AI data findings open Responsible use; "Adoption" replaces the old page name; AI datasets without an approved ethics review now raise a weakness. (`src/domain/engine/validation.ts`)
-3. **Apply all fixes** runs once and reports how many weaknesses it closed. (`src/routes/validate.tsx`)
-4. **Stress-test on a process with no workflow** now fails: a failure event, outcome Unresolved, and a critical Workflow weakness linking to Controls & KPIs → Workflows. (`src/domain/engine/simulation.ts`)
-5. **AI dataset panel** is one shared component with an empty state and an "Add dataset" dialog; Controls & KPIs links to it instead of duplicating it. (`src/components/gov/BiasPanel.tsx`)
-6. **Diagnostic → workspace** — the /try result (answers, notes, confidence, quick mode) is kept in the browser and survives a sign-in link opened in a new tab. After sign-in, Start here and the first-workspace dialog offer "Create workspace from my diagnostic". `modelFromAnswers` now builds on the empty model, not the demo. No change to the sign-in logic. (`src/lib/pending-diagnostic.ts`, `src/components/gov/PendingDiagnostic.tsx`, `src/components/gov/ImportLocalDialog.tsx`, `src/domain/engine/from-answers.ts`)
-7. **Plan cues** — menu items that need Pro show a lock and "Pro" for signed-in Free users; the checklist marks them too; the next step and "Biggest gap" never send a Free user to a paywall; sign-in and the Pro screen explain demo vs Free with an "Explore the demo" link; the demo-only "What the demo is showing you" card is hidden for own models. (`AppShell.tsx`, `StartHere.tsx`, `overview.tsx`, `Paywall.tsx`, `signin.tsx`)
-8. **Company and office names** — `orgName` / `officeName` on the model (optional, so no schema bump is needed; the seed sets Halvard Group / Enterprise Data Office). Editable on Start here; used in the overview header, blueprint, roadmap, policy library, simulations and file names. (`types.ts`, `helpers.ts` → `companyLabel`, `officeLabel`, `fileSlug`)
-9. **Role delete** — every reference is checked (workflow steps and escalations, decision rights, controls, critical data elements, glossary terms, systems, AI datasets, ethics reviews, communications, open quality issues). If any exist, a dialog lists them instead of a silently disabled button. Removing a role clears RACI cells, backups and all optional pointers. (`src/domain/engine/roles.ts`, `src/routes/design.tsx`)
-10. **Quality issues** — an issue cannot close while root cause or remediation is a placeholder ("To be analysed", "TBD", very short text); issues can move back a stage or be reopened, with history. (`src/domain/engine/dq.ts`, `src/store/model.ts`, `src/routes/dq-issues.tsx`)
-11. **Tooling** — README rewritten for the current product; eslint no longer runs prettier as a rule (the `format` script stays), `no-unused-vars` is on with `^_` ignores, non-component exports moved out of component files, and `npm run lint` passes. `@lovable.dev/vite-tanstack-config` is 2.27.2 in both `package.json` and `bun.lock`.
-12. **Tests** — added for all of the above (see Tests).
+### Fixed in round 2
+1. **Own model upgrade** — `upgradeModel` no longer merges demo records into a model with `kind: "own"`; it keeps everything the person has and fills only missing fields from the empty model. `createBlankModel` now lives in `src/domain/seed.ts` (re-exported from `engine/from-answers.ts`) to avoid a circular import.
+2. **Bodies and processes** (Operating model) — add, edit (name, type, reports-to, what it does, members, cadence) and delete governance bodies; delete is blocked while roles sit in the body or other bodies report to it, and the blocking items are listed. Processes can be added, renamed and marked compliance-critical; delete is blocked while workflows, controls or built-in stress-test scenarios use the process (so built-in processes can be renamed, not deleted), and deleting drops its RACI row. (`src/domain/engine/structure.ts`, `src/routes/design.tsx`)
+3. **Systems and lineage hops** (Catalogue) — add, edit and delete systems, with an empty state; a system with lineage hops cannot be deleted and the hops are listed. Hops can be added per critical data element (from, to, mode; an existing hop between the same systems is reused) and removed; an empty hop is dropped. (`src/domain/engine/estate.ts`, `src/routes/catalog.tsx`)
+4. **Stress-test history** — every past run opens a replay (timeline, decisions taken, bottlenecks, weaknesses). The "compared with" figure now uses only the latest earlier run of the same scenario with the same decisions, so "Run all" or other branches no longer act as a stale baseline. (`comparisonBaseline` in `src/domain/engine/simulation.ts`, `src/routes/simulate.tsx`)
+5. **Missions ↔ KPIs and controls** — each mission's Measures tab lists the KPIs (by live metric) and controls (by linked process) that relate to it, with links to Controls & KPIs; the KPI and control tables show a Mission column. Copy and README state that these are tracked alongside coverage and do not change the 50/30/20 score. (`src/domain/engine/links.ts`)
+6. **Defaults and empty states** — no hard-coded role ids: new steps, controls, decision rights and owners use roles that exist (`defaultRoleIds`), and the buttons are disabled with a hint when there are no roles. Empty states for critical data elements and data-quality rules. Operating model header uses the company name.
+7. **Start here** — the secondary links (Review, all measures, Stress-test, Missions) show a "Pro" tag for signed-in Free users; an empty KPI card explains how to add measures.
+8. **Company names** fold into a one-line summary with "Edit names" once a name is set (or in the demo), so the next step and dashboard sit higher on the page.
 
 ### Still open
-- **CRUD** for governance bodies, processes, systems and lineage flows/hops (workflows, KPIs, critical data elements and AI datasets can already be created).
-- **Stress-test history** — past runs are listed but cannot yet be opened to replay their timeline; the run comparison edge case with a stale baseline is not fixed yet.
-- **Missions ↔ KPIs/controls** cross-links and a label showing which measures roll up into coverage.
+- **Workflows, KPIs and controls** cannot yet be linked to a mission explicitly; the mission link is derived (live metric or linked process), so manual KPIs and controls on custom processes show "—".
+- **Biggest gap** is still below the fold on a 900px-high screen in the demo: the company chooser and checklist sit above it.
+- On the Free plan with an empty own model, Start here shows the "Your dashboard fills in after the diagnostic" state, so the new Pro tags only appear once there is data.
+- `favicon.ico` is not in this snapshot (binary file; the snapshot tool only copies text).
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
