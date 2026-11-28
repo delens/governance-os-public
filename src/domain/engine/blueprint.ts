@@ -1,0 +1,120 @@
+import type { ModelState } from "../types";
+import { overallMaturity, gapList } from "./maturity";
+import { findWeaknesses, healthScore } from "./validation";
+import { checkRaciRow } from "./raci";
+import { kpiCurrent, kpiRag, pctOwned } from "./metrics";
+import { roleLabel, getRole } from "./helpers";
+import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
+import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
+import { activityPct } from "./practice";
+import { KNOWLEDGE_AREAS } from "../knowledge";
+import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
+
+export interface BlueprintSection { id: string; title: string; md: string }
+export interface Blueprint { title: string; subtitle: string; sections: BlueprintSection[] }
+
+const table = (head: string[], rows: (string | number)[][]) =>
+  [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\|/g, "/")).join(" | ")} |`)].join("\n");
+
+export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
+  const ws = findWeaknesses(m, now);
+  const health = healthScore(ws);
+  const gaps = gapList(m);
+  const last = m.runs[m.runs.length - 1];
+  const crit = ws.filter((w) => w.severity === "critical");
+  const high = ws.filter((w) => w.severity === "high");
+  const sections: BlueprintSection[] = [
+    { id: "exec", title: "1. Executive summary", md: [
+      `Halvard Group's governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
+      `${pctOwned(m)}% of the ${m.cdes.length} critical data elements have a named owner. ${crit.length} critical and ${high.length} high weaknesses remain open.`,
+      last ? `The most recent simulation scored ${last.result.score}/100 (${last.result.outcome}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No simulation has been run yet.",
+      "Top priorities:", ...ws.slice(0, 5).map((w) => `- ${w.title} — ${w.fix}`),
+    ].join("\n\n") },
+    { id: "model", title: "2. Operating model", md: [
+      table(["Body", "Type", "Reports to", "Cadence", "Members"], m.bodies.map((b) => [b.name, b.type, m.bodies.find((x) => x.id === b.parentId)?.name ?? "Board", b.cadence ?? "—", b.members])),
+      "### Roles",
+      table(["Role", "Body", "Holder", "Availability", "Backup"], m.roles.map((r) => [r.name, m.bodies.find((b) => b.id === r.bodyId)?.name ?? "", r.holder ?? "VACANT", `${r.capacity}%`, r.backupRoleId ? getRole(m, r.backupRoleId)?.name ?? "" : "—"])),
+    ].join("\n\n") },
+    { id: "raci", title: "3. RACI", md: m.processes.map((p) => {
+      const row = m.raci[p.id] ?? {};
+      const by = (v: string) => Object.entries(row).filter(([, x]) => x === v).map(([k]) => getRole(m, k)?.name ?? k).join(", ") || "—";
+      return `- **${p.name}** — A: ${by("A")}; R: ${by("R")}; C: ${by("C")}; I: ${by("I")} _(${checkRaciRow(m, p.id).status})_`;
+    }).join("\n") },
+    { id: "rights", title: "4. Decision rights", md: table(["Decision", "Owner", "Escalation", "Threshold"], m.decisionRights.map((d) => [d.decision, roleLabel(m, d.ownerRoleId), roleLabel(m, d.escalationRoleId), d.threshold])) },
+    { id: "procedures", title: "5. Procedures", md: m.workflows.map((w) => `### ${w.name}\n\n` + w.steps.map((s, i) => `${i + 1}. ${s.name} — ${roleLabel(m, s.roleId)}, SLA ${s.slaHours}h${s.escalationRoleId ? `, escalate to ${getRole(m, s.escalationRoleId)?.name} after ${s.escalateAfterHours ?? s.slaHours}h` : ", no escalation"}`).join("\n")).join("\n\n") },
+    { id: "controls", title: "6. Controls & KPIs", md: [
+      table(["Control", "Type", "Frequency", "Owner"], m.controls.map((c) => [c.name, c.type, c.frequency, roleLabel(m, c.ownerRoleId)])),
+      table(["KPI", "Current", "Target", "RAG"], m.kpis.map((k) => [k.name, `${kpiCurrent(m, k)} ${k.unit}`, `${k.target} ${k.unit}`, kpiRag(m, k).toUpperCase()])),
+    ].join("\n\n") },
+    { id: "dq-rules", title: "7. Data quality rule inventory", md: [
+      `Inventory of data quality rules applied to critical data elements, each with the tolerance agreed for the CDE. ${m.dqRules.length} rules; ${ruleCoveragePct(m)}% of CDEs are covered by at least one rule.`,
+      table(["Rule", "Dimension", "CDE (tolerance)", "Library threshold", "Latest pass", "Status"], m.dqRules.map((r) => [
+        r.name, r.dimension,
+        r.links.map((l) => `${m.cdes.find((c) => c.id === l.cdeId)?.name ?? l.cdeId} (${l.tolerance}%)`).join(", ") || "not linked",
+        `${r.threshold}%`, `${r.passRate}%`,
+        (r.links.length ? r.links.every((l) => r.passRate >= l.tolerance) : r.passRate >= r.threshold) ? "PASS" : "FAIL",
+      ])),
+      cdesWithoutRule(m).length ? `CDEs without a rule: ${cdesWithoutRule(m).map((c) => c.name).join(", ")}.` : "Every CDE has at least one rule.",
+    ].join("\n\n") },
+    { id: "ai", title: "8. AI data governance", md: [
+      table(["Dataset", "System", "Attribute", "Ratio", "Screen", "Documented"], m.aiDatasets.map((d) => { const b = biasScreen(d); return [d.name, d.system, d.protectedAttribute, b.ratio ?? "n/a", b.flagged ? "Examine" : "No flag", d.documented ? "Yes" : "No"]; })),
+      `_${BIAS_DISCLAIMER}_`,
+    ].join("\n\n") },
+    { id: "artefacts", title: "9. Governance artefact register", md: table(["Artefact", "Status in this model"], [
+      ["Data governance policy and standards", `Assessment level ${m.answers["q3"] ?? "—"} / 5`],
+      ["Governance bodies and terms of reference", `${m.bodies.length} bodies with cadence and mandate`],
+      ["Roles and responsibilities (RACI)", `${m.processes.filter((p) => checkRaciRow(m, p.id).status === "OK").length} of ${m.processes.length} processes clean`],
+      ["Decision rights register", `${m.decisionRights.length} decisions with escalation`],
+      ["CDE inventory with owners and stewards", `${m.cdes.length} CDEs; ${pctOwned(m)}% owned; ${m.cdes.filter((c) => c.stewardRoleId).length} with a steward`],
+      ["Business glossary", `${m.kpis.find((k) => k.id === "k6") ? kpiCurrent(m, m.kpis.find((k) => k.id === "k6")!) : "—"} terms approved`],
+      ["DQ rule inventory", `${m.dqRules.length} rules; ${ruleCoveragePct(m)}% CDE coverage`],
+      ["DQ issue log", `${m.dqIssues.filter((i) => i.stage !== "Closed").length} open of ${m.dqIssues.length}`],
+      ["Lineage documentation", `${m.cdes.filter((c) => c.lineageCoverage >= 80).length} of ${m.cdes.length} CDEs at ≥ 80% coverage`],
+      ["Control framework", `${m.controls.length} controls (${m.controls.filter((c) => c.type === "preventive").length} preventive, ${m.controls.filter((c) => c.type === "detective").length} detective, ${m.controls.filter((c) => c.type === "corrective").length} corrective)`],
+      ["AI dataset documentation", `${m.aiDatasets.filter((d) => d.documented).length} of ${m.aiDatasets.length} datasets documented`],
+    ]) },
+    { id: "roadmap", title: "10. 30/60/90 day roadmap", md: [
+      "### Days 0–30: close critical gaps", ...(crit.length ? crit.map((w) => `- ${w.fix} (${w.title})`) : ["- No critical weaknesses open."]),
+      "### Days 31–60: strengthen accountability and timeliness", ...(high.length ? high.slice(0, 8).map((w) => `- ${w.fix} (${w.title})`) : ["- No high weaknesses open."]),
+      "### Days 61–90: lift maturity", ...(gaps.length ? gaps.slice(0, 5).map((g) => `- ${g.domain}: ${g.action}`) : ["- All maturity targets met."]),
+    ].join("\n") },
+    { id: "areas", title: "11. Mission coverage", md: [
+      "Coverage combines assessed maturity (60%) with approved artefacts (40%).",
+      table(["Mission", "Practice / target", "Outputs", "Coverage", "Status"], missionCoverage(m).map((a) => [a.mission.name, `${a.maturity} / ${a.target}`, `${a.artefactPct}%`, `${a.coverage}%`, a.status])),
+    ].join("\n\n") },
+    { id: "catalog", title: "12. Business glossary & lineage", md: (() => {
+      const g = glossaryStats(m, now);
+      const manual = (m.flows ?? []).filter((f) => f.mode === "Manual");
+      const sys = (id: string) => m.systems.find((x) => x.id === id)?.name ?? id;
+      return [
+        `${g.approved} of ${g.total} glossary terms are approved (${g.review} in review, ${g.draft} draft, ${g.deprecated} deprecated); ${g.overdue} approved terms are past their review date. ${g.cdeLinkedPct}% of CDEs implement an approved term.`,
+        `The lineage map documents ${m.systems.length} systems and ${m.flows.length} flows; ${m.flows.filter((f) => f.controlled).length} flows run a reconciliation control.`,
+        manual.length ? "Manual flows to automate:\n" + manual.map((f) => `- ${sys(f.from)} → ${sys(f.to)} (${f.controlled ? "controlled" : "no control"})`).join("\n") : "No manual flows.",
+      ].join("\n\n");
+    })() },
+    { id: "plan", title: "13. Twelve-month roadmap", md: (() => {
+      const items = buildRoadmap(m);
+      return items.length ? PHASES.map((p) => [`### ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- ${i.area}: ${i.title} (owner: ${getRole(m, i.ownerRoleId)?.name ?? "—"})`)].join("\n")).join("\n\n") : "All targets met and artefacts approved.";
+    })() },
+    { id: "policies", title: "14. Policy & standards library", md: table(["Policy / standard", "Area", "Key statement"], KNOWLEDGE_AREAS.map((a) => [a.policy.title, a.name, a.policy.statements[0] ?? ""])) },
+    { id: "orgchange", title: "16. Organisation, change and ethics", md: (() => {
+      const org = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated"));
+      const adopt = ADOPTION_CHECKPOINTS.map((c) => `- ${c.name}: ${m.adoption?.[c.id] ?? 1} / 5`).join("\n");
+      const comms = (m.commsPlan ?? []).map((c) => `- ${c.audience} (${c.status}): ${c.message}`);
+      const eth = (m.ethicsReviews ?? []).map((r) => `- ${r.title} — ${r.status}. ${r.purpose}`);
+      return [
+        `**Organisation model:** ${org?.name ?? "—"}. ${org?.summary ?? ""}`,
+        "### Communication plan", comms.length ? comms.join("\n") : "No communication activities recorded.",
+        "### Adoption checkpoints", adopt,
+        "### Ethics reviews", eth.length ? eth.join("\n") : "No ethics reviews recorded.",
+        `Practice progress across all missions: ${activityPct(m)}%.`,
+      ].join("\n\n");
+    })() },
+    { id: "risks", title: "17. Open risks", md: ws.length ? table(["Severity", "Weakness", "Governance impact"], ws.map((w) => [w.severity.toUpperCase(), w.title, w.impact])) : "No open risks." },
+  ];
+  return { title: "Data Governance Operating Model Blueprint", subtitle: `Halvard Group · Enterprise Data Office · model v${m.version} · ${new Date(now).toISOString().slice(0, 10)}`, sections };
+}
+
+export function blueprintMarkdown(b: Blueprint): string {
+  return [`# ${b.title}`, `_${b.subtitle}_`, ...b.sections.map((s) => `## ${s.title}\n\n${s.md}`)].join("\n\n");
+}
