@@ -18,9 +18,9 @@ import { EmptyState } from "@/components/gov/help";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
-import { derivedMissionForControl, derivedMissionForKpi } from "@/domain/engine/links";
+import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
-import type { Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
+import type { Control, DQDimension, DQRule, ModelState, Workflow, WorkflowStep } from "@/domain/types";
 import { DQ_DIMENSIONS } from "@/domain/types";
 import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
 
@@ -172,21 +172,27 @@ function WorkflowsTab() {
 
 /* ---------- Controls ---------- */
 
+function newControl(x: ModelState) {
+  const proc = x.processes[0]?.id ?? "";
+  x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: proc, ...(proc ? {} : { missionId: "decide" }) });
+}
+
 function ControlsTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const upd = (id: string, fn: (c: Control) => void) => edit((x) => { const t = x.controls.find((c) => c.id === id); if (t) fn(t); });
+  const unlinked = m.controls.filter((c) => !missionForControl(c)).length;
   return (
     <div className="space-y-4">
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm">Control framework ({m.controls.length})</CardTitle>
-        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add control</Button>
+        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add control</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {m.controls.length === 0 ? (
           <EmptyState title="No controls yet" body="A control is a routine check that stops or catches a problem, such as a monthly review that every critical data element still has an owner."
-            action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add a control</Button>} />
+            action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add a control</Button>} />
         ) : (
         <Table>
           <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
@@ -221,6 +227,7 @@ function ControlsTab() {
           <Badge variant="outline">{m.controls.filter((c) => c.type === "corrective").length} corrective</Badge>
           {m.processes.filter((p) => !m.controls.some((c) => c.linkedProcessId === p.id)).map((p) => <Badge key={p.id} variant="destructive">No control on {p.name}</Badge>)}
         </div>
+        {unlinked > 0 && <p className="mt-2 text-xs text-muted-foreground">{unlinked} control{unlinked === 1 ? " is" : "s are"} not linked to a mission. Pick one so {unlinked === 1 ? "it shows" : "they show"} under Mission coverage.</p>}
       </CardContent>
     </Card>
     <div className="grid gap-4 xl:grid-cols-2">
@@ -237,6 +244,7 @@ function KpisTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [adding, setAdding] = useState(false);
+  const unlinked = m.kpis.filter((k) => !missionForKpi(k)).length;
   if (m.kpis.length === 0) return (
     <>
       <EmptyState title="No measures yet" body="A measure is a number you track to see whether governance is working, for example the share of critical data with a named owner."
@@ -268,6 +276,7 @@ function KpisTab() {
             ))}
           </TableBody>
         </Table>
+        {unlinked > 0 && <p className="mt-3 text-xs text-muted-foreground">{unlinked} measure{unlinked === 1 ? " is" : "s are"} not linked to a mission. Pick one so {unlinked === 1 ? "it shows" : "they show"} under Mission coverage.</p>}
       </CardContent>
       <NewKpiDialog open={adding} onClose={() => setAdding(false)} />
     </Card>

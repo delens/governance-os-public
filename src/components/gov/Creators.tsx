@@ -69,12 +69,12 @@ export function NewKpiDialog({ open, onClose }: DialogProps) {
   const [unit, setUnit] = useState("%");
   const [target, setTarget] = useState("90");
   const [direction, setDirection] = useState<"higher" | "lower">("higher");
-  const [missionId, setMissionId] = useState<string | undefined>(undefined);
+  const [missionId, setMissionId] = useState<string | undefined>("decide");
   const save = () => {
     edit((x) => {
       x.kpis.push({ id: `kpi-${Date.now()}`, name: name.trim(), formula: formula.trim() || "Describe how it is calculated", target: Number(target) || 0, current: 0, unit: unit.trim() || "%", direction, history: [], ...(missionId ? { missionId } : {}) });
     });
-    setName(""); setFormula(""); onClose();
+    setName(""); setFormula(""); setMissionId("decide"); onClose();
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -96,7 +96,7 @@ export function NewKpiDialog({ open, onClose }: DialogProps) {
               </Select>
             </div>
           </div>
-          <Label>Mission it reports to (optional)</Label>
+          <Label>Mission it reports to</Label>
           <MissionSelect label="Mission" value={missionId} onChange={setMissionId} className="h-9 w-full" />
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!name.trim()} onClick={save}>Add measure</Button></DialogFooter>
