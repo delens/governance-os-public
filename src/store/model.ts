@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createSeed, upgradeModel } from "@/domain/seed";
+import { createBlankModel } from "@/domain/engine/from-answers";
 import { applyAllAutoFixes, applyAutoFix } from "@/domain/engine/validation";
 import type { AutoFix, DQIssue, DQStage, ModelState, RaciValue, SimulationRun } from "@/domain/types";
 import { DQ_STAGES } from "@/domain/types";
+import { closeBlocker } from "@/domain/engine/dq";
 
 const CYCLE: RaciValue[] = [null, "R", "A", "C", "I"];
 
@@ -15,11 +17,16 @@ interface Store {
   setTarget: (domain: string, v: number) => void;
   cycleRaci: (processId: string, roleId: string) => void;
   addRun: (run: Omit<SimulationRun, "id" | "date" | "modelVersion">) => void;
-  advanceIssue: (id: string, note?: string) => void;
+  /** Move an issue one stage on; refuses to close it while root cause or remediation are placeholders. Returns false when blocked. */
+  advanceIssue: (id: string, note?: string) => boolean;
+  /** Move an issue one stage back, e.g. to reopen a closed issue. */
+  moveIssueBack: (id: string, note?: string) => void;
   addIssue: (i: DQIssue) => void;
   applyFix: (f: AutoFix) => void;
   applyAllFixes: () => void;
   resetDemo: () => void;
+  /** Replace the working model with an empty one for the person's own company. */
+  startOwn: () => void;
   importModel: (m: ModelState) => void;
 }
 
@@ -46,17 +53,31 @@ export const useGov = create<Store>()(
           m.runs.push({ ...run, id: `run-${Date.now()}-${m.runs.length}`, date: new Date().toISOString(), modelVersion: m.version });
           set({ model: m });
         },
-        advanceIssue: (id, note) => edit((m) => {
+        advanceIssue: (id, note) => {
+          const cur = get().model.dqIssues.find((x) => x.id === id);
+          if (!cur || cur.stage === "Closed") return false;
+          const next = DQ_STAGES[DQ_STAGES.indexOf(cur.stage) + 1] as DQStage;
+          if (next === "Closed" && closeBlocker(cur)) return false;
+          edit((m) => {
+            const i = m.dqIssues.find((x) => x.id === id)!;
+            i.stage = next;
+            i.history.push({ at: new Date().toISOString(), stage: next, note: note ?? `Advanced to ${next}` });
+          });
+          return true;
+        },
+        moveIssueBack: (id, note) => edit((m) => {
           const i = m.dqIssues.find((x) => x.id === id);
-          if (!i || i.stage === "Closed") return;
-          const next = DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1] as DQStage;
-          i.stage = next;
-          i.history.push({ at: new Date().toISOString(), stage: next, note: note ?? `Advanced to ${next}` });
+          if (!i || i.stage === "Logged") return;
+          const prev = DQ_STAGES[DQ_STAGES.indexOf(i.stage) - 1] as DQStage;
+          const reopened = i.stage === "Closed";
+          i.stage = prev;
+          i.history.push({ at: new Date().toISOString(), stage: prev, note: note ?? (reopened ? `Reopened to ${prev}` : `Moved back to ${prev}`) });
         }),
         addIssue: (i) => edit((m) => { m.dqIssues.unshift(i); }),
         applyFix: (f) => set({ model: applyAutoFix(get().model, f) }),
         applyAllFixes: () => { const m = applyAllAutoFixes(get().model); if (m === get().model) return; m.version = get().model.version + 1; set({ model: m }); },
         resetDemo: () => set({ model: createSeed() }),
+        startOwn: () => set({ model: createBlankModel() }),
         importModel: (m) => set({ model: upgradeModel(m) }),
       };
     },
@@ -74,3 +95,5 @@ export const useGov = create<Store>()(
 );
 
 export const useModel = () => useGov((s) => s.model);
+/** True when the working model is the person's own, not the Halvard Group demo. */
+export const useIsOwn = () => useGov((s) => s.model.kind === "own");
