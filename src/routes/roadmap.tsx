@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { FileDown, Printer } from "lucide-react";
-import { download, PageHeader } from "@/components/gov/ui";
+import { PageHeader } from "@/components/gov/ui";
+import { download } from "@/lib/gov-utils";
 import { Markdown } from "@/components/gov/Markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { companyLabel, fileSlug } from "@/domain/engine/helpers";
 import { useModel } from "@/store/model";
 import { buildRoadmap, PHASES, policyLibraryMarkdown, type RoadmapItem } from "@/domain/engine/knowledge";
 import { horizonLabel, ninetyDayPlan } from "@/domain/engine/diagnostic";
@@ -26,8 +28,8 @@ export const Route = createFileRoute("/roadmap")({
 
 const KIND: Record<RoadmapItem["kind"], string> = { maturity: "Maturity", artefact: "Artefact", accountability: "Accountability" };
 
-function roadmapMarkdown(items: RoadmapItem[], label: (id: string) => string) {
-  return ["# Halvard Group · Data management roadmap", ...PHASES.map((p) => [`## ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- **${i.area}** — ${i.title} (owner: ${label(i.ownerRoleId)}, effort ${i.effort}). ${i.why}`)].join("\n"))].join("\n\n");
+function roadmapMarkdown(items: RoadmapItem[], label: (id: string) => string, company: string) {
+  return [`# ${company} · Data management roadmap`, ...PHASES.map((p) => [`## ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- **${i.area}** — ${i.title} (owner: ${label(i.ownerRoleId)}, effort ${i.effort}). ${i.why}`)].join("\n"))].join("\n\n");
 }
 
 function Roadmap() {
@@ -66,7 +68,7 @@ function Roadmap() {
               </CardContent>
             </Card>
           )}
-          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Twelve-month roadmap</h3><Button variant="outline" size="sm" onClick={() => download(`halvard-roadmap-v${m.version}.md`, roadmapMarkdown(items, (id) => roleLabel(m, id)), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button></div>
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Twelve-month roadmap</h3><Button variant="outline" size="sm" onClick={() => download(`${fileSlug(m)}-roadmap-v${m.version}.md`, roadmapMarkdown(items, (id) => roleLabel(m, id), companyLabel(m)), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button></div>
           {items.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Nothing to plan: every target is met and all outputs are approved.</CardContent></Card> : (
             <div className="grid gap-3 lg:grid-cols-3">
               {PHASES.map((p) => { const its = items.filter((i) => i.phase === p); return (
@@ -89,7 +91,7 @@ function Roadmap() {
               <label key={a.id} className="flex items-center gap-1.5 text-xs"><Checkbox checked={areas.includes(a.id)} onCheckedChange={(v) => setAreas((xs) => (v ? [...xs, a.id] : xs.filter((x) => x !== a.id)))} />{a.name}</label>
             ))}
             <div className="flex-1" />
-            <Button size="sm" disabled={!areas.length} onClick={() => download(`halvard-policy-library-v${m.version}.md`, lib, "text/markdown")}><FileDown className="h-4 w-4" />Download library</Button>
+            <Button size="sm" disabled={!areas.length} onClick={() => download(`${fileSlug(m)}-policy-library-v${m.version}.md`, lib, "text/markdown")}><FileDown className="h-4 w-4" />Download library</Button>
           </CardContent></Card>
           <Card><CardContent className="mx-auto max-w-4xl p-6">{areas.length ? <Markdown md={lib} /> : <p className="text-sm text-muted-foreground">Select at least one mission.</p>}</CardContent></Card>
         </TabsContent>

@@ -112,6 +112,16 @@ function ResultsPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             A snapshot of current practice and a short plan. Sign in if you want to turn this into a living operating model.
           </p>
+          {!loading && !missing && (
+            <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
+              <div className="text-xs font-semibold uppercase tracking-wider text-primary">How to read this</div>
+              <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+                <li>Each area scores from 1 (Ad hoc: improvised) to 5 (Leading: improved on purpose). Most companies start around 2.</li>
+                <li>The short list shows where to start. Items that are high impact and low effort come first.</li>
+                <li>Next step: sign in to save this and design who owns what, or look around the demo company first.</li>
+              </ul>
+            </div>
+          )}
           {loading && <p className="mt-6 text-sm text-muted-foreground">Loading the report…</p>}
           {missing && !loading && <p className="mt-6 text-sm text-muted-foreground">This report could not be found. It may have been a local-only result from another session.</p>}
           {!loading && !missing && <div className="mt-6"><DiagnosticReport model={model} /></div>}
@@ -135,7 +145,7 @@ function ResultsPage() {
             )}
             {hasEmail && <p className="text-xs text-muted-foreground">An email is already attached to this report.</p>}
             <div className="rounded-lg border p-4 space-y-2">
-              <Button asChild className="w-full"><Link to="/signin">Sign in to save and go further</Link></Button>
+              <Button asChild className="w-full"><Link to="/signin">Sign in to save this as a workspace</Link></Button>
               <Button asChild variant="outline" className="w-full"><Link to="/overview">Explore the demo</Link></Button>
             </div>
           </aside>

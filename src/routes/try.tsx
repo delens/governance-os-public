@@ -12,6 +12,7 @@ import { MISSIONS } from "@/domain/missions";
 import { MATURITY_LEVELS } from "@/domain/practice";
 import { submitDiagnostic } from "@/lib/cloud/diagnostics";
 import { isCloudConfigured } from "@/lib/cloud/client";
+import { savePendingDiagnostic } from "@/lib/pending-diagnostic";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/try")({
@@ -41,6 +42,7 @@ function TryDiagnostic() {
     if (!ready) return;
     setBusy(true);
     const payload = { answers, notes, confidence };
+    savePendingDiagnostic(payload);
     try {
       if (isCloudConfigured()) {
         const shareId = await submitDiagnostic(payload);
@@ -67,6 +69,9 @@ function TryDiagnostic() {
         <h1 className="text-3xl font-semibold tracking-tight">Free diagnostic</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Ten situations you would recognise at work. Pick the behaviour closest to what actually happens today. This is not a scored quiz — the result is a short list of where to start.
+        </p>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          How to answer: open a situation, then pick the option that matches today, even if it is not flattering. Options run from <span className="font-medium text-foreground">Ad hoc</span> (improvised) to <span className="font-medium text-foreground">Leading</span> (improved on purpose). Notes and confidence are optional.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">{progress} answered</p>
 
