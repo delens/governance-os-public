@@ -1,4 +1,6 @@
-import { createSeed } from "../seed";
+import { createBlankModel } from "../seed";
+
+export { createBlankModel };
 import type { ModelState } from "../types";
 
 /** What the public diagnostic (/try) keeps for a person until they sign in. */
@@ -38,42 +40,4 @@ export function hasLocalEdits(model: ModelState): boolean {
 
 export function workspacePayload(model: ModelState): { schema_version: string; model: ModelState } {
   return { schema_version: model.schemaVersion, model };
-}
-
-/** A valid empty operating model: structure without the Halvard demo content. */
-export function createBlankModel(): ModelState {
-  const m = createSeed();
-  m.roles = [
-    { id: "r-cdo", name: "Chief Data Officer", bodyId: "b-council", holder: null, capacity: 0 },
-    { id: "r-hodg", name: "Head of Data Governance", bodyId: "b-cdo", holder: null, capacity: 0, backupRoleId: "r-cdo" },
-  ];
-  m.bodies = m.bodies.map((b) => ({ ...b, members: 0 }));
-  m.raci = {};
-  m.decisionRights = [];
-  m.workflows = [];
-  m.controls = [];
-  m.kpis = [];
-  m.cdes = [];
-  m.answers = {};
-  m.dqIssues = [];
-  m.dqRules = [];
-  m.aiDatasets = [];
-  m.terms = [];
-  m.systems = [];
-  m.flows = [];
-  m.artefacts = {};
-  m.activityStatus = {};
-  m.areaMetricValues = {};
-  m.commsPlan = [];
-  m.adoption = {};
-  m.ethicsReviews = [];
-  m.runs = [];
-  m.diagnosticNotes = {};
-  m.diagnosticConfidence = {};
-  m.diagnosticMode = "quick";
-  m.kind = "own";
-  delete m.orgName;
-  delete m.officeName;
-  m.version = 1;
-  return m;
 }

@@ -233,6 +233,12 @@ function mapLegacyTargets(old: Record<string, number> | undefined): Record<strin
 
 export function upgradeModel(old: ModelState): ModelState {
   if (old.schemaVersion === SCHEMA_VERSION) return old;
+  // A person's own model never receives demo records: keep everything they have and fill only
+  // missing fields from the empty model.
+  if (old.kind === "own") {
+    const blank = createBlankModel();
+    return { ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions };
+  }
   const seed = createSeed();
   const mergeById = <T extends { id: string }>(cur: T[] | undefined, extra: T[]) =>
     [...(cur ?? []), ...extra.filter((x) => !(cur ?? []).some((o) => o.id === x.id))];
@@ -363,4 +369,42 @@ export function createSeed(): ModelState {
     diagnosticConfidence: { "d-dispute": "high", "d-quality": "medium", "d-ethics": "medium", "d-measure": "low" },
     diagnosticMode: "full",
   });
+}
+
+/** A valid empty operating model: structure without the Halvard demo content. */
+export function createBlankModel(): ModelState {
+  const m = createSeed();
+  m.roles = [
+    { id: "r-cdo", name: "Chief Data Officer", bodyId: "b-council", holder: null, capacity: 0 },
+    { id: "r-hodg", name: "Head of Data Governance", bodyId: "b-cdo", holder: null, capacity: 0, backupRoleId: "r-cdo" },
+  ];
+  m.bodies = m.bodies.map((b) => ({ ...b, members: 0 }));
+  m.raci = {};
+  m.decisionRights = [];
+  m.workflows = [];
+  m.controls = [];
+  m.kpis = [];
+  m.cdes = [];
+  m.answers = {};
+  m.dqIssues = [];
+  m.dqRules = [];
+  m.aiDatasets = [];
+  m.terms = [];
+  m.systems = [];
+  m.flows = [];
+  m.artefacts = {};
+  m.activityStatus = {};
+  m.areaMetricValues = {};
+  m.commsPlan = [];
+  m.adoption = {};
+  m.ethicsReviews = [];
+  m.runs = [];
+  m.diagnosticNotes = {};
+  m.diagnosticConfidence = {};
+  m.diagnosticMode = "quick";
+  m.kind = "own";
+  delete m.orgName;
+  delete m.officeName;
+  m.version = 1;
+  return m;
 }

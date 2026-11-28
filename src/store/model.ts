@@ -16,7 +16,8 @@ interface Store {
   setAnswer: (qid: string, v: number) => void;
   setTarget: (domain: string, v: number) => void;
   cycleRaci: (processId: string, roleId: string) => void;
-  addRun: (run: Omit<SimulationRun, "id" | "date" | "modelVersion">) => void;
+  /** Save a finished stress-test run and return its id. */
+  addRun: (run: Omit<SimulationRun, "id" | "date" | "modelVersion">) => string;
   /** Move an issue one stage on; refuses to close it while root cause or remediation are placeholders. Returns false when blocked. */
   advanceIssue: (id: string, note?: string) => boolean;
   /** Move an issue one stage back, e.g. to reopen a closed issue. */
@@ -50,8 +51,10 @@ export const useGov = create<Store>()(
         }),
         addRun: (run) => {
           const m = structuredClone(get().model);
-          m.runs.push({ ...run, id: `run-${Date.now()}-${m.runs.length}`, date: new Date().toISOString(), modelVersion: m.version });
+          const id = `run-${Date.now()}-${m.runs.length}`;
+          m.runs.push({ ...run, id, date: new Date().toISOString(), modelVersion: m.version });
           set({ model: m });
+          return id;
         },
         advanceIssue: (id, note) => {
           const cur = get().model.dqIssues.find((x) => x.id === id);

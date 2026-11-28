@@ -1,4 +1,4 @@
-import type { ModelState, RiskLevel, Scenario, SimEvent, SimulationResult, Weakness } from "../types";
+import type { ModelState, RiskLevel, Scenario, SimEvent, SimulationResult, SimulationRun, Weakness } from "../types";
 import { checkRaciRow } from "./raci";
 import { clamp, getRole, officeLabel, roleLabel } from "./helpers";
 
@@ -139,4 +139,25 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
 /** Runs with default choices (first option) for stress tests. */
 export function defaultChoices(sc: Scenario): Record<string, string> {
   return Object.fromEntries(sc.decisionPoints.map((d) => [d.id, d.options[0]!.id]));
+}
+
+const sameChoices = (a: Record<string, string>, b: Record<string, string>) => {
+  const ka = Object.keys(a).sort();
+  const kb = Object.keys(b).sort();
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]);
+};
+
+/**
+ * The run to compare a newly saved run with: the latest earlier run of the same scenario that took
+ * the same decisions. Runs on other branches or saved later (for example by "Run all") are ignored.
+ */
+export function comparisonBaseline(runs: SimulationRun[], currentId: string | null | undefined): SimulationRun | undefined {
+  const idx = runs.findIndex((r) => r.id === currentId);
+  if (idx < 0) return undefined;
+  const cur = runs[idx]!;
+  for (let i = idx - 1; i >= 0; i--) {
+    const r = runs[i]!;
+    if (r.scenarioId === cur.scenarioId && sameChoices(r.choices, cur.choices)) return r;
+  }
+  return undefined;
 }
