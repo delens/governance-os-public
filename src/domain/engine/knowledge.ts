@@ -1,8 +1,8 @@
 import type { ArtefactStatus, DataFlow, GlossaryTerm, ModelState, Severity, TermStatus, Weakness } from "../types";
 import { KNOWLEDGE_AREAS, type KnowledgeArea } from "../knowledge";
-import { MISSIONS, areasForMission, missionForArea, type Mission } from "../missions";
+import { MISSIONS, areasForMission, type Mission } from "../missions";
 import { gapList, questionsInPlay } from "./maturity";
-import { getRole, isVacant } from "./helpers";
+import { getRole, isVacant, companyLabel } from "./helpers";
 import { activityPct } from "./practice";
 
 const DAY = 86_400_000;
@@ -119,7 +119,7 @@ export function policyMarkdown(m: ModelState, area: KnowledgeArea): string {
   return [
     `### ${area.policy.title}`,
     `**Purpose.** ${area.goal}`,
-    "**Scope.** All Halvard Group legal entities, business units and systems that create, hold or use the data this policy covers.",
+    `**Scope.** All ${companyLabel(m)} legal entities, business units and systems that create, hold or use the data this policy covers.`,
     "**Policy statements.**", ...area.policy.statements.map((s, i) => `${i + 1}. ${s}`),
     "**Roles.**", ...area.activities.map((a) => `- ${a.name}: accountable ${role(a.A)}; responsible ${a.R.map(role).join(", ")}`),
     "**Supporting standards and artefacts.**", ...arts,
@@ -130,7 +130,7 @@ export function policyMarkdown(m: ModelState, area: KnowledgeArea): string {
 
 export function policyLibraryMarkdown(m: ModelState, areaIds?: string[]): string {
   const areas = KNOWLEDGE_AREAS.filter((a) => !areaIds || areaIds.includes(a.id) || areaIds.includes(a.missionId));
-  return [`# Halvard Group · Data Policy & Standards Library`, `_Generated from model v${m.version}_`, ...areas.map((a) => policyMarkdown(m, a))].join("\n\n");
+  return [`# ${companyLabel(m)} · Data Policy & Standards Library`, `_Generated from model v${m.version}_`, ...areas.map((a) => policyMarkdown(m, a))].join("\n\n");
 }
 
 /* ---------- Glossary ---------- */
