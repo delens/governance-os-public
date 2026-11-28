@@ -1,0 +1,98 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import type { ModelState, Severity, Weakness } from "@/domain/types";
+import { useGov } from "@/store/model";
+import { toast } from "sonner";
+
+export function PageHeader({ title, desc, actions }: { title: string; desc?: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {desc && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{desc}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
+    </div>
+  );
+}
+
+const SEV: Record<Severity, string> = {
+  critical: "bg-destructive text-destructive-foreground",
+  high: "bg-destructive/15 text-destructive border-destructive/30",
+  medium: "bg-warning/25 text-warning-foreground border-warning/40",
+  low: "bg-muted text-muted-foreground",
+};
+export const SevBadge = ({ s }: { s: Severity }) => <Badge variant="outline" className={cn("uppercase text-[10px]", SEV[s])}>{s}</Badge>;
+
+export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
+  return (
+    <Card><CardContent className="p-4">
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 font-mono text-2xl font-semibold", tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")}>{value}</div>
+      {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
+    </CardContent></Card>
+  );
+}
+
+export const RagDot = ({ rag }: { rag: "green" | "amber" | "red" }) => (
+  <span className={cn("inline-block h-2.5 w-2.5 rounded-full", rag === "green" ? "bg-success" : rag === "amber" ? "bg-warning" : "bg-destructive")} />
+);
+
+export function RoleSelect({ m, value, onChange, allowNone, className }: { m: ModelState; value?: string | null | undefined; onChange: (v: string | undefined) => void; allowNone?: boolean | undefined; className?: string | undefined }) {
+  return (
+    <Select value={value ?? "__none"} onValueChange={(v) => onChange(v === "__none" ? undefined : v)}>
+      <SelectTrigger className={cn("h-8 text-xs", className)}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {allowNone && <SelectItem value="__none">— none —</SelectItem>}
+        {m.roles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}{r.holder ? "" : " (vacant)"}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: boolean }) {
+  const applyFix = useGov((s) => s.applyFix);
+  return (
+    <div className="flex flex-wrap items-start gap-3 border-b py-2.5 last:border-0">
+      <SevBadge s={w.severity} />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{w.title}</div>
+        <div className="text-xs text-muted-foreground">{w.evidence}</div>
+        <div className="text-xs italic text-muted-foreground">Impact: {w.impact}</div>
+        <div className="text-xs">Fix: {w.fix}</div>
+      </div>
+      {showFix && (
+        <div className="flex gap-1.5 print:hidden">
+          <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+            <Link to={w.link.to} search={w.link.tab ? { tab: w.link.tab } : {}}>Fix</Link>
+          </Button>
+          {w.autoFix && <Button size="sm" className="h-7 text-xs" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function download(name: string, content: string, type = "application/json") {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const tabSearch = (s: Record<string, unknown>): { tab?: string } => (typeof s["tab"] === "string" ? { tab: s["tab"] } : {});
+
+/** Text/number input that commits on blur or Enter, so typing doesn't create a model version per keystroke. */
+export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined }) {
+  return (
+    <Input key={String(value)} type={type} defaultValue={value} placeholder={placeholder} min={min} max={max} className={cn("h-8 text-xs", className)}
+      onBlur={(e) => { if (e.target.value !== String(value)) onCommit(e.target.value); }}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+  );
+}
