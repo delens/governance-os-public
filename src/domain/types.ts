@@ -322,6 +322,12 @@ export type ArtefactStatus = "Missing" | "Draft" | "Approved";
 
 export interface ModelState {
   schemaVersion: string;
+  /** "own" for a model the person started blank; missing or "demo" for the Halvard Group demo. */
+  kind?: "demo" | "own";
+  /** Company name shown in documents and file names. Falls back to the demo name or "Your company". */
+  orgName?: string;
+  /** Name of the team that runs data governance, e.g. "Enterprise Data Office". */
+  officeName?: string;
   version: number;
   bodies: GovernanceBody[];
   roles: Role[];

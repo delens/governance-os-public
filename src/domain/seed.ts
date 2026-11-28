@@ -289,6 +289,8 @@ export function createSeed(): ModelState {
   return structuredClone({
     schemaVersion: SCHEMA_VERSION,
     version: 1,
+    orgName: "Halvard Group",
+    officeName: "Enterprise Data Office",
     bodies: [
       { id: "b-council", name: "Data Governance Council", type: "council", description: "Executive decision body chaired by the CDO: approves policy and standards, sets priorities and resolves escalations.", members: 9, cadence: "Monthly" },
       { id: "b-cdo", name: "Enterprise Data Office (CDO Office)", type: "cdo_office", description: "Data governance office: runs the framework, maintains policy, standards, glossary and metadata, and coordinates stewardship.", parentId: "b-council", members: 12, cadence: "Weekly" },
