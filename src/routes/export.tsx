@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FileDown, FileJson, Upload } from "lucide-react";
-import { download, PageHeader } from "@/components/gov/ui";
+import { PageHeader } from "@/components/gov/ui";
+import { download } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGov, useModel } from "@/store/model";
 import { SCHEMA_VERSION } from "@/domain/seed";
+import { fileSlug } from "@/domain/engine/helpers";
 import type { ModelState } from "@/domain/types";
 import { toast } from "sonner";
 
@@ -82,7 +84,7 @@ function ExportPage() {
               <Badge variant="outline">{m.bodies.length} bodies</Badge><Badge variant="outline">{m.roles.length} roles</Badge><Badge variant="outline">{m.processes.length} processes</Badge>
               <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} runs</Badge>
             </div>
-            <Button className="w-full" onClick={() => download(`governance-model-v${m.version}.json`, json)}><FileJson className="h-4 w-4" />Download JSON</Button>
+            <Button className="w-full" onClick={() => download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json)}><FileJson className="h-4 w-4" />Download JSON</Button>
           </CardContent>
         </Card>
         <Card>

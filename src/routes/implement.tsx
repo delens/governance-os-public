@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { FileDown, FileJson, Printer } from "lucide-react";
-import { download, PageHeader } from "@/components/gov/ui";
+import { PageHeader } from "@/components/gov/ui";
+import { download } from "@/lib/gov-utils";
 import { Markdown } from "@/components/gov/Markdown";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { companyLabel, fileSlug, officeLabel } from "@/domain/engine/helpers";
 import { useModel } from "@/store/model";
 import { blueprintMarkdown, buildBlueprint } from "@/domain/engine/blueprint";
 import { overallMaturity } from "@/domain/engine/maturity";
@@ -25,7 +27,7 @@ function Implement() {
   const bp = useMemo(() => buildBlueprint(m), [m]);
   const maturity = useMemo(() => overallMaturity(m), [m]);
   const health = useMemo(() => healthScore(findWeaknesses(m)), [m]);
-  const stamp = `halvard-governance-blueprint-v${m.version}`;
+  const stamp = `${fileSlug(m)}-governance-blueprint-v${m.version}`;
   return (
     <div className="space-y-4">
       <div className="print:hidden"><PageHeader title="Blueprint" desc="A ready-to-circulate blueprint generated from the live model: structure, RACI, decision rights, procedures, controls, KPIs, DQ rule inventory, AI data governance, artefact register, a 30/60/90-day roadmap, mission coverage, glossary and lineage status, a twelve-month roadmap, adoption and ethics, the policy library and open risks."
@@ -42,10 +44,10 @@ function Implement() {
         <Card className="print:border-0 print:shadow-none">
           <CardContent className="mx-auto max-w-4xl p-6 md:p-10 print:max-w-none print:p-0">
             <div className="hidden print:flex print:min-h-[230mm] print:flex-col print:justify-center print:break-after-page">
-              <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Halvard Group · Confidential</div>
+              <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{companyLabel(m)} · Confidential</div>
               <h1 className="mt-3 text-4xl font-semibold tracking-tight">{bp.title}</h1>
               <div className="mt-2 text-lg text-muted-foreground">{bp.subtitle}</div>
-              <div className="mt-10 text-sm">Prepared by the Enterprise Data Office</div>
+              <div className="mt-10 text-sm">Prepared by {officeLabel(m)}</div>
               <dl className="mt-6 grid max-w-md grid-cols-2 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">Generated</dt><dd>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</dd>
                 <dt className="text-muted-foreground">Model version</dt><dd className="font-mono">v{m.version}</dd>
@@ -54,7 +56,7 @@ function Implement() {
               </dl>
             </div>
             <div className="mb-6 border-b pb-4 print:hidden">
-              <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Halvard Group · Confidential</div>
+              <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{companyLabel(m)} · Confidential</div>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight">{bp.title}</h1>
               <div className="text-sm text-muted-foreground">{bp.subtitle}</div>
             </div>

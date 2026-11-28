@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
-import { PageHeader, RoleSelect, SevBadge, tabSearch } from "@/components/gov/ui";
+import { PageHeader, RoleSelect, SevBadge } from "@/components/gov/ui";
+import { tabSearch } from "@/lib/gov-utils";
+import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
+import { closeBlocker, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
 import { getRole, roleLabel } from "@/domain/engine/helpers";
 import { DQ_STAGES, type DQIssue, type ModelState, type Severity } from "@/domain/types";
 import { toast } from "sonner";
@@ -57,7 +59,10 @@ function DqIssues() {
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
   const cde = (id: string) => m.cdes.find((c) => c.id === id);
-  const doAdvance = (i: DQIssue) => { advance(i.id); toast.success(`${i.id} → ${DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}`); };
+  const doAdvance = (i: DQIssue) => {
+    if (advance(i.id)) toast.success(`${i.id} → ${DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}`);
+    else { toast.error("Not closed yet", { description: closeBlocker(i) ?? "This issue cannot move on." }); setOpen(i.id); }
+  };
 
   return (
     <div className="space-y-4">
@@ -78,6 +83,13 @@ function DqIssues() {
         <TabsList><TabsTrigger value="table">Table</TabsTrigger><TabsTrigger value="board">Kanban</TabsTrigger><TabsTrigger value="scorecard">Scorecard</TabsTrigger></TabsList>
         <TabsContent value="scorecard"><DqScorecard m={m} /></TabsContent>
         <TabsContent value="table">
+          {m.dqIssues.length === 0 ? (
+            <EmptyState title="No data issues logged" body="Log a problem you have seen in your data, such as a missing delivery country on orders. Each issue gets an owner, a severity and a deadline."
+              action={m.cdes.length > 0
+                ? <Button onClick={() => setLogOpen(true)}><Plus className="h-4 w-4" />Log your first issue</Button>
+                : <Button asChild><Link to="/catalog" search={{ tab: "lineage" }}><Plus className="h-4 w-4" />Add a critical data element first</Link></Button>}
+              hint={m.cdes.length > 0 ? "Pick the critical data element it affects." : "Issues are linked to a critical data element, so add one before logging."} />
+          ) : (
           <Card><CardContent className="overflow-x-auto p-0">
             <Table>
               <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Issue</TableHead><TableHead>CDE</TableHead><TableHead>Report</TableHead><TableHead>Severity</TableHead><TableHead>Stage</TableHead><TableHead>Owner</TableHead><TableHead>SLA</TableHead><TableHead /></TableRow></TableHeader>
@@ -102,6 +114,7 @@ function DqIssues() {
               </TableBody>
             </Table>
           </CardContent></Card>
+          )}
         </TabsContent>
         <TabsContent value="board">
           <div className="grid gap-3 overflow-x-auto md:grid-cols-3 xl:grid-cols-6">
@@ -143,6 +156,7 @@ function DqIssues() {
 function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: () => void; onAdvance: (i: DQIssue) => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
+  const moveBack = useGov((s) => s.moveIssueBack);
   const i = m.dqIssues.find((x) => x.id === id);
   const upd = (fn: (x: DQIssue) => void) => edit((mm) => { const t = mm.dqIssues.find((x) => x.id === id); if (t) fn(t); });
   const c = i && m.cdes.find((x) => x.id === i.cdeId);
@@ -154,7 +168,11 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
             <SheetHeader><SheetTitle className="pr-6">{i.title}</SheetTitle><SheetDescription>{i.id} · {c?.name} · {i.report}</SheetDescription></SheetHeader>
             <div className="mt-4 space-y-4 text-sm">
               <div className="flex flex-wrap items-center gap-2"><SevBadge s={i.severity} /><Badge variant="outline">{i.stage}</Badge><span className={cn("text-xs", TONE[slaStatus(i).tone])}>{slaStatus(i).label}</span>
-                {i.stage !== "Closed" && <Button size="sm" className="ml-auto h-7" onClick={() => onAdvance(i)}>Advance to {DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}</Button>}</div>
+                <span className="ml-auto flex gap-2">
+                  {i.stage !== "Logged" && <Button size="sm" variant="outline" className="h-7" onClick={() => moveBack(i.id)}>{i.stage === "Closed" ? "Reopen" : `Back to ${DQ_STAGES[DQ_STAGES.indexOf(i.stage) - 1]}`}</Button>}
+                  {i.stage !== "Closed" && <Button size="sm" className="h-7" onClick={() => onAdvance(i)}>Advance to {DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}</Button>}
+                </span></div>
+              {i.stage === "Validation" && closeBlocker(i) && <p className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">{closeBlocker(i)}</p>}
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div><div className="text-muted-foreground">Opened</div>{new Date(i.opened).toLocaleDateString()}</div>
                 <div><div className="text-muted-foreground">SLA due</div>{new Date(i.slaDue).toLocaleDateString()}</div>
