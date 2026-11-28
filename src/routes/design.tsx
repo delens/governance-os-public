@@ -262,9 +262,9 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
               </div>
               <div className="space-y-1.5"><Label>Availability for governance ({r.capacity}%)</Label><CommitInput type="number" min={0} max={100} value={r.capacity} onCommit={(v) => upd((t) => { t.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></div>
               <div className="space-y-1.5"><Label>Body</Label>
-                <Select value={r.bodyId} onValueChange={(v) => upd((t) => { t.bodyId = v; })}>
+                <Select value={r.bodyId || "__none"} onValueChange={(v) => upd((t) => { t.bodyId = v === "__none" ? "" : v; })}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>{m.bodies.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
+                  <SelectContent><SelectItem value="__none">— none —</SelectItem>{m.bodies.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5"><Label>Domain</Label>
@@ -303,6 +303,9 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
         <Button size="sm" onClick={addRole}><Plus className="h-4 w-4" />Add role</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        {m.roles.length === 0 ? (
+          <EmptyState title="No roles yet" body="A role is a seat with a clear job, such as Head of Data Governance or Sales Data Owner. Add the roles first, then put a person in each one." action={<Button onClick={addRole}><Plus className="h-4 w-4" />Add a role</Button>} />
+        ) : (
         <Table>
           <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
@@ -329,6 +332,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
             })}
           </TableBody>
         </Table>
+        )}
       </CardContent>
       <AlertDialog open={blocked !== null} onOpenChange={(v) => { if (!v) setBlocked(null); }}>
         <AlertDialogContent>
@@ -439,6 +443,9 @@ function RightsTab() {
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        {m.decisionRights.length === 0 ? (
+          <EmptyState title="No decision rights yet" body="A decision right says who may decide something, such as approving a new definition, and who it goes to when stuck." action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add a decision</Button>} />
+        ) : (
         <Table>
           <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
@@ -456,6 +463,7 @@ function RightsTab() {
             })}
           </TableBody>
         </Table>
+        )}
       </CardContent>
     </Card>
   );

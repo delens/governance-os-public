@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { CommitInput, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
+import { CommitInput, MissionSelect, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { Sparkline } from "@/components/gov/charts";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import { EmptyState } from "@/components/gov/help";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
-import { missionForControl, missionForKpi } from "@/domain/engine/links";
+import { derivedMissionForControl, derivedMissionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, DQDimension, DQRule, Workflow, WorkflowStep } from "@/domain/types";
 import { DQ_DIMENSIONS } from "@/domain/types";
@@ -67,6 +68,7 @@ function WorkflowsTab() {
   const [sel, setSel] = useState(m.workflows[0]?.id ?? "");
   const wf = m.workflows.find((w) => w.id === sel) ?? m.workflows[0];
   const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   if (!wf) return (
     <>
       <EmptyState title="No workflows yet" body="A workflow is the path a request takes, such as approving a new definition, with a deadline for each step."
@@ -98,6 +100,18 @@ function WorkflowsTab() {
         </CardContent>
       </Card>
       <NewWorkflowDialog open={creating} onClose={() => setCreating(false)} onCreated={setSel} />
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the workflow “{wf.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>Its steps and deadlines are removed. Stress-tests on {proc?.name ?? "this process"} will then flag a missing workflow.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { edit((x) => { x.workflows = x.workflows.filter((w) => w.id !== wf.id); }); setSel(""); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="space-y-4">
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
@@ -108,6 +122,7 @@ function WorkflowsTab() {
             <div className="flex items-center gap-3 text-xs">
               <span>End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && <span className="text-muted-foreground"> / {COMPLIANCE_WINDOW_HOURS}h window</span>}</span>
               <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => { const d = defaultRoleIds(m); updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); }); }}><Plus className="h-4 w-4" />Add step</Button>
+              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" />Delete workflow</Button>
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto pb-4">
@@ -169,6 +184,10 @@ function ControlsTab() {
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add control</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        {m.controls.length === 0 ? (
+          <EmptyState title="No controls yet" body="A control is a routine check that stops or catches a problem, such as a monthly review that every critical data element still has an owner."
+            action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: x.processes[0]?.id ?? "" }); })}><Plus className="h-4 w-4" />Add a control</Button>} />
+        ) : (
         <Table>
           <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
@@ -189,12 +208,13 @@ function ControlsTab() {
                     <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell className="text-xs"><MissionLink mission={missionForControl(c)} /></TableCell>
+                <TableCell><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
                 <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${c.name}`} onClick={() => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        )}
         <div className="mt-3 flex gap-2 text-xs text-muted-foreground">
           <Badge variant="outline">{m.controls.filter((c) => c.type === "preventive").length} preventive</Badge>
           <Badge variant="outline">{m.controls.filter((c) => c.type === "detective").length} detective</Badge>
@@ -213,10 +233,6 @@ function ControlsTab() {
 
 /* ---------- KPIs ---------- */
 
-function MissionLink({ mission }: { mission: { id: string; short: string } | undefined }) {
-  return mission ? <Link to="/missions" className="underline-offset-2 hover:underline" title="Open Missions">{mission.short}</Link> : <span className="text-muted-foreground">—</span>;
-}
-
 function KpisTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
@@ -233,13 +249,13 @@ function KpisTab() {
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
-          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.kpis.map((k) => (
               <TableRow key={k.id}>
                 <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
-                <TableCell className="font-medium">{k.name}</TableCell>
-                <TableCell className="text-xs"><MissionLink mission={missionForKpi(k)} /></TableCell>
+                <TableCell><CommitInput className="min-w-40 font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></TableCell>
+                <TableCell><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
                 <TableCell className="text-xs text-muted-foreground">{k.formula}</TableCell>
                 <TableCell className="font-mono text-sm">
                   {k.metric ? <>{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></>
@@ -247,6 +263,7 @@ function KpisTab() {
                 </TableCell>
                 <TableCell><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
                 <TableCell><Sparkline values={[...k.history, kpiCurrent(m, k)]} /></TableCell>
+                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${k.name}`} onClick={() => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
               </TableRow>
             ))}
           </TableBody>

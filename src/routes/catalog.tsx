@@ -168,7 +168,9 @@ function NewTerm({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 function Lineage() {
   const m = useModel();
-  const [cde, setCde] = useState<string>(m.cdes.some((c) => c.id === "cde-rev") ? "cde-rev" : (m.cdes[0]?.id ?? ""));
+  const [selected, setCde] = useState<string>(m.cdes.some((c) => c.id === "cde-rev") ? "cde-rev" : (m.cdes[0]?.id ?? ""));
+  // The picked element can disappear (workspace switch, delete): fall back to the first one that exists.
+  const cde = m.cdes.some((c) => c.id === selected) ? selected : (m.cdes[0]?.id ?? "");
   const [addingCde, setAddingCde] = useState(false);
   const [addingHop, setAddingHop] = useState(false);
   const edit = useGov((s) => s.edit);
@@ -191,7 +193,7 @@ function Lineage() {
         <Button size="sm" variant="outline" className="order-last" onClick={() => setAddingCde(true)}><Plus className="h-4 w-4" />Add</Button>
         <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
         <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{m.cdes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
-        {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} · used in {el.regulatoryReports.join(", ")}</span>}
+        {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} {el.regulatoryReports.length > 0 && <> · used in {el.regulatoryReports.join(", ")}</>}</span>}
       </CardContent></Card>
       <div className="grid gap-3 md:grid-cols-4" role="list" aria-label="Lineage by layer">
         {SYSTEM_LAYERS.map((layer) => (
