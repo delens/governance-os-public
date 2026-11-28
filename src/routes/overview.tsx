@@ -1,17 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Progress } from "@/components/ui/progress";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { cn } from "@/lib/utils";
-import { ArrowRight, X, ClipboardCheck, FileText, Network, PlayCircle, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat, WeaknessRow } from "@/components/gov/ui";
+import { EmptyState, Term } from "@/components/gov/help";
+import { StartHere } from "@/components/gov/StartHere";
 import { MaturityRadar } from "@/components/gov/charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useModel } from "@/store/model";
-import { missionScores, overallMaturity } from "@/domain/engine/maturity";
+import { useIsOwn, useModel } from "@/store/model";
+import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
 import { whereToStart } from "@/domain/engine/diagnostic";
+import { companyLabel } from "@/domain/engine/helpers";
+import { useAuth } from "@/lib/cloud/session";
+import { canUse, featureForPath } from "@/lib/cloud/plans";
 import { maturityLevel } from "@/domain/practice";
 import { applyAllAutoFixes, findWeaknesses, healthScore } from "@/domain/engine/validation";
 import { useGov } from "@/store/model";
@@ -22,22 +27,13 @@ import { SCENARIOS } from "@/domain/scenarios";
 
 export const Route = createFileRoute("/overview")({
   head: () => ({ meta: [
-    { title: "Overview · Governance OS" },
-    { name: "description", content: "Overview for the Halvard Group governance operating model." },
+    { title: "Start here · Governance OS" },
+    { name: "description", content: "Your starting point: what Governance OS does, your progress and the next step." },
     { property: "og:title", content: "Overview · Governance OS" },
-    { property: "og:description", content: "Overview for the Halvard Group governance operating model." },
+    { property: "og:description", content: "Your starting point: what Governance OS does, your progress and the next step." },
   ] }),
   component: Overview,
 });
-
-const STEPS = [
-  { to: "/assess", title: "Diagnose", desc: "Walk through real situations", icon: ClipboardCheck },
-  { to: "/design", title: "Operating model", desc: "Bodies, roles, rights", icon: Network },
-  { to: "/configure", title: "Controls & KPIs", desc: "Workflows, rules, measures", icon: Settings2 },
-  { to: "/simulate", title: "Stress-test", desc: "Five pressure scenarios", icon: PlayCircle },
-  { to: "/validate", title: "Review", desc: "Weaknesses and health", icon: ShieldCheck },
-  { to: "/implement", title: "Blueprint", desc: "The circulating document", icon: FileText },
-] as const;
 
 function Overview() {
   const m = useModel();
@@ -49,36 +45,53 @@ function Overview() {
   const critDq = openDq.filter((i) => i.severity === "critical").length;
   const last = m.runs[m.runs.length - 1];
   const crit = ws.filter((w) => w.severity === "critical").length;
+  const own = useIsOwn();
+  const answered = questionsInPlay(m).filter((q) => m.answers[q.id] != null).length;
   const start = whereToStart(m);
   const top = start[0];
-  const next = top && top.severity === "critical"
+  const best = top && top.severity === "critical"
     ? { to: "/assess" as const, label: `Start with: ${top.title}`, why: top.situation }
     : crit > 0
     ? { to: "/validate" as const, label: `Resolve ${crit} critical weakness${crit > 1 ? "es" : ""}`, why: "Critical gaps block a credible quality attestation." }
     : m.runs.length === 0
       ? { to: "/simulate" as const, label: "Stress-test the model", why: "Run the five scenarios to see how the model behaves under pressure." }
       : { to: "/implement" as const, label: "Produce the blueprint", why: "The model is in good shape — circulate the operating model document." };
+  const { plan } = useAuth();
+  const nextFeature = featureForPath(best.to);
+  const next = nextFeature && !canUse(plan, nextFeature)
+    ? { to: "/assess" as const, label: answered ? "Review your diagnostic answers" : "Answer the quick diagnostic", why: "Your plan includes the diagnostic and this overview. Designing the model, stress-tests and the blueprint are part of Pro." }
+    : best;
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Overview" desc="How Halvard Group's operating model is doing, what to do next, and how far each mission has got." />
+      <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`} />
 
-      <GettingStarted />
+      <StartHere />
 
+      {own && answered === 0 ? (
+        <EmptyState
+          title="Your dashboard fills in after the diagnostic"
+          body="Answer a few short situations about how things work today. Scores, weak spots and a plan appear here as you go."
+          action={<Button asChild size="lg"><Link to="/assess"><ClipboardCheck className="h-4 w-4" />Start the diagnostic</Link></Button>}
+          hint="Takes about ten minutes. Nothing is right or wrong."
+        />
+      ) : (
+      <>
+      <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Current practice" value={`${maturity} / 5`} sub={maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
-        <Stat label="Model health" value={`${health}`} sub={`${ws.length} open · the demo starts with typical gaps so you can practise fixing them`} tone={health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
-        <Stat label="CDEs with owner" value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
-        <Stat label="Open DQ issues" value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
+        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
+        <Stat label={<Term id="health-score">Model health</Term>} value={`${health}`} sub={`${ws.length} open${own ? "" : " · the demo starts with typical gaps so you can practise fixing them"}`} tone={health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
+        <Stat label={<><Term id="cde">CDEs</Term> with owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
+        <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
         <Stat label="Last simulation" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
 
-      <StarterDiagnostic />
+      {!own && <StarterDiagnostic />}
 
       <Card className="border-primary/40 bg-primary/5 shadow-sm">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="min-w-0 max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Next best action</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-primary">Biggest gap to close</div>
             <div className="mt-1 text-lg font-semibold leading-snug">{next.label}</div>
             <div className="mt-1 text-sm text-muted-foreground">{next.why}</div>
           </div>
@@ -127,7 +140,7 @@ function Overview() {
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Simulate →</Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
-            {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Stress-test the model against 5 compliance and audit scenarios.</p>}
+            {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Try one of five pressure scenarios and see where the model breaks.</p>}
             {[...m.runs].reverse().slice(0, 5).map((r) => {
               const sc = SCENARIOS.find((s) => s.id === r.scenarioId);
               return (
@@ -142,50 +155,16 @@ function Overview() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">How to use the model</CardTitle></CardHeader>
-          <CardContent className="space-y-1">
-            {STEPS.map((s) => (
-              <Link key={s.to} to={s.to} className="flex items-center gap-3 rounded-md p-1.5 hover:bg-muted">
-                <span className="flex h-7 w-7 items-center justify-center rounded bg-primary/10 text-primary"><s.icon className="h-4 w-4" /></span>
-                <span className="min-w-0 flex-1"><span className="text-sm font-medium">{s.title}</span><span className="block truncate text-xs text-muted-foreground">{s.desc}</span></span>
-              </Link>
-            ))}
+          <CardHeader className="pb-1"><CardTitle className="text-sm">Need a hand?</CardTitle></CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p>Every page starts with a short box saying what it is for. Dotted words show a definition when you hover over them.</p>
+            <Button asChild variant="outline" size="sm"><Link to="/glossary"><BookOpen className="h-4 w-4" />Open the glossary</Link></Button>
           </CardContent>
         </Card>
       </div>
+      </>
+      )}
     </div>
-  );
-}
-
-const TOUR_KEY = "govos-tour-dismissed";
-const TOUR = [
-  { to: "/assess", title: "Run the diagnostic", desc: "Ten or eighteen situations, with answers written as real behaviours." },
-  { to: "/missions", title: "Review the missions", desc: "Six outcomes the operating model has to deliver, with practices and outputs." },
-  { to: "/design", title: "Design the operating model", desc: "Organisation model, bodies, roles, RACI and decision rights." },
-  { to: "/catalog", title: "Curate the catalogue", desc: "Move terms through review; check how critical data flows to reports." },
-  { to: "/simulate", title: "Stress-test", desc: "Run scenarios to find bottlenecks and accountability gaps." },
-  { to: "/roadmap", title: "Publish the plan", desc: "A 90-day plan, the twelve-month roadmap, and the blueprint." },
-] as const;
-
-function GettingStarted() {
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => { setHidden(localStorage.getItem(TOUR_KEY) === "1"); }, []);
-  if (hidden) return null;
-  return (
-    <Card className="border-dashed">
-      <CardHeader className="flex flex-row items-start justify-between pb-2">
-        <div><CardTitle className="text-sm">Getting started</CardTitle><p className="text-xs text-muted-foreground">A short path from the diagnostic to a circulating blueprint. The Halvard Group demo is pre-filled so you can explore first.</p></div>
-        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Dismiss getting started guide" onClick={() => { localStorage.setItem(TOUR_KEY, "1"); setHidden(true); }}><X className="h-4 w-4" /></Button>
-      </CardHeader>
-      <CardContent><ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {TOUR.map((t, i) => (
-          <li key={t.to}><Link to={t.to} className="flex h-full gap-2 rounded-md border p-2 hover:bg-muted">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{i + 1}</span>
-            <span><span className="block text-sm font-medium">{t.title}</span><span className="block text-xs text-muted-foreground">{t.desc}</span></span>
-          </Link></li>
-        ))}
-      </ol></CardContent>
-    </Card>
   );
 }
 
@@ -218,6 +197,7 @@ const SEVS: Severity[] = ["critical", "high", "medium", "low"];
 
 function StarterDiagnostic() {
   const m = useModel();
+  const own = useIsOwn();
   const applyAll = useGov((s) => s.applyAllFixes);
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
@@ -236,8 +216,8 @@ function StarterDiagnostic() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">What the demo is showing you</CardTitle>
-        <p className="text-xs text-muted-foreground">Halvard is seeded with typical gaps, so a low starting health score is expected. Fix them to see the score move.</p>
+        <CardTitle className="text-sm">{own ? "Weak spots and quick wins" : "What the demo is showing you"}</CardTitle>
+        <p className="text-xs text-muted-foreground">{own ? "These are the gaps the checks found in your model so far. Fix them to see the score move." : "Halvard is seeded with typical gaps, so a low starting health score is expected. Fix them to see the score move."}</p>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-3">
         <div>

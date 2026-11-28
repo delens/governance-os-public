@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Plus, Scale, Shield, type LucideIcon } from "lucide-react";
-import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
+import { Plus, Scale, type LucideIcon } from "lucide-react";
+import { PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,10 +13,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
+import { BiasPanel } from "@/components/gov/BiasPanel";
 import { ETHICS_STATUSES, type EthicsReview, type EthicsStatus } from "@/domain/practice";
 import { roleLabel } from "@/domain/engine/helpers";
-import { BIAS_DISCLAIMER, biasScreen, DI_THRESHOLD } from "@/domain/engine/dq";
-import type { AiDataset } from "@/domain/types";
+import { biasScreen } from "@/domain/engine/dq";
 
 export const Route = createFileRoute("/protect")({
   head: () => ({ meta: [
@@ -137,31 +137,4 @@ function NewEthics({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-const fmt = (n: number) => n.toLocaleString("en-US");
 
-function BiasPanel() {
-  const m = useModel();
-  const edit = useGov((s) => s.edit);
-  const upd = (id: string, fn: (d: AiDataset) => void) => edit((x) => { const t = x.aiDatasets.find((d) => d.id === id); if (t) fn(t); });
-  const rate = (v: string) => Math.min(1, Math.max(0, Number(v) || 0));
-  return (
-    <Card>
-      <SectionHeader icon={Shield} title="AI training-data screen" desc="Document origin and preparation, and look at group outcome rates before a model is used to make or influence decisions." />
-      <CardContent className="space-y-2 pt-4 text-xs">
-        {m.aiDatasets.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No AI datasets in the model yet.</p> : m.aiDatasets.map(biasScreen).map(({ ds, ratio, flagged, note }) => (
-          <div key={ds.id} className={cn("rounded-md border p-3", flagged && "border-warning/50 bg-warning/10")}>
-            <div className="flex items-center gap-2"><span className="text-sm font-medium">{ds.name}</span><span className={cn("ml-auto font-mono font-semibold", flagged ? "text-warning-foreground" : "text-success")}>DI {ratio ?? "n/a"}</span></div>
-            <div className="text-muted-foreground">{ds.system} · {ds.protectedAttribute} · {fmt(ds.rows)} rows</div>
-            <div className="mt-2 grid grid-cols-3 items-end gap-2">
-              <label className="space-y-0.5"><span className="text-muted-foreground">Reference group rate</span><CommitInput type="number" value={ds.privilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.privilegedRate = rate(v); })} /></label>
-              <label className="space-y-0.5"><span className="text-muted-foreground">Comparison group rate</span><CommitInput type="number" value={ds.unprivilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.unprivilegedRate = rate(v); })} /></label>
-              <label className="flex h-8 items-center gap-1.5"><input type="checkbox" checked={ds.documented} onChange={(e) => upd(ds.id, (t) => { t.documented = e.target.checked; })} />Documented</label>
-            </div>
-            <div className="mt-1.5">{note}</div>
-          </div>
-        ))}
-        <p className="rounded-md border border-dashed p-2 text-[11px] text-muted-foreground"><span className="font-semibold">Heuristic.</span> {BIAS_DISCLAIMER} Threshold {DI_THRESHOLD}.</p>
-      </CardContent>
-    </Card>
-  );
-}

@@ -4,14 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PublicShell } from "@/components/gov/PublicShell";
 import { MISSIONS } from "@/domain/missions";
+import { PHASES, VALUE_LINE } from "@/domain/guide";
 import { PLAN_FEATURES } from "@/lib/cloud/plans";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
     { title: "Governance OS" },
-    { name: "description", content: "See where your data governance actually stands, then design the operating model to improve it." },
+    { name: "description", content: "Know who owns your data and what to fix first. Diagnose, design, plan." },
     { property: "og:title", content: "Governance OS" },
-    { property: "og:description", content: "See where your data governance actually stands, then design the operating model to improve it." },
+    { property: "og:description", content: "Know who owns your data and what to fix first. Diagnose, design, plan." },
   ] }),
   component: Landing,
 });
@@ -19,22 +20,47 @@ export const Route = createFileRoute("/")({
 function Landing() {
   return (
     <PublicShell>
-      <section className="mx-auto max-w-5xl px-4 pb-16 pt-12 md:pt-16">
-        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">For heads of data governance and chief data officers</p>
+      <section className="mx-auto max-w-5xl px-4 pb-14 pt-12 md:pt-16">
+        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">For data and governance leads · no specialist knowledge needed</p>
         <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-          See where you stand. Then make the operating model work.
+          Know who owns your data, and what to fix first.
         </h1>
         <p className="mt-4 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Answer ten workplace situations — no account needed. You get a clear view of current practice, a short list of where to start, and a 90-day plan. Sign in later if you want to save it and design the model.
+          {VALUE_LINE} Scores come from fixed rules, not AI, and you do not need an account to start.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg"><Link to="/try">Start the free diagnostic <ArrowRight className="h-4 w-4" /></Link></Button>
-          <Button asChild size="lg" variant="outline"><Link to="/overview">Explore the Halvard demo</Link></Button>
+          <Button asChild size="lg" variant="outline"><Link to="/overview">Look around with a demo company</Link></Button>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">The free diagnostic takes about ten minutes and ends with a short report. The demo company, Halvard Group, is made up.</p>
       </section>
 
       <section className="border-y bg-muted/30">
-        <div className="mx-auto grid max-w-5xl gap-4 px-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto max-w-5xl px-4 py-12">
+          <h2 className="text-2xl font-semibold tracking-tight">How it works: three steps</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {PHASES.map((p) => (
+              <Card key={p.id} className="shadow-none">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary font-mono text-sm font-semibold text-primary-foreground">{p.n}</span>
+                    <CardTitle className="text-lg">{p.title}</CardTitle>
+                  </div>
+                  <CardDescription className="pt-1 text-sm">{p.blurb}</CardDescription>
+                </CardHeader>
+                <CardContent className="text-sm">
+                  <span className="font-medium">You get: </span><span className="text-muted-foreground">{p.produces}.</span>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-5xl px-4 py-12">
+        <h2 className="text-2xl font-semibold tracking-tight">Six outcomes it helps you reach</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Everything in the app is organised around these, in plain terms rather than technical topics.</p>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MISSIONS.map((m) => (
             <Card key={m.id} className="shadow-none">
               <CardHeader className="pb-2">

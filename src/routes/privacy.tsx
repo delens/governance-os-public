@@ -15,7 +15,7 @@ function Privacy() {
         <p className="mt-4 text-sm text-muted-foreground">This page is a placeholder. It is not legal advice and must be reviewed before the product is offered to outside users.</p>
         <h2 className="mt-8 text-lg font-semibold">What we intend to collect</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-          <li>An email address if you request a sign-in link or choose to attach one to a diagnostic report.</li>
+          <li>Your sign-in itself (Google, GitHub, Microsoft or an emailed link) is handled by our authentication provider, which keeps the email address you sign in with. Our own tables hold only an account id, your plan, and an optional display name. We do not copy your name, photo or email into them. An email address is stored only if you choose to attach one to a diagnostic report or join the waitlist.</li>
           <li>The operating model you save in a workspace, once you have an account.</li>
           <li>Answers, optional notes and confidence values from a diagnostic you submit.</li>
         </ul>
