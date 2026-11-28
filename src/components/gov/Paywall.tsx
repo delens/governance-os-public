@@ -12,7 +12,7 @@ import { joinWaitlist } from "@/lib/cloud/waitlist";
 import { toast } from "sonner";
 
 export function Paywall({ feature }: { feature: Feature }) {
-  const { user, profile, plan } = useAuth();
+  const { user, profile, plan, signOut } = useAuth();
   const copy = FEATURE_COPY[feature];
   const checkoutReady = Boolean(stripePaymentLink);
   const onUpgrade = () => {
@@ -42,6 +42,10 @@ export function Paywall({ feature }: { feature: Feature }) {
             <WaitlistForm defaultEmail={profile?.email ?? user?.email ?? ""} />
           )}
         </CardContent>
+        <div className="mx-6 mb-4 rounded-md border bg-muted/40 p-3 text-xs leading-relaxed">
+          <span className="font-medium">Demo or Free?</span> The demo company is fully open without an account, so you can see every page. Signed in on Free, your own workspace includes the quick diagnostic and the overview.{" "}
+          {user ? <button type="button" className="underline underline-offset-2" onClick={() => void signOut()}>Sign out and explore the demo</button> : <Link to="/overview" className="underline underline-offset-2">Explore the demo</Link>}
+        </div>
         <p className="px-6 pb-6 text-xs text-muted-foreground">
           {checkoutReady
             ? "The Pro price is a placeholder until it is decided. Checkout uses a test-mode payment link once one is connected."

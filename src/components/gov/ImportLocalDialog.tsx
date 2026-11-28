@@ -3,16 +3,29 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/cloud/session";
-import { createBlankModel } from "@/domain/engine/from-answers";
+import { createBlankModel, modelFromDiagnostic } from "@/domain/engine/from-answers";
+import { usePendingDiagnostic } from "@/lib/pending-diagnostic";
 import { createSeed } from "@/domain/seed";
 import { toast } from "sonner";
 
 export function ImportLocalDialog() {
   const { importOpen, setImportOpen, importLocalAsWorkspace, createAndOpen, workspaces } = useAuth();
-  const [name, setName] = useState(workspaces.length ? "My model" : "Halvard Group");
+  const [name, setName] = useState(workspaces.length ? "My model" : "My company");
 
-  const run = async (kind: "local" | "demo" | "blank") => {
+  const [pending, clearPending] = usePendingDiagnostic();
+
+  const run = async (kind: "local" | "demo" | "blank" | "diagnostic") => {
     try {
+      if (kind === "diagnostic" && pending) {
+        const label = name.trim() || "My company";
+        const model = modelFromDiagnostic(pending);
+        if (label !== "My company" && label !== "Halvard Group") model.orgName = label.slice(0, 80);
+        await createAndOpen(label, model);
+        clearPending();
+        setImportOpen(false);
+        toast.success("Workspace created from your diagnostic");
+        return;
+      }
       if (kind === "local") {
         await importLocalAsWorkspace(name.trim() || "My workspace");
         toast.success("Local model saved to a workspace");
@@ -45,7 +58,8 @@ export function ImportLocalDialog() {
             <Button variant="ghost" onClick={() => setImportOpen(false)}>Not now</Button>
             <Button variant="outline" onClick={() => void run("blank")}>Start blank</Button>
             <Button variant="outline" onClick={() => void run("demo")}>Halvard demo</Button>
-            <Button onClick={() => void run("local")}>Save this model</Button>
+            <Button variant={pending ? "outline" : "default"} onClick={() => void run("local")}>Save this model</Button>
+            {pending && <Button onClick={() => void run("diagnostic")}>Create workspace from my diagnostic</Button>}
           </div>
         </AlertDialogFooter>
       </AlertDialogContent>
