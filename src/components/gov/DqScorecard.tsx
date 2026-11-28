@@ -1,0 +1,78 @@
+import { useMemo } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { dimensionScorecard, issueTrend, ruleBreaches } from "@/domain/engine/dq";
+import type { ModelState } from "@/domain/types";
+import { Stat } from "./ui";
+
+/** Data quality scorecard: pass rate by dimension against threshold, breaches and issue trend. */
+export function DqScorecard({ m }: { m: ModelState }) {
+  const dims = useMemo(() => dimensionScorecard(m), [m]);
+  const trend = useMemo(() => issueTrend(m), [m]);
+  const breaches = useMemo(() => ruleBreaches(m), [m]);
+  const overall = dims.length ? Math.round((dims.reduce((a, d) => a + d.passRate * d.rules, 0) / dims.reduce((a, d) => a + d.rules, 0)) * 10) / 10 : 0;
+  const below = dims.filter((d) => d.passRate < d.threshold).length;
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Overall pass rate" value={`${overall}%`} sub={`${m.dqRules.length} rules`} tone={overall >= 97 ? "good" : overall >= 92 ? "warn" : "bad"} />
+        <Stat label="Dimensions below threshold" value={`${below} / ${dims.length}`} tone={below ? "bad" : "good"} />
+        <Stat label="CDE tolerance breaches" value={breaches.length} tone={breaches.length ? "bad" : "good"} />
+        <Stat label="Open issues (this month)" value={trend[trend.length - 1]?.open ?? 0} sub={`${trend[trend.length - 1]?.opened ?? 0} opened · ${trend[trend.length - 1]?.closed ?? 0} closed`} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-sm">Pass rate by dimension vs threshold</CardTitle></CardHeader>
+          <CardContent><div className="h-64" role="img" aria-label="Bar chart of pass rate and threshold by data quality dimension">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dims} margin={{ left: -10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="dimension" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={50} />
+                <YAxis domain={[80, 100]} tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="passRate" name="Pass rate %" fill="var(--chart-1)" />
+                <Bar dataKey="threshold" name="Threshold %" fill="var(--chart-2)" fillOpacity={0.5} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-1"><CardTitle className="text-sm">Issue trend (last 6 months)</CardTitle></CardHeader>
+          <CardContent><div className="h-64" role="img" aria-label="Line chart of issues opened, closed and open per month">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trend} margin={{ left: -20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="month" tick={{ fontSize: 10 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <ReferenceLine y={0} stroke="var(--border)" />
+                <Line dataKey="open" name="Open at month end" stroke="var(--chart-1)" strokeWidth={2} />
+                <Line dataKey="opened" name="Opened" stroke="var(--chart-4)" />
+                <Line dataKey="closed" name="Closed" stroke="var(--chart-2)" />
+              </LineChart>
+            </ResponsiveContainer>
+          </div></CardContent>
+        </Card>
+      </div>
+      <Card>
+        <CardHeader className="pb-1"><CardTitle className="text-sm">Scorecard by dimension</CardTitle></CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <Table><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Threshold</TableHead><TableHead className="text-right">CDE breaches</TableHead></TableRow></TableHeader>
+            <TableBody>{dims.map((d) => (
+              <TableRow key={d.dimension}>
+                <TableCell className="font-medium">{d.dimension}</TableCell>
+                <TableCell className="text-right font-mono">{d.rules}</TableCell>
+                <TableCell className={cn("text-right font-mono", d.passRate < d.threshold ? "text-destructive font-semibold" : "text-success")}>{d.passRate}%</TableCell>
+                <TableCell className="text-right font-mono text-muted-foreground">{d.threshold}%</TableCell>
+                <TableCell className={cn("text-right font-mono", d.breaches > 0 && "text-destructive")}>{d.breaches}</TableCell>
+              </TableRow>
+            ))}</TableBody></Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
