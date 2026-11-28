@@ -37,6 +37,7 @@ export function featureForPath(pathname: string): Feature | null {
   if (pathname === "/implement" || pathname === "/export") return "blueprint-export";
   if (
     pathname === "/design"
+    || pathname === "/ai-rules"
     || pathname === "/missions"
     || pathname === "/configure"
     || pathname === "/catalog"

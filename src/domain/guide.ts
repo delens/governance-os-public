@@ -79,6 +79,12 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
     todo: "Record each review that is needed and screen datasets planned for AI.",
     get: "A register of reviews and a list of data that is safe to use.",
   },
+  "/ai-rules": {
+    phase: "design",
+    purpose: "Decide which company data AI tools may use, and under what conditions.",
+    todo: "List each [[ai-data-rule]]: the source, its owner, how sensitive it is and what AI may do with it. Fix the gaps listed below the matrix.",
+    get: "One clear rule per source, and a list of what still needs an owner, a decision or a review.",
+  },
   "/change": {
     phase: "design",
     purpose: "A model only works if people use it. Plan how you will bring them along.",
@@ -155,6 +161,13 @@ export const GLOSSARY: GlossaryEntry[] = [
   { id: "tolerance", term: "Tolerance", short: "How much error is acceptable before action is needed.", more: "Example: up to 1% of records can have a missing postcode." },
   { id: "control", term: "Control", short: "A routine check that stops or catches a problem.", more: "Example: a monthly review that every critical figure still has an owner." },
   { id: "kpi", term: "KPI", short: "A number you track to see whether governance is working.", more: "Example: share of critical data elements with a named owner." },
+  { id: "ai-data-rule", term: "AI data usage rule", short: "A written decision on whether, and how, AI tools may use one source of company data.", more: "Example: shared mailboxes may only be used with the company's own AI tool, for summaries, with a person checking every reply." },
+  { id: "ai-permission", term: "AI permission", short: "The decision for a source: Allowed, Allowed if anonymised, Internal AI tools only, or Not allowed.", more: "No decision yet is a gap. If you are unsure, start with Not allowed and open it up later." },
+  { id: "sensitivity", term: "Data sensitivity", short: "How much harm it could do if the data leaked or was misused: Public, Internal, Confidential or Personal data.", more: "The more sensitive the data, the tighter the AI rule should be." },
+  { id: "personal-data", term: "Personal data", short: "Anything about an identifiable person, such as a name, an email address or an order history.", more: "It needs the strictest AI rule. Ask your privacy lead what applies in your countries." },
+  { id: "anonymised", term: "Anonymised data", short: "Data with names and other identifying details removed, so nobody can be recognised.", more: "Swapping a name for a code is not enough if the code can be looked up." },
+  { id: "approved-ai-tools", term: "Approved AI tools", short: "The AI tools the company has checked and lets people use with a given source.", more: "Keep the list short and name the exact tool, not just 'AI'." },
+  { id: "prompt-log", term: "Prompt and output log", short: "A record of what was typed into an AI tool and what it answered.", more: "It lets you check later what data was shared and by whom." },
   { id: "certification", term: "Certification", short: "A formal sign-off that a dataset or report meets the agreed standard.", more: "Certified data can be used for decisions without extra checking." },
   { id: "master-data", term: "Master data", short: "The core records everything else refers to, such as customers, products and suppliers.", more: "Keeping one clean record per customer avoids duplicates across systems." },
   { id: "retention", term: "Retention", short: "How long data is kept before it is deleted.", more: "Rules often differ by type of data and country." },
@@ -172,5 +185,6 @@ export const FIRST_RUN_SLIDES: { title: string; body: string }[] = [
   { title: "Welcome to Governance OS", body: VALUE_LINE },
   { title: "Three steps", body: "1. Diagnose: see where you stand. 2. Design: decide who does what. 3. Plan: stress-test it and export a 90-day plan. The left menu follows the same order." },
   { title: "You are never lost", body: "Every page opens with a short box saying what it is for and what to do. Dotted words show a definition on hover. The Glossary lists them all." },
+  { title: "Using AI with company data", body: "AI data rules records, source by source, what AI tools may use: who owns it, how sensitive it is and whether prompts are logged. Gaps are listed with a fix button." },
   { title: "Demo or your own", body: "The Halvard Group demo is a made-up manufacturer, pre-filled so you can explore. Start my own gives you an empty model for your company. You can switch any time from Start here." },
 ];

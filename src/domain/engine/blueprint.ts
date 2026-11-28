@@ -7,6 +7,7 @@ import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
+import { aiRulesCoverage } from "./ai-rules";
 import { KNOWLEDGE_AREAS } from "../knowledge";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
 
@@ -101,12 +102,17 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       const org = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated"));
       const adopt = ADOPTION_CHECKPOINTS.map((c) => `- ${c.name}: ${m.adoption?.[c.id] ?? 1} / 5`).join("\n");
       const comms = (m.commsPlan ?? []).map((c) => `- ${c.audience} (${c.status}): ${c.message}`);
+      const rules = m.aiRules ?? [];
+      const aiRules = rules.length
+        ? [`${aiRulesCoverage(m, now)}% of sources have an owner, a decision and a review in the last 12 months.`, table(["Source", "Sensitivity", "AI permission", "Owner", "Approved tools"], rules.map((r) => [r.source, r.sensitivity, r.permission ?? "No decision", getRole(m, r.ownerRoleId)?.name ?? "—", r.tools || "—"]))].join("\n\n")
+        : "No AI data usage rules recorded.";
       const eth = (m.ethicsReviews ?? []).map((r) => `- ${r.title} — ${r.status}. ${r.purpose}`);
       return [
         `**Organisation model:** ${org?.name ?? "—"}. ${org?.summary ?? ""}`,
         "### Communication plan", comms.length ? comms.join("\n") : "No communication activities recorded.",
         "### Adoption checkpoints", adopt,
         "### Ethics reviews", eth.length ? eth.join("\n") : "No ethics reviews recorded.",
+        "### AI data usage rules", aiRules,
         `Practice progress across all missions: ${activityPct(m)}%.`,
       ].join("\n\n");
     })() },

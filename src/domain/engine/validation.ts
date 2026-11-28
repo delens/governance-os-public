@@ -4,14 +4,28 @@ import { workflowWarnings } from "./workflow";
 import { gapList } from "./maturity";
 import { catalogWeaknesses } from "./knowledge";
 import { activityPct } from "./practice";
-import { getRole, isVacant, clamp } from "./helpers";
+import { getRole, isVacant, clamp, defaultRoleIds } from "./helpers";
+import { aiRuleGaps, type AiGapKind } from "./ai-rules";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, toleranceFindings } from "./dq";
 
 export const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
 const WEIGHT: Record<Severity, number> = { critical: 12, high: 6, medium: 3, low: 1 };
 
-const fallbackRole = (m: ModelState, exclude?: string) =>
-  m.roles.find((r) => r.id === "r-hodg" && r.holder && r.id !== exclude)?.id ?? m.roles.find((r) => r.holder && r.id !== exclude)?.id;
+/** A role with a person in it to suggest as owner: the default owner or escalation role first, then any filled role. */
+const fallbackRole = (m: ModelState, exclude?: string) => {
+  const d = defaultRoleIds(m);
+  const preferred = [d.owner, d.escalation].map((id) => getRole(m, id)).find((r) => r && r.holder && r.id !== exclude);
+  return preferred?.id ?? m.roles.find((r) => r.holder && r.id !== exclude)?.id;
+};
+
+const AI_IMPACT: Record<AiGapKind, string> = {
+  owner: "Nobody can say yes or no when someone asks to use this data with AI.",
+  decision: "People guess, and the data may end up in a tool nobody checked.",
+  personal_allowed: "Information about people can leave the company inside prompts.",
+  tools: "People pick their own tools, including ones the company has not checked.",
+  logging: "If something goes wrong, nobody can see what was shared.",
+  review: "The rule may no longer match the tools or the data.",
+};
 
 /** Detects structural weaknesses in the model. Pure. */
 export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
@@ -102,6 +116,9 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
     if (!ds.documented)
       add({ category: "AI data", severity: "medium", title: `Dataset governance not documented: "${ds.name}"`, evidence: "Origin, preparation steps, assumptions and data gaps are not recorded.", impact: "Dataset fitness for purpose cannot be demonstrated or reviewed.", fix: "Complete the dataset documentation.", link: { to: "/protect" } });
   }
+
+  for (const g of aiRuleGaps(m, now))
+    add({ category: "AI data rules", severity: g.severity, title: `${g.source}: ${g.title.toLowerCase()}`, evidence: g.title + ".", impact: AI_IMPACT[g.kind], fix: g.fix, link: { to: "/ai-rules" } });
 
   for (const i of m.dqIssues) {
     if (i.stage !== "Closed" && new Date(i.slaDue).getTime() < now)
