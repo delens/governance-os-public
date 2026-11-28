@@ -50,7 +50,7 @@ Optional env (see `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 | `src/domain/types.ts` | Typed domain model (storage-agnostic) |
 | `src/domain/seed.ts` and `seed-*.ts` | Halvard demo data |
 | `src/domain/diagnostic.ts`, `missions.ts`, `knowledge.ts`, `practice.ts`, `scenarios.ts` | Diagnostic questions, outcome missions, catalogues, stress-test scenarios |
-| `src/domain/engine/` | Pure functions: scoring, validation, simulation, coverage, blueprint, 90-day plan |
+| `src/domain/engine/` | Pure functions: scoring, validation, simulation, coverage, blueprint, 90-day plan, AI data rules (`ai-rules.ts`) |
 | `src/store/model.ts` | Zustand store used by the UI |
 | `src/routes/` | Pages (landing, diagnostic, overview, design, configure, simulate, validate, export, …) |
 | `src/components/gov/` | App shell, public shell, diagnostic report, paywall, workspace switcher |
@@ -89,31 +89,42 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `review-fixes.test.ts` (blueprint numbering, blank-model stress-test, deep links)
 - `roles-dq.test.ts` (role references on delete, quality-issue close guard)
 - `round2.test.ts` (own-model upgrade, body/process/system/hop guards, run comparison baseline, default roles, mission links)
+- `ai-rules.test.ts` (AI data rules: gaps and one-click fixes, coverage, migration of saved models, references, plan gating)
+- `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
 
-90 tests in total at this snapshot.
+114 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot answers the second review (8 proposals). Every proposal was checked against the code and adapted, not pasted. The first review's fixes are still in place (blueprint, review deep links, apply-all, stress-test with no workflow, AI dataset panel, diagnostic → workspace, plan cues, company names, role delete, quality-issue guards, tooling).
+This snapshot adds one new module (AI data rules) and applies the third review (7 proposals). Each proposal was checked against the code and adapted, not pasted. Fixes from the first two reviews are still in place.
 
-### Fixed in round 2
-1. **Own model upgrade** — `upgradeModel` no longer merges demo records into a model with `kind: "own"`; it keeps everything the person has and fills only missing fields from the empty model. `createBlankModel` now lives in `src/domain/seed.ts` (re-exported from `engine/from-answers.ts`) to avoid a circular import.
-2. **Bodies and processes** (Operating model) — add, edit (name, type, reports-to, what it does, members, cadence) and delete governance bodies; delete is blocked while roles sit in the body or other bodies report to it, and the blocking items are listed. Processes can be added, renamed and marked compliance-critical; delete is blocked while workflows, controls or built-in stress-test scenarios use the process (so built-in processes can be renamed, not deleted), and deleting drops its RACI row. (`src/domain/engine/structure.ts`, `src/routes/design.tsx`)
-3. **Systems and lineage hops** (Catalogue) — add, edit and delete systems, with an empty state; a system with lineage hops cannot be deleted and the hops are listed. Hops can be added per critical data element (from, to, mode; an existing hop between the same systems is reused) and removed; an empty hop is dropped. (`src/domain/engine/estate.ts`, `src/routes/catalog.tsx`)
-4. **Stress-test history** — every past run opens a replay (timeline, decisions taken, bottlenecks, weaknesses). The "compared with" figure now uses only the latest earlier run of the same scenario with the same decisions, so "Run all" or other branches no longer act as a stale baseline. (`comparisonBaseline` in `src/domain/engine/simulation.ts`, `src/routes/simulate.tsx`)
-5. **Missions ↔ KPIs and controls** — each mission's Measures tab lists the KPIs (by live metric) and controls (by linked process) that relate to it, with links to Controls & KPIs; the KPI and control tables show a Mission column. Copy and README state that these are tracked alongside coverage and do not change the 50/30/20 score. (`src/domain/engine/links.ts`)
-6. **Defaults and empty states** — no hard-coded role ids: new steps, controls, decision rights and owners use roles that exist (`defaultRoleIds`), and the buttons are disabled with a hint when there are no roles. Empty states for critical data elements and data-quality rules. Operating model header uses the company name.
-7. **Start here** — the secondary links (Review, all measures, Stress-test, Missions) show a "Pro" tag for signed-in Free users; an empty KPI card explains how to add measures.
-8. **Company names** fold into a one-line summary with "Edit names" once a name is set (or in the demo), so the next step and dashboard sit higher on the page.
+### New: AI data rules (`/ai-rules`)
+A generic module any company can use to decide which of its data AI tools may use. The demo (Halvard Group) shows ten typical sources: shared mailboxes, CRM records, customer files, supplier contracts, orders, product specifications, the public catalogue, warehouse data, employee records and meeting transcripts.
+- **Data**: `ModelState.aiRules: AiRule[]` (`types.ts`). Each rule has a source name, an optional link to a catalogue system, an owner role, a sensitivity (Public, Internal, Confidential, Personal data), a permission (Allowed, Allowed if anonymised, Internal AI tools only, Not allowed, or no decision yet), approved AI tools (free text), conditions, whether prompts and outputs are logged, and the last review date.
+- **Page**: stat cards, a matrix of sources against the decision (click a dot to change it), a list of gaps with a fix button each, create / edit / delete (delete asks first), an empty state, a "Track it" card that adds a coverage measure and a quarterly review control, an intro box and seven glossary entries, and a tour step.
+- **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
+- **Wiring**: gaps appear in Review (category "AI data rules") and the blueprint (section 15); live KPI "AI data rules coverage" (`ai_rules_covered`, mission Protect) and a quarterly control; a card on Start here; menu entry; link from Responsible use. Deleting a role that owns a rule is blocked and listed; deleting a system unlinks it from rules.
+- **Plan**: part of Pro with the other design pages (`featureForPath` → `operating-model`). Free keeps the quick diagnostic and the overview.
+- **Saved models**: no schema bump. `upgradeModel` adds the demo rules, measure and control to an older demo save, and an empty list to an own workspace, so own data is never mixed with demo records. A model that already has the field is returned unchanged.
+- The module records decisions only. Nothing is enforced in any tool and there is no AI at runtime.
+
+### Fixed in round 3
+1. **Explicit mission link** — optional `missionId` on `Control` and `Kpi`; `missionForKpi` / `missionForControl` use it first, then the live metric or linked process. Mission pickers in the KPI and control tables and in the "Add a measure" dialog.
+2. **Start here above the fold** — a one-line workspace bar (demo or own, Edit names, switch) and a single next-step card ("Biggest gap to close", with the checklist's next step as a small line). Then "How you are doing", then the three-phase summary and checklist, then the rest. The two competing banners and the large demo / own cards are gone.
+3. **Lineage** — the selected critical data element is validated against the model, so a delete or workspace switch no longer leaves a stale selection; "used in" is hidden when empty.
+4. **Workflow dialog** uses `defaultRoleIds` and disables Create, with a hint, when there are no roles. KPIs can be renamed and deleted; workflows can be deleted (with a confirmation); the Controls tab has an empty state.
+5. **Roles and decision rights** have empty states; the role Body picker has "— none —".
+6. **Results in a new tab** — `/results/local` falls back to the saved pending diagnostic when the session copy is missing.
+7. **Suggested owners in Review** use the default owner and escalation roles first, and still require a person in the role.
+8. **Still open from round 2, now done**: Pro tags on an empty own model (links under the empty dashboard), and the favicon (now `public/favicon.svg`, so no binary file is needed).
 
 ### Still open
-- **Workflows, KPIs and controls** cannot yet be linked to a mission explicitly; the mission link is derived (live metric or linked process), so manual KPIs and controls on custom processes show "—".
-- **Biggest gap** is still below the fold on a 900px-high screen in the demo: the company chooser and checklist sit above it.
-- On the Free plan with an empty own model, Start here shows the "Your dashboard fills in after the diagnostic" state, so the new Pro tags only appear once there is data.
-- `favicon.ico` is not in this snapshot (binary file; the snapshot tool only copies text).
+- Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
+- No import of a list of sources (CSV); sources are added one at a time.
+- The mission link for a manual KPI or a control on a custom process is "Not linked" until chosen.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
