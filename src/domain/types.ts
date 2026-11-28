@@ -73,9 +73,11 @@ export interface Control {
   frequency: string;
   ownerRoleId: string;
   linkedProcessId: string;
+  /** Mission this control reports to. When unset it follows the linked process. */
+  missionId?: string;
 }
 
-export type KpiMetric = "cde_owned" | "cde_certified" | "lineage" | "open_critical_dq" | "steward_util" | "cde_rule_coverage" | "terms_approved" | "cde_term_linked" | "flows_controlled" | "artefacts_approved";
+export type KpiMetric = "ai_rules_covered" | "cde_owned" | "cde_certified" | "lineage" | "open_critical_dq" | "steward_util" | "cde_rule_coverage" | "terms_approved" | "cde_term_linked" | "flows_controlled" | "artefacts_approved";
 
 export interface Kpi {
   id: string;
@@ -87,6 +89,8 @@ export interface Kpi {
   direction: "higher" | "lower";
   /** When set, current is computed live from the model. */
   metric?: KpiMetric;
+  /** Mission this measure reports to. When unset it follows the live metric, if any. */
+  missionId?: string;
   history: number[];
 }
 
@@ -155,6 +159,33 @@ export interface AiDataset {
   documented: boolean;
 }
 
+/** How sensitive a source of data is, for deciding what AI tools may use it. */
+export type DataSensitivity = "Public" | "Internal" | "Confidential" | "Personal data";
+export const SENSITIVITIES: DataSensitivity[] = ["Public", "Internal", "Confidential", "Personal data"];
+
+/** What AI tools may do with a source. A missing value means no decision has been taken yet. */
+export type AiPermission = "Allowed" | "Allowed if anonymised" | "Internal AI tools only" | "Not allowed";
+export const AI_PERMISSIONS: AiPermission[] = ["Allowed", "Allowed if anonymised", "Internal AI tools only", "Not allowed"];
+
+/** One decision about how AI tools may use one source of company data (a mailbox, a system, a document set). */
+export interface AiRule {
+  id: string;
+  /** Plain name of the source, for example "Shared mailboxes". */
+  source: string;
+  /** Optional link to a system in the catalogue. */
+  systemId?: string | null;
+  ownerRoleId: string | null;
+  sensitivity: DataSensitivity;
+  permission: AiPermission | null;
+  /** AI tools people may use with this source, as a free-text list. */
+  tools: string;
+  conditions: string;
+  /** Prompts and outputs are logged. */
+  logged: boolean;
+  /** ISO date (yyyy-mm-dd) of the last review, or null if never reviewed. */
+  reviewed: string | null;
+}
+
 export type Severity = "critical" | "high" | "medium" | "low";
 
 export type DQStage = "Logged" | "Triage" | "Assigned" | "Remediation" | "Validation" | "Closed";
@@ -177,7 +208,7 @@ export interface DQIssue {
   history: { at: string; stage: DQStage; note: string }[];
 }
 
-export type FixRoute = "/design" | "/configure" | "/assess" | "/simulate" | "/dq-issues" | "/catalog" | "/missions" | "/change" | "/protect";
+export type FixRoute = "/ai-rules" | "/design" | "/configure" | "/assess" | "/simulate" | "/dq-issues" | "/catalog" | "/missions" | "/change" | "/protect";
 
 export type AutoFix =
   | { kind: "setSingleA"; processId: string; roleId: string }
@@ -350,6 +381,8 @@ export interface ModelState {
   dqIssues: DQIssue[];
   dqRules: DQRule[];
   aiDatasets: AiDataset[];
+  /** AI data usage rules, one per source of data. */
+  aiRules: AiRule[];
   terms: GlossaryTerm[];
   systems: DataSystem[];
   flows: DataFlow[];
