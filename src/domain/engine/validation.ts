@@ -1,0 +1,163 @@
+import type { AutoFix, ModelState, Severity, Weakness } from "../types";
+import { checkRaciRow } from "./raci";
+import { workflowWarnings } from "./workflow";
+import { gapList } from "./maturity";
+import { catalogWeaknesses } from "./knowledge";
+import { activityPct } from "./practice";
+import { getRole, isVacant, clamp } from "./helpers";
+import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, toleranceFindings } from "./dq";
+
+export const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
+const WEIGHT: Record<Severity, number> = { critical: 12, high: 6, medium: 3, low: 1 };
+
+const fallbackRole = (m: ModelState, exclude?: string) =>
+  m.roles.find((r) => r.id === "r-hodg" && r.holder && r.id !== exclude)?.id ?? m.roles.find((r) => r.holder && r.id !== exclude)?.id;
+
+/** Detects structural weaknesses in the model. Pure. */
+export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
+  const out: Weakness[] = [];
+  const add = (w: Omit<Weakness, "id">) => out.push({ ...w, id: `w-${out.length}` });
+
+  for (const p of m.processes) {
+    const rc = checkRaciRow(m, p.id);
+    const reg = p.regulatory ? "Unclear accountability on a compliance-critical process: decisions and sign-offs can be challenged." : "Unclear accountability: work is duplicated or dropped.";
+    if (rc.issues.includes("Multiple A"))
+      add({ category: "RACI", severity: "high", title: `Multiple Accountable roles on "${p.name}"`, evidence: `${rc.aRoles.length} roles marked A.`, impact: reg, fix: "Keep exactly one A.", link: { to: "/design", tab: "raci" }, autoFix: { kind: "setSingleA", processId: p.id, roleId: rc.aRoles[0]! } });
+    if (rc.issues.includes("No A")) {
+      const r = fallbackRole(m);
+      add({ category: "RACI", severity: "critical", title: `No Accountable role on "${p.name}"`, evidence: "Nobody is marked A.", impact: reg, fix: "Assign one Accountable role.", link: { to: "/design", tab: "raci" }, ...(r ? { autoFix: { kind: "setSingleA", processId: p.id, roleId: r } as AutoFix } : {}) });
+    }
+    if (rc.issues.includes("No R")) add({ category: "RACI", severity: "high", title: `No Responsible role on "${p.name}"`, evidence: "Nobody is marked R.", impact: reg, fix: "Assign a Responsible role.", link: { to: "/design", tab: "raci" } });
+    if (rc.issues.includes("R is vacant")) {
+      const rid = rc.rRoles[0]!;
+      const covered = rc.rRoles.some((id) => { const bk = getRole(m, id)?.backupRoleId; return !!bk && !isVacant(getRole(m, bk)); });
+      if (covered) {
+        add({ category: "RACI", severity: "medium", title: `Responsible role on "${p.name}" is vacant (covered by backup)`, evidence: `${getRole(m, rid)?.name} has no holder; a backup role acts.`, impact: reg, fix: "Recruit to the role; backups add delay.", link: { to: "/design", tab: "roles" } });
+      } else {
+        const b = fallbackRole(m, rid);
+        add({ category: "RACI", severity: "critical", title: `Only Responsible role on "${p.name}" is vacant`, evidence: `${getRole(m, rid)?.name} has no holder and no backup.`, impact: reg, fix: "Fill the role or assign a backup.", link: { to: "/design", tab: "roles" }, ...(b ? { autoFix: { kind: "assignBackup", roleId: rid, backupRoleId: b } as AutoFix } : {}) });
+      }
+    }
+  }
+
+  for (const r of m.roles) {
+    if (isVacant(r) && (!r.backupRoleId || isVacant(getRole(m, r.backupRoleId)))) {
+      const b = fallbackRole(m, r.id);
+      add({ category: "Vacancy", severity: "high", title: `${r.name} vacant with no backup`, evidence: "No holder and no filled backup role.", impact: "Single point of failure: work stops when one person is unavailable.", fix: "Recruit or assign a backup role.", link: { to: "/design", tab: "roles" }, ...(b ? { autoFix: { kind: "assignBackup", roleId: r.id, backupRoleId: b } as AutoFix } : {}) });
+    }
+  }
+
+  for (const wf of m.workflows) {
+    for (const w of workflowWarnings(m, wf)) {
+      if (w.kind === "vacant_owner") continue;
+      const esc = fallbackRole(m);
+      const fixable = (w.kind === "dead_end" || w.kind === "no_escalation") && w.stepId && esc;
+      add({ category: "Workflow", severity: w.severity, title: `${wf.name}: ${w.message}`, evidence: w.message, impact: w.kind === "sla_window" || w.kind === "total_sla" ? "Deadlines are missed and stakeholders wait for data or decisions." : "Issues stall without anyone empowered to unblock them.", fix: w.kind.includes("sla") ? "Shorten SLAs or split the step." : "Add an escalation path.", link: { to: "/configure", tab: "workflows" }, ...(fixable ? { autoFix: { kind: "addEscalation", workflowId: wf.id, stepId: w.stepId!, roleId: esc! } as AutoFix } : {}) });
+    }
+  }
+
+  for (const c of m.cdes) {
+    const ownerRole = c.ownerRoleId ? getRole(m, c.ownerRoleId) : undefined;
+    const ownerBackup = ownerRole?.backupRoleId ? getRole(m, ownerRole.backupRoleId) : undefined;
+    if (ownerRole && isVacant(ownerRole) && ownerBackup && !isVacant(ownerBackup)) {
+      add({ category: "CDE ownership", severity: "medium", title: `CDE "${c.name}" relies on an interim owner`, evidence: `${ownerRole.name} is vacant; ${ownerBackup.name} acts as backup.`, impact: "Decisions on the data element depend on a stand-in with limited mandate.", fix: "Recruit to the owner role.", link: { to: "/design", tab: "roles" } });
+    } else if (!c.ownerRoleId || isVacant(ownerRole)) {
+      const owner = m.roles.find((r) => r.bodyId === "b-owners" && r.domain === c.domain && r.holder)?.id ?? fallbackRole(m);
+      add({ category: "CDE ownership", severity: c.regulatoryReports.length ? "critical" : "high", title: `CDE "${c.name}" has no accountable owner`, evidence: c.ownerRoleId ? "Owner role is vacant." : "No owner assigned.", impact: "Nobody can take or defend decisions on the data element; fixes and sign-offs stall.", fix: "Assign a named business data owner.", link: { to: "/design", tab: "model" }, ...(owner && !c.ownerRoleId ? { autoFix: { kind: "assignCdeOwner", cdeId: c.id, roleId: owner } as AutoFix } : {}) });
+    }
+    if (c.regulatoryReports.length && c.lineageCoverage < 60)
+      add({ category: "Lineage", severity: "medium", title: `Low lineage on "${c.name}" (${c.lineageCoverage}%)`, evidence: `Feeds ${c.regulatoryReports.join(", ")}.`, impact: "Changes and errors cannot be traced to their source; impact analysis is slow.", fix: "Extend automated lineage.", link: { to: "/assess" } });
+  }
+
+  for (const c of m.cdes) {
+    if (!c.stewardRoleId || isVacant(getRole(m, c.stewardRoleId))) {
+      const st = m.roles.find((r) => r.bodyId === "b-stewards" && r.domain === c.domain && r.holder)?.id;
+      add({ category: "CDE stewardship", severity: c.regulatoryReports.length ? "high" : "medium", title: `CDE "${c.name}" has no data steward`, evidence: c.stewardRoleId ? "Steward role is vacant." : `No steward assigned${st ? "" : ` and no ${c.domain} steward role exists`}.`, impact: "No one runs day-to-day definition, quality and issue triage for the data element.", fix: st ? "Assign the domain data steward." : `Create and staff a ${c.domain} data steward role.`, link: { to: "/design", tab: "model" }, ...(st && !c.stewardRoleId ? { autoFix: { kind: "assignCdeSteward", cdeId: c.id, roleId: st } as AutoFix } : {}) });
+    }
+  }
+
+  const noRule = cdesWithoutRule(m);
+  if (noRule.length) {
+    const reg = noRule.filter((c) => c.regulatoryReports.length);
+    add({ category: "DQ rules", severity: reg.length ? "high" : "medium", title: `${noRule.length} of ${m.cdes.length} CDEs have no DQ rule`, evidence: noRule.slice(0, 6).map((c) => c.name).join(", ") + (noRule.length > 6 ? ` and ${noRule.length - 6} more` : ""), impact: "Quality of these data elements is not measured, so problems surface only downstream.", fix: "Link at least one rule with an agreed tolerance to every CDE.", link: { to: "/configure", tab: "rules" } });
+  }
+  for (const f of toleranceFindings(m)) {
+    if (f.kind === "loosened")
+      add({ category: "DQ rules", severity: "medium", title: `Tolerance for "${f.rule.name}" loosened on ${f.cde.name}`, evidence: `${f.tolerance}% on this CDE vs ${f.rule.threshold}% library threshold.`, impact: "Lower quality is accepted silently on this data element.", fix: "Restore the library threshold or record an approved exception.", link: { to: "/configure", tab: "rules" }, autoFix: { kind: "setTolerance", ruleId: f.rule.id, cdeId: f.cde.id, tolerance: f.rule.threshold } });
+    else
+      add({ category: "DQ rules", severity: "medium", title: `Inconsistent ${f.dimension.toLowerCase()} tolerances on ${f.cde.name}`, evidence: `Tolerances ${f.tolerances.join("% / ")}% across ${f.ruleIds.join(", ")}.`, impact: "The same data element is judged fit or unfit depending on which rule is read.", fix: "Agree one tolerance per dimension with the data owner.", link: { to: "/configure", tab: "rules" } });
+  }
+  for (const b of ruleBreaches(m)) {
+    const tracked = m.dqIssues.find((i) => i.stage !== "Closed" && i.cdeId === b.cde.id);
+    add({ category: "DQ rules", severity: tracked ? "medium" : b.cde.regulatoryReports.length ? "high" : "medium", title: `"${b.rule.name}" below tolerance on ${b.cde.name}`, evidence: `Pass ${b.rule.passRate}% vs ${b.tolerance}%${tracked ? `; tracked in ${tracked.id}` : "; no open DQ issue"}.`, impact: "Data below the agreed tolerance is reaching its consumers.", fix: tracked ? "Advance the tracked issue to closure." : "Log a DQ issue (remediation is prefilled from the rule).", link: { to: "/dq-issues" } });
+  }
+
+  for (const f of ownershipFindings(m))
+    add({ category: "Ownership consistency", severity: f.severity, title: f.title, evidence: `${f.evidence} CDEs: ${f.cdeIds.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.`, impact: "Accountability for business data sits with the wrong role or domain.", fix: "Align ownership and stewardship with the business domain.", link: { to: "/design", tab: "model" } });
+
+  for (const ds of m.aiDatasets) {
+    const b = biasScreen(ds);
+    if (b.flagged)
+      add({ category: "AI data", severity: "high", title: `Possible bias in "${ds.name}"`, evidence: `${b.note} ${BIAS_DISCLAIMER.split(".")[0]}.`, impact: "The AI system may produce unfair outcomes for some groups.", fix: "Examine the data and document mitigation measures before release.", link: { to: "/configure", tab: "controls" } });
+    if (!ds.documented)
+      add({ category: "AI data", severity: "medium", title: `Dataset governance not documented: "${ds.name}"`, evidence: "Origin, preparation steps, assumptions and data gaps are not recorded.", impact: "Dataset fitness for purpose cannot be demonstrated or reviewed.", fix: "Complete the dataset documentation.", link: { to: "/configure", tab: "controls" } });
+  }
+
+  for (const i of m.dqIssues) {
+    if (i.stage !== "Closed" && new Date(i.slaDue).getTime() < now)
+      add({ category: "DQ issues", severity: i.severity === "critical" ? "critical" : "high", title: `DQ issue ${i.id} breached SLA`, evidence: `${i.title} — due ${i.slaDue.slice(0, 10)}, stage ${i.stage}.`, impact: "Known data problems persist past the committed date.", fix: "Escalate and advance remediation.", link: { to: "/dq-issues" } });
+  }
+
+  for (const g of gapList(m)) if (g.severity === "critical")
+    add({ category: "Maturity", severity: "medium", title: `Maturity gap in ${g.domain} (${g.gap})`, evidence: `Current ${g.current} vs target ${g.target}.`, impact: "Operating model maturity below target.", fix: g.action, link: { to: "/assess" } });
+
+  for (const w of catalogWeaknesses(m, now)) add(w);
+  const ethicsApproved = (m.ethicsReviews ?? []).filter((r) => r.status === "Approved").length;
+  if ((m.artefacts ?? {})["eth-principles"] !== "Approved")
+    add({ category: "Ethics", severity: "medium", title: "Data handling principles are not yet approved", evidence: "The ethics policy artefact is still draft or missing.", impact: "Significant data uses can go live without a shared view of what 'fair' means.", fix: "Approve the handling principles and apply them to new uses.", link: { to: "/protect" } });
+  if ((m.commsPlan ?? []).length === 0)
+    add({ category: "Change", severity: "medium", title: "No communication plan is in place", evidence: "The change programme has no planned audiences or messages.", impact: "The operating model stays on paper; people keep working the old way.", fix: "Add audiences, messages and owners on the Change & communication page.", link: { to: "/change" } });
+  if (activityPct(m, "ethics") < 30)
+    add({ category: "Ethics", severity: "low", title: "Ethics practice activities have barely started", evidence: "Fewer than 30% of the ethics activity checklist is complete.", impact: "Risk reviews will be improvised when a sensitive use appears.", fix: "Work through the ethics practices, starting with principles and the risk model.", link: { to: "/missions" } });
+  return out.sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity));
+}
+
+export function healthScore(ws: Weakness[]): number {
+  return Math.round(clamp(100 - ws.reduce((a, w) => a + WEIGHT[w.severity], 0) / 4));
+}
+
+/** Returns a new model with the fix applied. */
+export function applyAutoFix(m: ModelState, f: AutoFix): ModelState {
+  const n: ModelState = structuredClone(m);
+  switch (f.kind) {
+    case "setSingleA": {
+      const row = { ...(n.raci[f.processId] ?? {}) };
+      for (const k of Object.keys(row)) if (row[k] === "A") row[k] = k === f.roleId ? "A" : "R";
+      row[f.roleId] = "A";
+      n.raci[f.processId] = row;
+      break;
+    }
+    case "assignBackup": n.roles = n.roles.map((r) => (r.id === f.roleId ? { ...r, backupRoleId: f.backupRoleId } : r)); break;
+    case "addEscalation":
+      n.workflows = n.workflows.map((w) => w.id !== f.workflowId ? w : { ...w, steps: w.steps.map((s) => (s.id === f.stepId ? { ...s, escalationRoleId: f.roleId, escalateAfterHours: s.escalateAfterHours ?? s.slaHours } : s)) });
+      break;
+    case "assignCdeOwner": n.cdes = n.cdes.map((c) => (c.id === f.cdeId ? { ...c, ownerRoleId: f.roleId } : c)); break;
+    case "assignCdeSteward": n.cdes = n.cdes.map((c) => (c.id === f.cdeId ? { ...c, stewardRoleId: f.roleId } : c)); break;
+    case "setTolerance":
+      n.dqRules = n.dqRules.map((r) => r.id !== f.ruleId ? r : { ...r, links: r.links.map((l) => (l.cdeId === f.cdeId ? { ...l, tolerance: f.tolerance } : l)) });
+      break;
+  }
+  n.version += 1;
+  return n;
+}
+
+/** Applies every available auto-fix repeatedly until none remain (max 60 iterations). Pure. */
+export function applyAllAutoFixes(m: ModelState, max = 60): ModelState {
+  let cur = m;
+  for (let i = 0; i < max; i++) {
+    const f = findWeaknesses(cur).find((w) => w.autoFix)?.autoFix;
+    if (!f) break;
+    cur = applyAutoFix(cur, f);
+  }
+  return cur;
+}
