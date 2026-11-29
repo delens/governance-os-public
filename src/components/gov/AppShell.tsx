@@ -112,13 +112,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:shadow">Skip to content</a>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
             {own ? "This is your own model, saved in this browser." : "You are looking at the demo company."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to save your work, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">run the free diagnostic</Link> without an account.
           </div>
         )}
-        <header className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b bg-background/95 px-3 backdrop-blur print:hidden">
+        <header className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur print:hidden">
           <SidebarTrigger />
           <div className="min-w-0 flex-1">
             <span className="text-sm font-semibold">Governance OS</span>
@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="hidden font-mono text-xs text-muted-foreground lg:inline">model v{model.version}</span>
           {plan === "demo" && !own && (
             <AlertDialog>
-              <AlertDialogTrigger asChild><Button variant="ghost" size="sm"><RotateCcw className="h-4 w-4" />Reset demo</Button></AlertDialogTrigger>
+              <AlertDialogTrigger asChild><Button variant="ghost" size="sm"><RotateCcw className="h-4 w-4" /><span className="hidden sm:inline">Reset demo</span><span className="sr-only sm:hidden">Reset demo</span></Button></AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, simulation runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
                 <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { reset(); toast.success("Demo reset"); }}>Reset</AlertDialogAction></AlertDialogFooter>
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </AlertDialog>
           )}
           {canExport ? (
-            <Button size="sm" onClick={() => download(`${fileSlug(model)}-governance-model-v${model.version}.json`, JSON.stringify(model, null, 2))}><Download className="h-4 w-4" />Export JSON</Button>
+            <Button size="sm" onClick={() => download(`${fileSlug(model)}-governance-model-v${model.version}.json`, JSON.stringify(model, null, 2))}><Download className="h-4 w-4" /><span className="hidden sm:inline">Export JSON</span><span className="sr-only sm:hidden">Export JSON</span></Button>
           ) : null}
           {user ? (
             <div className="flex items-center gap-1">
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Button asChild size="sm" variant="outline"><Link to="/signin"><LogIn className="h-4 w-4" />Sign in</Link></Button>
           )}
         </header>
-        <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none md:p-6">{body}</main>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-3 outline-none sm:p-5 lg:p-6">{body}</main>
       </SidebarInset>
       <ImportLocalDialog />
       <TourDialog />

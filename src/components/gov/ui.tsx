@@ -19,12 +19,12 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
   const shownDesc = PAGE_GUIDE[path] ? undefined : desc;
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <div className="mb-4 grid min-w-0 gap-3 sm:flex sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-semibold leading-tight">{title}</h1>
           {shownDesc && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{shownDesc}</p>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
+        {actions && <div className="flex min-w-0 flex-wrap gap-2 [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
       </div>
       <PageIntro />
     </>
