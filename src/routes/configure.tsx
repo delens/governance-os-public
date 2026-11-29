@@ -119,7 +119,7 @@ function WorkflowsTab() {
               <CardTitle className="text-sm">{wf.name}</CardTitle>
               <div className="text-xs text-muted-foreground">{proc?.name}{proc?.regulatory && " · compliance-critical process"}</div>
             </div>
-            <div className="flex items-center gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span>End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && <span className="text-muted-foreground"> / {COMPLIANCE_WINDOW_HOURS}h window</span>}</span>
               <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => { const d = defaultRoleIds(m); updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); }); }}><Plus className="h-4 w-4" />Add step</Button>
               <Button size="sm" variant="outline" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" />Delete workflow</Button>
@@ -185,7 +185,7 @@ function ControlsTab() {
   return (
     <div className="space-y-4">
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between pb-2">
         <CardTitle className="text-sm">Control framework ({m.controls.length})</CardTitle>
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add control</Button>
       </CardHeader>
@@ -194,12 +194,12 @@ function ControlsTab() {
           <EmptyState title="No controls yet" body="A control is a routine check that stops or catches a problem, such as a monthly review that every critical data element still has an owner."
             action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add a control</Button>} />
         ) : (
-        <Table>
+        <Table className="min-w-[900px]">
           <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.controls.map((c) => (
               <TableRow key={c.id}>
-                <TableCell><CommitInput value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></TableCell>
+                <TableCell className="min-w-52"><CommitInput value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></TableCell>
                 <TableCell>
                   <Select value={c.type} onValueChange={(v) => upd(c.id, (t) => { t.type = v as Control["type"]; })}>
                     <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
@@ -254,9 +254,9 @@ function KpisTab() {
   );
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
-        <Table>
+        <Table className="min-w-[900px]">
           <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.kpis.map((k) => (
@@ -310,7 +310,7 @@ function RulesTab() {
             <EmptyState title="No quality rules yet" body="A rule is a check on data, such as 'every customer has a country'. Link it to critical data elements with the pass rate you can accept."
               action={<Button onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add a rule</Button>} />
           ) : (
-          <Table>
+          <Table className="min-w-[900px]">
             <TableHeader><TableRow><TableHead /><TableHead className="min-w-56">Rule</TableHead><TableHead>Dimension</TableHead><TableHead>Threshold</TableHead><TableHead>Pass</TableHead><TableHead className="min-w-64">Linked CDEs · tolerance %</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {rules.map((r) => {
