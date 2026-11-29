@@ -93,13 +93,19 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
 
-119 tests in total at this snapshot.
+126 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot applies the fourth review (8 proposals) on top of the AI data rules module and the third review. Each proposal was checked against the code and adapted, not pasted. Fixes from the first three reviews are still in place.
+This snapshot adds visual polish and a tighter mobile layout from a Lovable draft, plus one remaining AI-rules gap, on top of the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+
+### Visual polish and conditions gap
+1. **Look and first impression** — the primary colour is a clearer teal, cards and focus rings are tighter, dialogs fit small screens, and reduced motion is respected. The landing page has a teal eyebrow, full-width mobile buttons, hover on the step and outcome cards, and a slightly emphasised Pro card. Copy is unchanged (Halvard Group; scores from fixed rules, not AI).
+2. **Mobile layout** — the public header stacks with larger tap targets. On Start here, the workspace bar and next-step cards stack, and Reset demo / Export JSON become icon-only in the app header on small screens (still named for screen readers). Wide tables sit in a keyboard-focusable scroll region, and the AI data rules Source column stays visible while you scroll sideways.
+3. **Conditions gap** — Personal data restricted to “Internal AI tools only” with blank Conditions is now flagged, same as blank anonymisation conditions. The gap title is the generic “Conditions not written down”. Demo examples that already have conditions stay clean. Tests cover the new cases (126 in total).
+4. **What was not shipped** — an unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump and a leftover `roadmap.md` from the draft were dropped before this snapshot.
 
 ### Fixed in round 4
 1. **Saved-model migration** — an older demo save now gets the coverage measure and review control through `addAiRulesTracking`, so if the original AI lead role or AI-data process was removed, the control is attached to a role and process that still exist. An own save with a missing or null `aiRules` field is normalised to an empty list and never receives demo rules.
@@ -115,7 +121,7 @@ This snapshot applies the fourth review (8 proposals) on top of the AI data rule
 A generic module any company can use to decide which of its data AI tools may use. The demo (Halvard Group) shows ten typical sources: shared mailboxes, CRM records, customer files, supplier contracts, orders, product specifications, the public catalogue, warehouse data, employee records and meeting transcripts.
 - **Data**: `ModelState.aiRules: AiRule[]` (`types.ts`). Each rule has a source name, an optional link to a catalogue system, an owner role, a sensitivity (Public, Internal, Confidential, Personal data), a permission (Allowed, Allowed if anonymised, Internal AI tools only, Not allowed, or no decision yet), approved AI tools (free text), conditions, whether prompts and outputs are logged, and the last review date.
 - **Page**: stat cards, a matrix of sources against the decision (click a dot to change it), a list of gaps with a fix button each, create / edit / delete (delete asks first), an empty state, a "Track it" card that adds a coverage measure and a quarterly review control, an intro box and seven glossary entries, and a tour step.
-- **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging, and Allowed if anonymised with blank Conditions. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
+- **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging, Allowed if anonymised with blank Conditions, and Personal data restricted to Internal AI tools only with blank Conditions. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
 - **Wiring**: gaps appear in Review (category "AI data rules") and the blueprint (section 15); live KPI "AI data rules coverage" (`ai_rules_covered`, mission Protect) and a quarterly control; a card on Start here; menu entry; link from Responsible use. Deleting a role that owns a rule is blocked and listed; deleting a system unlinks it from rules.
 - **Plan**: part of Pro with the other design pages (`featureForPath` → `operating-model`). Free keeps the quick diagnostic and the overview.
 - **Saved models**: no schema bump. `upgradeModel` adds the demo rules, measure and control to an older demo save (attaching the control to a role and process that still exist), and an empty list to an own workspace, so own data is never mixed with demo records. A model that already has the field is returned unchanged.
@@ -134,6 +140,8 @@ A generic module any company can use to decide which of its data AI tools may us
 ### Still open
 - Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
 - Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones now default to Decide, and a note lists any that are still unlinked).
+- The matrix toast still only nudges for missing conditions when the decision is “Allowed if anonymised”, not when Personal data is restricted to Internal AI tools only (the gap list does flag that case).
+- On a narrow app header, the “Governance OS” label wraps onto two lines.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
