@@ -41,6 +41,31 @@ describe("AI data rules: gaps", () => {
     expect(kinds(withRules([rule({ permission: "Allowed if anonymised", conditions: "" })]))).toEqual(["conditions"]);
     expect(kinds(withRules([rule({ permission: "Allowed if anonymised", conditions: "Remove names first" })]))).toEqual([]);
   });
+  it.each(["", "   \n  "])("flags personal data restricted to internal AI tools with blank conditions (%j)", (conditions) => {
+    const m = withRules([rule({ sensitivity: "Personal data", permission: "Internal AI tools only", conditions })]);
+    const gaps = aiRuleGaps(m);
+    expect(gaps).toHaveLength(1);
+    const gap = gaps[0];
+    expect(gap?.kind).toBe("conditions");
+    expect(gap?.action).toEqual({ kind: "edit" });
+    if (!gap) throw new Error("Expected a conditions gap");
+    expect(applyAiGap(m, gap)).toBe(false);
+    const weakness = findWeaknesses(m).find((w) => w.category === "AI data rules" && w.title.startsWith(`${gap.source}:`) && w.fix === gap.fix);
+    expect(weakness?.link.to).toBe("/ai-rules");
+    expect(weakness?.autoFix).toBeUndefined();
+  });
+  it("keeps personal-data internal rules with written conditions out of the gap list", () => {
+    expect(kinds(withRules([rule({ sensitivity: "Personal data", conditions: "Summaries only; exclude names and contact details." })]))).toEqual([]);
+  });
+  it.each(["Internal", "Confidential", "Public"] as const)("does not require conditions for %s data restricted to internal tools", (sensitivity) => {
+    expect(kinds(withRules([rule({ sensitivity, conditions: "" })]))).toEqual([]);
+  });
+  it("preserves the demo’s completed personal-data internal-tool examples", () => {
+    const examples = AI_RULES.filter((r) => r.sensitivity === "Personal data" && r.permission === "Internal AI tools only");
+    expect(examples.length).toBeGreaterThan(0);
+    expect(examples.every((r) => r.conditions.trim().length > 0)).toBe(true);
+    expect(aiRuleGaps(withRules(examples)).filter((g) => g.kind === "conditions")).toEqual([]);
+  });
   it("flags a review that is overdue or never done, and marks it reviewed today", () => {
     const old = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
     expect(reviewOverdue(rule({ reviewed: old }))).toBe(true);

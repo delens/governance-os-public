@@ -99,10 +99,10 @@ function AiRulesPage() {
               <CardTitle className="text-sm">What AI may use</CardTitle>
               <p className="text-xs text-muted-foreground">One row per source. Click a dot to change the decision. Yellow means nobody has decided yet.</p>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <Table>
+            <CardContent className="min-w-0">
+              <Table className="min-w-[960px]" aria-label="AI data rules matrix">
                 <TableHeader><TableRow>
-                  <TableHead>Source</TableHead><TableHead>Sensitivity</TableHead>
+                  <TableHead className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">Source</TableHead><TableHead>Sensitivity</TableHead>
                   {AI_PERMISSIONS.map((p) => <TableHead key={p} className="w-24 text-center text-[11px] leading-tight">{p}</TableHead>)}
                   <TableHead className="w-24 text-center text-[11px] leading-tight">No decision</TableHead>
                   <TableHead className="w-20" />
@@ -110,7 +110,7 @@ function AiRulesPage() {
                 <TableBody>
                   {rules.map((r) => (
                     <TableRow key={r.id}>
-                      <TableCell className="max-w-64">
+                      <TableCell className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">
                         <button type="button" className="text-left text-sm font-medium underline-offset-2 hover:underline" onClick={() => openEdit(r.id)}>{r.source}</button>
                         <div className="text-[11px] text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
                       </TableCell>
@@ -226,7 +226,7 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{draft.isNew ? "Add a source" : "Edit the rule"}</DialogTitle>
           <DialogDescription>A source is a place where company data sits, such as a mailbox, a system or a set of documents.</DialogDescription>

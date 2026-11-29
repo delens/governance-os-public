@@ -65,7 +65,7 @@ function Overview() {
     : best;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`} />
 
       <StartHereTop gap={own && answered === 0 ? null : next} />

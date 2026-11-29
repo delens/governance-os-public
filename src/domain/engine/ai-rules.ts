@@ -62,8 +62,8 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       fix: "Choose what AI tools may do with this data. If unsure, start with Not allowed.", fixLabel: "Decide", action: { kind: "edit" } });
     if (r.sensitivity === "Personal data" && r.permission === "Allowed") add({ kind: "personal_allowed", severity: "high", title: "Personal data allowed with no anonymisation",
       fix: "Change the decision to Allowed if anonymised, then say how in Conditions.", fixLabel: "Require anonymising", action: { kind: "setPermission", permission: "Allowed if anonymised" } });
-    if (r.permission === "Allowed if anonymised" && !r.conditions.trim()) add({ kind: "conditions", severity: "medium", title: "Anonymisation steps not written down",
-      fix: "Write in Conditions which identifying fields must be removed first.", fixLabel: "Add conditions", action: { kind: "edit" } });
+    if ((r.permission === "Allowed if anonymised" || (r.permission === "Internal AI tools only" && r.sensitivity === "Personal data")) && !r.conditions.trim()) add({ kind: "conditions", severity: "medium", title: "Conditions not written down",
+      fix: "Write in Conditions which uses are allowed and which identifying fields must be kept out.", fixLabel: "Add conditions", action: { kind: "edit" } });
     if (permits(r) && !r.tools.trim()) add({ kind: "tools", severity: "medium", title: "No approved AI tools listed",
       fix: "List the AI tools people may use with this data.", fixLabel: "List tools", action: { kind: "edit" } });
     if (permits(r) && sensitive(r.sensitivity) && !r.logged) add({ kind: "logging", severity: "medium", title: "Prompts and outputs are not logged",
