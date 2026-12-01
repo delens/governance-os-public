@@ -93,19 +93,26 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
 
-126 tests in total at this snapshot.
+129 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot adds visual polish and a tighter mobile layout from a Lovable draft, plus one remaining AI-rules gap, on top of the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+This snapshot adds a second Lovable pass (matrix toast, header title, Start here wording) and a 6-month issue-trend date fix, on top of the earlier visual polish, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
 
 ### Visual polish and conditions gap
 1. **Look and first impression** — the primary colour is a clearer teal, cards and focus rings are tighter, dialogs fit small screens, and reduced motion is respected. The landing page has a teal eyebrow, full-width mobile buttons, hover on the step and outcome cards, and a slightly emphasised Pro card. Copy is unchanged (Halvard Group; scores from fixed rules, not AI).
 2. **Mobile layout** — the public header stacks with larger tap targets. On Start here, the workspace bar and next-step cards stack, and Reset demo / Export JSON become icon-only in the app header on small screens (still named for screen readers). Wide tables sit in a keyboard-focusable scroll region, and the AI data rules Source column stays visible while you scroll sideways.
 3. **Conditions gap** — Personal data restricted to “Internal AI tools only” with blank Conditions is now flagged, same as blank anonymisation conditions. The gap title is the generic “Conditions not written down”. Demo examples that already have conditions stay clean. Tests cover the new cases (126 in total).
-4. **What was not shipped** — an unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump and a leftover `roadmap.md` from the draft were dropped before this snapshot.
+4. **What was not shipped** — an unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump and a leftover `roadmap.md` from the draft were dropped before that snapshot.
+
+### Conditions toast, header, and Start here
+1. **Matrix toast** — changing a decision now nudges you to add details whenever the same rule would appear as a conditions or tools gap (including Personal data restricted to Internal AI tools only with blank Conditions), not only for “Allowed if anonymised”. Written conditions, “Not allowed”, and decisions that do not need details do not show the toast.
+2. **Header** — the “Governance OS” label in the app header stays on one line; the subtitle truncates on medium-width screens and is hidden on small ones.
+3. **Start here** — the button on the biggest-gap card now says “Close this gap” instead of “Go”.
+4. **Demo issue dates** — the newest logged data-quality issue is dated today, so the 6-month issue trend always has activity in the current month, including on the 1st of the month.
+5. **Tests** — 129 in total. An unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump from the later draft was dropped again.
 
 ### Fixed in round 4
 1. **Saved-model migration** — an older demo save now gets the coverage measure and review control through `addAiRulesTracking`, so if the original AI lead role or AI-data process was removed, the control is attached to a role and process that still exist. An own save with a missing or null `aiRules` field is normalised to an empty list and never receives demo rules.
@@ -140,8 +147,6 @@ A generic module any company can use to decide which of its data AI tools may us
 ### Still open
 - Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
 - Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones now default to Decide, and a note lists any that are still unlinked).
-- The matrix toast still only nudges for missing conditions when the decision is “Allowed if anonymised”, not when Personal data is restricted to Internal AI tools only (the gap list does flag that case).
-- On a narrow app header, the “Governance OS” label wraps onto two lines.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
