@@ -138,7 +138,7 @@ export function StartHereTop({ gap }: { gap?: Gap | null }) {
               <div className="mt-1 text-sm leading-relaxed text-muted-foreground">{gap.why}</div>
               {next && <div className="mt-3 text-xs leading-relaxed text-muted-foreground">Next on your checklist: <Link to={next.to} className="font-medium text-foreground underline-offset-2 hover:underline">{next.title}</Link></div>}
             </div>
-            <Button asChild size="lg" className="h-11 w-full sm:w-auto"><Link to={gap.to}>Go <ArrowRight className="h-4 w-4" /></Link></Button>
+            <Button asChild size="lg" className="h-11 w-full sm:w-auto"><Link to={gap.to}>Close this gap <ArrowRight className="h-4 w-4" /></Link></Button>
           </CardContent>
         </Card>
       ) : next ? (

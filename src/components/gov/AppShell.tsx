@@ -120,9 +120,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <header className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur print:hidden">
           <SidebarTrigger />
-          <div className="min-w-0 flex-1">
-            <span className="text-sm font-semibold">Governance OS</span>
-            <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">{subtitle}</span>
+          <div className="flex min-w-0 flex-1 items-baseline">
+            <span className="shrink-0 whitespace-nowrap text-sm font-semibold">Governance OS</span>
+            <span className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">{subtitle}</span>
           </div>
           <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{plan === "demo" ? (own ? "Local" : "Demo") : planLabel(plan)}</span>
           <WorkspaceSwitcher />

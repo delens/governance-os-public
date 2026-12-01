@@ -149,3 +149,8 @@ export function addAiRulesTracking(m: ModelState): { kpi: boolean; control: bool
   if (control) m.controls.push({ ...AI_CONTROL, ownerRoleId: owner, linkedProcessId: process });
   return { kpi, control };
 }
+
+/** After a decision changes: does the rule still need conditions or approved tools written down? Same rules as the gap list. */
+export function ruleNeedsDetails(m: ModelState, r: AiRule): boolean {
+  return aiRuleGaps({ ...m, aiRules: [r] }).some((g) => g.kind === "conditions" || g.kind === "tools");
+}

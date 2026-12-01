@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, daysSinceReview, importAiSources, newAiRule, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, reviewOverdue, type AiGap } from "@/domain/engine/ai-rules";
+import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, daysSinceReview, importAiSources, newAiRule, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
 import { AI_PERMISSIONS, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ function AiRulesPage() {
       const r = x.aiRules.find((y) => y.id === id);
       if (!r) return;
       r.permission = p;
-      needsDetails = p !== null && p !== "Not allowed" && (!r.tools.trim() || (p === "Allowed if anonymised" && !r.conditions.trim()));
+      needsDetails = ruleNeedsDetails(x, r);
     });
     if (needsDetails) toast.info("Decision updated", { description: "Add approved AI tools or conditions to complete the rule.", action: { label: "Edit details", onClick: () => openEdit(id) } });
   };
