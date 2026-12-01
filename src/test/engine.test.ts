@@ -88,6 +88,8 @@ describe("starter diagnostics", () => {
     const t = issueTrend(createSeed());
     expect(t).toHaveLength(6);
     for (const x of t) expect(x.opened + x.closed).toBeGreaterThan(0);
+    const current = new Date().toISOString().slice(0, 7);
+    expect(t[t.length - 1]?.month).toBe(current);
   });
   it("applyAllFixes raises health and leaves no autoFix", () => {
     useGov.getState().resetDemo();

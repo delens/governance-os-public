@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBlankModel, createSeed, upgradeModel } from "@/domain/seed";
-import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, importAiSources, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue, today } from "@/domain/engine/ai-rules";
+import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, importAiSources, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue, ruleNeedsDetails, today } from "@/domain/engine/ai-rules";
 import { kpiCurrent } from "@/domain/engine/metrics";
 import { roleReferences, removeRoleFrom } from "@/domain/engine/roles";
 import { removeSystemFrom } from "@/domain/engine/estate";
@@ -259,5 +259,22 @@ describe("AI data rules: placement", () => {
   it("keeps sector-specific wording out of the seed", () => {
     const text = JSON.stringify(AI_RULES);
     expect(new RegExp(["ban" + "k", "bc" + "bs", "financial" + " services", "da" + "ma", "dm" + "bok", "cd" + "mp"].join("|"), "i").test(text)).toBe(false);
+  });
+});
+
+describe("ruleNeedsDetails (matrix toast nudge)", () => {
+  const m = createSeed();
+  const base = (o: Partial<AiRule>): AiRule => ({ ...newAiRule(), source: "X", tools: "Assistant", conditions: "", ...o });
+  it("nudges for personal data on internal tools with blank conditions", () => {
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Internal AI tools only" }))).toBe(true);
+  });
+  it("nudges for anonymised use with blank conditions, and for blank tools", () => {
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Internal", permission: "Allowed if anonymised" }))).toBe(true);
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Internal", permission: "Internal AI tools only", tools: "" }))).toBe(true);
+  });
+  it("does not nudge when conditions are written or not needed", () => {
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Internal AI tools only", conditions: "Names removed" }))).toBe(false);
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Confidential", permission: "Internal AI tools only" }))).toBe(false);
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Not allowed", tools: "" }))).toBe(false);
   });
 });

@@ -8,7 +8,7 @@ import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
 
 export const SCHEMA_VERSION = "govos/3.0";
-/** Demo dates are relative to today (09:00 UTC) so SLA status stays meaningful whenever the demo is opened or reset. */
+/** Demo dates are relative to today (09:00 UTC) so SLA status stays meaningful whenever the demo is opened or reset. The newest logged issue is dated today so the 6-month issue trend always has activity in the current month, including on the 1st. */
 const BASE = (() => { const n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 9, 0, 0); })();
 const d = (days: number) => new Date(BASE + days * 86400000).toISOString();
 
@@ -172,7 +172,7 @@ const DQ_ISSUES: DQIssue[] = [
   { ...DQ("DQ-1043", "Duplicate customer account numbers across order systems", "cde-cust-acct", "Statutory accounts", "medium", "Assigned", "r-sales-owner", -6, 10, "No golden source for customer accounts", "Implement match & merge in MDM"), ruleIds: ["party_on_master"] },
   DQ("DQ-1044", "Net revenue differs between Finance and Sales extracts", "cde-rev", "Management dashboard", "high", "Validation", "r-sales-owner", -12, 10, "Divergent definitions of returns netting", "Agree single definition; certify CDE"),
   DQ("DQ-1045", "GL balances not matched for subsidiary entity", "cde-gl", "Annual financial statements", "medium", "Closed", "r-fin-owner", -20, 7, "Late manual journal", "Automated matching control added"),
-  DQ("DQ-1046", "Customer segment missing for new SME clients", "cde-seg", "Annual financial statements", "high", "Logged", null, -1, 5, "Onboarding form lacks mandatory field", "Make field mandatory; backfill"),
+  DQ("DQ-1046", "Customer segment missing for new SME clients", "cde-seg", "Annual financial statements", "high", "Logged", null, 0, 5, "Onboarding form lacks mandatory field", "Make field mandatory; backfill"),
   DQ("DQ-1047", "Demand forecast values outside model range", "cde-forecast", "Statutory accounts", "medium", "Remediation", "r-sales-owner", -8, 10, "Model recalibration not propagated", "Deploy recalibrated parameters"),
   DQ("DQ-1048", "Purchase order values stale", "cde-po", "Inventory report", "high", "Assigned", "r-hodg", -5, 5, "Parameter refresh job failed silently", "Add job monitoring and alerting"),
   DQ("DQ-1049", "Legal entity mapping incorrect for branch", "cde-entity", "Annual financial statements", "low", "Closed", "r-fin-owner", -25, 15, "Branch code reused", "Mapping table corrected"),
