@@ -58,13 +58,13 @@ function Assess() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Diagnose" desc="Walk through situations you would recognise at work and pick the behaviour that is closest to what actually happens today. This is not a scored quiz: each answer is a short description of practice, and the result is a short list of where to start." />
+      <PageHeader title="Diagnose" desc="Optional. Three short workplace situations, or the longer set if you want more detail." />
 
       {wantFull && !canFull && <Paywall feature="full-diagnostic" />}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-lg border p-1">
-          {([["quick", "Quick · 10 situations"], ["full", "Full · 18 situations"]] as const).map(([id, label]) => (
+          {([["quick", "Quick · 3 situations"], ["full", "Full · 18 situations"]] as const).map(([id, label]) => (
             <Button key={id} size="sm" variant={(m.diagnosticMode ?? "full") === id ? "default" : "ghost"} className="h-8" onClick={() => setMode(id)}>{label}</Button>
           ))}
         </div>

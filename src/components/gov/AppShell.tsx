@@ -115,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset className="min-w-0">
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
-            {own ? "This is your own model, saved in this browser." : "You are looking at the demo company."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to save your work, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">run the free diagnostic</Link> without an account.
+            {own ? "This is your own model, saved in this browser." : "You are looking at the Halvard Group demo — a made-up manufacturer, already filled in."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to keep work safe, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">assess your own company</Link> (three short questions) when you are ready.
           </div>
         )}
         <header className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur print:hidden">

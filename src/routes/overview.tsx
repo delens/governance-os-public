@@ -68,7 +68,8 @@ function Overview() {
 
   return (
     <div className="min-w-0 space-y-5">
-      <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`} />
+      <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`}
+        actions={<Button asChild variant="outline"><Link to={own ? "/assess" : "/try"}>Assess your own company</Link></Button>} />
 
       <StartHereTop gap={own && answered === 0 ? null : next} />
 
@@ -76,10 +77,10 @@ function Overview() {
         <>
         <StartHereBottom />
         <EmptyState
-          title="Your dashboard fills in after the diagnostic"
-          body="Answer a few short situations about how things work today. Scores, weak spots and a plan appear here as you go."
-          action={<Button asChild size="lg"><Link to="/assess"><ClipboardCheck className="h-4 w-4" />Start the diagnostic</Link></Button>}
-          hint="Takes about ten minutes. Nothing is right or wrong."
+          title="Your dashboard fills in after a short check"
+          body="Answer three short situations about how things work today, or skip this and start designing the model."
+          action={<Button asChild size="lg"><Link to="/assess"><ClipboardCheck className="h-4 w-4" />Assess your own company</Link></Button>}
+          hint="Optional. Nothing is right or wrong."
         />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>Already know where you are going?</span>
