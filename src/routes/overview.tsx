@@ -148,7 +148,7 @@ function Overview() {
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Simulate →<ProBadge to="/simulate" /></Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
-            {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Try one of five pressure scenarios and see where the model breaks.</p>}
+            {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Open Stress-test, pick a scenario, and the result is saved here.</p>}
             {[...m.runs].reverse().slice(0, 5).map((r) => {
               const sc = SCENARIOS.find((s) => s.id === r.scenarioId);
               return (

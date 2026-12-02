@@ -87,8 +87,9 @@ function Simulate() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Stress-test" desc="Stress-test the operating model: each scenario runs step by step against your current roles, RACI and workflows. Decisions at branch points change the outcome."
+      <PageHeader title="Stress-test" desc="A run plays a pressure situation against your current roles, workflows and decision rights, then scores where the model holds and where it breaks."
         actions={<Button variant="outline" onClick={runAll}><FastForward className="h-4 w-4" />Run all scenarios</Button>} />
+      <p className="text-sm leading-relaxed text-muted-foreground">A run plays a pressure situation against your current roles, workflows and decision rights, then scores where the model holds and where it breaks. Results are saved in history so you can open them again.</p>
 
       <div ref={scenariosRef} className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {SCENARIOS.map((s) => {
