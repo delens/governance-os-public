@@ -50,7 +50,8 @@ Optional env (see `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 | `src/domain/types.ts` | Typed domain model (storage-agnostic) |
 | `src/domain/seed.ts` and `seed-*.ts` | Halvard demo data |
 | `src/domain/diagnostic.ts`, `missions.ts`, `knowledge.ts`, `practice.ts`, `scenarios.ts` | Diagnostic questions, outcome missions, catalogues, stress-test scenarios |
-| `src/domain/engine/` | Pure functions: scoring, validation, simulation, coverage, blueprint, 90-day plan, AI data rules (`ai-rules.ts`) |
+| `src/domain/guides/`, `item-guides.ts`, `seed-delivery.ts` | Plain guides for every mission item, and the Halvard demo evidence |
+| `src/domain/engine/` | Pure functions: scoring, validation, simulation, coverage, blueprint, 90-day plan, AI data rules (`ai-rules.ts`), delivery checks (`delivery.ts`) |
 | `src/store/model.ts` | Zustand store used by the UI |
 | `src/routes/` | Pages (demo overview, optional diagnostic, design, configure, simulate, validate, export, AI data rules, …) |
 | `src/components/gov/` | App shell, public shell, diagnostic report, paywall, workspace switcher |
@@ -74,7 +75,7 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `src/domain/engine/validation.ts` — weakness detection and auto-fixes
 - `src/domain/engine/simulation.ts` — stress-test runs
 - `src/domain/engine/blueprint.ts` — blueprint document
-- `src/domain/engine/knowledge.ts` and `practice.ts` — coverage and practice logic
+- `src/domain/engine/knowledge.ts` and `practice.ts` — coverage and practice logic (use effective statuses from `delivery.ts`)
 - `src/test/governance.test.ts` — wording and level-name guards, among other checks
 
 ## Tests
@@ -101,13 +102,22 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 
-156 tests in total at this snapshot.
+190 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot unlocks every previously Pro-gated page for anyone with the link (including signed-in users), hides Pro and pricing from the UI, and explains what a Stress-test run does. It also includes a cloud-workspace save fix. It sits on top of the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+This snapshot adds a plain guide and an evidence check to every mission item. It sits on top of the earlier unlock of every page (Pro is hidden while a flag is off), a cloud-workspace save fix, and the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+
+### Mission items now explain themselves and need evidence (GO-13)
+1. **Content** — every checklist item (practice), output, method, measure, policy statement, accountability and capability chip across all six missions has a short guide: a plain definition, 3 to 5 steps, what must exist (deliverables), "done when" points, a typical owner role and optional references. The text is our own, static, and sits in `src/domain/guides/` (one file per mission, tuple rows) with the registry and id helpers in `src/domain/item-guides.ts`. Owner keys map to the starter roles (the model's own role name is shown when it differs). References use only cross-industry sources listed in `frameworks.ts` (GDPR, EU AI Act, NIS2, ISO/IEC 25012, ISO 8000 including parts 8 and 61, ISO/IEC 38505, ISO/IEC 42001). Nothing is organised around a textbook.
+2. **Progressive disclosure** — rows stay one line; "How to deliver this" (or the chevron on lists and chips) opens the guide in place. It also works on mobile.
+3. **Delivery check** (`src/domain/engine/delivery.ts`) — a checklist item can be Done, and an output Approved, only when every done-when point is ticked and every deliverable has valid evidence: a model record (quality rule, KPI, control, critical data element, term, process, workflow, system, AI data rule, AI dataset, governance body, role, decision right, ethics review), a full web address, or a written note of 15 to 300 characters. Otherwise the status stays In progress / Draft, a toast says what is missing, and the guide opens. Each row shows "Evidence x/y · Points a/b". Un-ticking a point or removing evidence on a Done item moves it back to In progress.
+4. **Coverage** — only evidenced items count. A Done item without evidence is scored as In progress, an Approved output without evidence as Draft; this applies to area scores, mission coverage, the roadmap ("Add evidence for ..."), the approved-outputs KPI, the ethics finding and the blueprint.
+5. **Saved models** (no schema bump) — `delivery` is a new optional map on the model. `normalizeDelivery` in `src/domain/seed.ts` leaves existing statuses untouched. An own model gets an empty map, so anything it had marked Done shows "Done – evidence missing" with a banner and a "Show them" button instead of disappearing. An older demo save gets the demo evidence for items that already had a status.
+6. **Halvard demo** — `src/domain/seed-delivery.ts` fills fictional but realistic evidence: all 17 Done items and 13 Approved outputs are fully evidenced (so demo scores are unchanged); items in progress are partly evidenced (some points ticked, some deliverables linked); items not started have none.
+7. **Tests** — 190 in total. New: `item-guides.test.ts` (every catalogue id has a guide, no orphan guides, step and definition quality bars, valid owners and references, no old exam wording) and `delivery.test.ts` (evidence validation, gating, auto-revert, coverage counts only evidence, demo evidence validity, migration and same-object identity). `knowledge.test.ts` and `practice.test.ts` now deliver items fully before marking them done.
 
 ### All features unlocked; Pro hidden for now
 1. **Feature flag** — `PRO_ENABLED` in `src/lib/cloud/plans.ts` is `false`. `canUse` therefore returns true for every plan and feature (anonymous demo and signed-in free included). `canUseOnPlan(..., true)` keeps the old Free limits so Pro can be switched back on later without rewriting the gates.
