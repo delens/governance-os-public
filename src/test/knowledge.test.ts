@@ -3,6 +3,7 @@ import { createSeed, upgradeModel } from "@/domain/seed";
 import { MISSIONS } from "@/domain/missions";
 import { KNOWLEDGE_AREAS, ALL_ARTEFACTS } from "@/domain/knowledge";
 import { areaScores, buildRoadmap, catalogWeaknesses, glossaryStats, lineagePath, nextTermStatus, policyLibraryMarkdown, termBlockers } from "@/domain/engine/knowledge";
+import { deliverFully } from "@/domain/engine/delivery";
 import { findWeaknesses } from "@/domain/engine/validation";
 import type { ModelState } from "@/domain/types";
 
@@ -55,7 +56,7 @@ describe("coverage and roadmap", () => {
     expect(items.some((i) => i.kind === "artefact")).toBe(true);
     expect(items.some((i) => i.kind === "maturity")).toBe(true);
     const done: ModelState = structuredClone(m);
-    for (const a of ALL_ARTEFACTS) done.artefacts[a.id] = "Approved";
+    for (const a of ALL_ARTEFACTS) { done.artefacts[a.id] = "Approved"; deliverFully(done, a.id); }
     for (const q of done.questions) done.answers[q.id] = 5;
     expect(buildRoadmap(done)).toHaveLength(0);
   });

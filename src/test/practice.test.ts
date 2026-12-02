@@ -4,6 +4,7 @@ import { MISSIONS } from "@/domain/missions";
 import { KNOWLEDGE_AREAS } from "@/domain/knowledge";
 import { ORG_MODELS, PRACTICE_ACTIVITIES, PRACTICE_METRICS, PRACTICE_TECHNIQUES, activitiesFor, maturityLevel, practicesForMission } from "@/domain/practice";
 import { activityPct, metricCurrent } from "@/domain/engine/practice";
+import { deliverFully } from "@/domain/engine/delivery";
 import { areaScores } from "@/domain/engine/knowledge";
 import { buildBlueprint as bp } from "@/domain/engine/blueprint";
 import type { ModelState } from "@/domain/types";
@@ -25,7 +26,7 @@ describe("practice catalogue", () => {
     for (const a of PRACTICE_ACTIVITIES) expect(m.activityStatus[a.id], a.id).toBeDefined();
     const before = activityPct(m, "ethics");
     const next = structuredClone(m);
-    for (const a of activitiesFor("ethics")) next.activityStatus[a.id] = "done";
+    for (const a of activitiesFor("ethics")) { next.activityStatus[a.id] = "done"; deliverFully(next, a.id); }
     expect(activityPct(next, "ethics")).toBe(100);
     expect(activityPct(next, "ethics")).toBeGreaterThan(before);
   });
