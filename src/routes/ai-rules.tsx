@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Bot, Check, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bot, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, FieldError, FieldHelp } from "@/components/gov/help";
 import { AiActPrimer } from "@/components/gov/AiActPrimer";
-import { PageHeader, RoleSelect, SevBadge, Stat } from "@/components/gov/ui";
+import { OverflowMenu, PageHeader, RoleSelect, SevBadge, Stat } from "@/components/gov/ui";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,7 +81,7 @@ function AiRulesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="AI data rules" desc="For each source of company data, decide what AI tools may do with it."
-        actions={<><Button asChild variant="outline"><Link to="/protect">Responsible use</Link></Button><Button variant="outline" onClick={() => setImportOpen(true)}><ListPlus className="h-4 w-4" />Import list</Button><Button onClick={openNew}><Plus className="h-4 w-4" />Add a source</Button></>} />
+        actions={<><Button onClick={openNew}><Plus className="h-4 w-4" />Add a source</Button><OverflowMenu label="More on this page" items={[{ label: "Import a list of sources", onClick: () => setImportOpen(true) }]} /></>} />
 
       <AiActPrimer />
 
