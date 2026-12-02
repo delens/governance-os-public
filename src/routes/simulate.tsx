@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertOctagon, ArrowUpRight, CheckCircle2, Clock, FastForward, GitBranch, Info, Pause, Play, PlayCircle, RotateCcw, SkipForward, TriangleAlert } from "lucide-react";
 import { PageHeader, WeaknessRow } from "@/components/gov/ui";
+import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/simulate")({
     { name: "description", content: "Stress-test the Halvard Group governance model against compliance and audit scenarios." },
     { property: "og:title", content: "Simulate · Governance OS" },
     { property: "og:description", content: "Stress-test the Halvard Group governance model against compliance and audit scenarios." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Simulate,
 });
@@ -48,6 +51,7 @@ function Simulate() {
   const [savedId, setSavedId] = useState<string | null>(null);
   const [replay, setReplay] = useState<SimulationRun | null>(null);
   const replayRef = useRef<HTMLDivElement>(null);
+  const scenariosRef = useRef<HTMLDivElement>(null);
   const openReplay = (r: SimulationRun) => { setReplay(r); setTimeout(() => replayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const sc = SCENARIOS.find((s) => s.id === scId)!;
   const started = revealed > 0;
@@ -86,7 +90,7 @@ function Simulate() {
       <PageHeader title="Stress-test" desc="Stress-test the operating model: each scenario runs step by step against your current roles, RACI and workflows. Decisions at branch points change the outcome."
         actions={<Button variant="outline" onClick={runAll}><FastForward className="h-4 w-4" />Run all scenarios</Button>} />
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div ref={scenariosRef} className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {SCENARIOS.map((s) => {
           const last = [...m.runs].reverse().find((r) => r.scenarioId === s.id);
           return (
@@ -194,9 +198,10 @@ function Simulate() {
       {replay && <div ref={replayRef}><RunReplay run={replay} onClose={() => setReplay(null)} /></div>}
 
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Run history ({m.runs.length})</CardTitle><p className="text-xs text-muted-foreground">Click a run to see its timeline, decisions and weaknesses.</p></CardHeader>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Run history ({m.runs.length})</CardTitle>{m.runs.length > 0 && <p className="text-xs text-muted-foreground">Click a run to see its timeline, decisions and weaknesses.</p>}</CardHeader>
         <CardContent className="overflow-x-auto">
-          {m.runs.length === 0 ? <p className="text-sm text-muted-foreground">No runs yet.</p> : (
+          {m.runs.length === 0 ? <EmptyState title="See where your model breaks" body="Pick a scenario and run it. Your results will appear here."
+            action={<Button variant="outline" onClick={() => { scenariosRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); scenariosRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }}><PlayCircle className="h-4 w-4" />Pick a scenario</Button>} /> : (
             <Table>
               <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Scenario</TableHead><TableHead>Model</TableHead><TableHead>Decisions</TableHead><TableHead>Time</TableHead><TableHead>Risk</TableHead><TableHead>Outcome</TableHead><TableHead className="text-right">Score</TableHead></TableRow></TableHeader>
               <TableBody>

@@ -5,14 +5,19 @@ import { DiagnosticReport } from "@/components/gov/DiagnosticReport";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { attachDiagnosticEmail, fetchDiagnostic } from "@/lib/cloud/diagnostics";
-import { modelFromAnswers } from "@/domain/engine/from-answers";
-import { readPendingDiagnostic } from "@/lib/pending-diagnostic";
+import { modelFromDiagnostic, type DiagnosticPayload } from "@/domain/engine/from-answers";
+import { clearPendingDiagnostic, readPendingDiagnostic, savePendingDiagnostic } from "@/lib/pending-diagnostic";
+import { useGov } from "@/store/model";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/results/$shareId")({
   head: () => ({ meta: [
     { title: "Your diagnostic · Governance OS" },
     { name: "description", content: "A short view of current practice, where to start, and a 90-day plan." },
+    { property: "og:title", content: "Your diagnostic · Governance OS" },
+    { property: "og:description", content: "Use your answers to start a model in this browser, without an account." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: ResultsPage,
 });
@@ -37,18 +42,22 @@ function readLocal(): LocalSaved | null {
 
 function ResultsPage() {
   const { shareId } = Route.useParams();
+  const navigate = Route.useNavigate();
+  const importModel = useGov((s) => s.importModel);
+  const resetDemo = useGov((s) => s.resetDemo);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [hasEmail, setHasEmail] = useState(false);
   const [email, setEmail] = useState("");
-  const [model, setModel] = useState(() => modelFromAnswers({}));
+  const [diagnostic, setDiagnostic] = useState<DiagnosticPayload | null>(null);
+  const model = useMemo(() => modelFromDiagnostic(diagnostic ?? { answers: {} }), [diagnostic]);
   const [shared, setShared] = useState(shareId !== "local");
 
   useEffect(() => {
     let cancelled = false;
     const local = readLocal();
     const apply = (answers: Record<string, number>, notes?: Record<string, string>, confidence?: LocalSaved["confidence"]) => {
-      setModel(modelFromAnswers(answers, { mode: "quick", ...(notes ? { notes } : {}), ...(confidence ? { confidence } : {}) }));
+      setDiagnostic({ answers, ...(notes ? { notes } : {}), ...(confidence ? { confidence } : {}) });
     };
     (async () => {
       if (shareId === "local") {
@@ -106,13 +115,29 @@ function ResultsPage() {
     }
   };
 
+  const startModel = () => {
+    if (!diagnostic) return;
+    savePendingDiagnostic(diagnostic);
+    importModel(modelFromDiagnostic(diagnostic));
+    clearPendingDiagnostic();
+    toast.success("Your diagnostic is loaded", { description: "Saved in this browser. No account needed." });
+    void navigate({ to: "/overview" });
+  };
+
+  const exploreDemo = () => {
+    if (!diagnostic) return;
+    savePendingDiagnostic(diagnostic);
+    resetDemo();
+    void navigate({ to: "/overview" });
+  };
+
   return (
     <PublicShell>
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div>
+        <div className="lg:col-span-2">
           <h1 className="text-3xl font-semibold tracking-tight">Your diagnostic</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            A snapshot of current practice and a short plan. Sign in if you want to turn this into a living operating model.
+            A snapshot of current practice and a short plan. Use it to start your own model in this browser. No account needed.
           </p>
           {!loading && !missing && (
             <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
@@ -120,16 +145,25 @@ function ResultsPage() {
               <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
                 <li>Each area scores from 1 (Ad hoc: improvised) to 5 (Leading: improved on purpose). Most companies start around 2.</li>
                 <li>The short list shows where to start. Items that are high impact and low effort come first.</li>
-                <li>Next step: sign in to save this and design who owns what, or look around the demo company first.</li>
+                <li>Next step: start a model from these answers, or look around the Halvard Group demo first.</li>
               </ul>
             </div>
           )}
           {loading && <p className="mt-6 text-sm text-muted-foreground">Loading the report…</p>}
           {missing && !loading && <p className="mt-6 text-sm text-muted-foreground">This report could not be found. It may have been a local-only result from another session.</p>}
-          {!loading && !missing && <div className="mt-6"><DiagnosticReport model={model} /></div>}
         </div>
+        {!loading && !missing && <div className="order-2 min-w-0 lg:order-none"><DiagnosticReport model={model} /></div>}
         {!loading && !missing && (
-          <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <aside className="order-1 space-y-4 lg:order-none lg:sticky lg:top-20 lg:self-start">
+            <section aria-label="Your next step" className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
+              <h2 className="text-base font-semibold">Your next step</h2>
+              <p className="text-sm text-muted-foreground">Start with your answers, notes and confidence. No account needed.</p>
+              <Button className="h-auto min-h-10 w-full whitespace-normal" disabled={!diagnostic} onClick={startModel}>Start my model from these answers</Button>
+              <Button variant="outline" className="h-auto min-h-10 w-full whitespace-normal" disabled={!diagnostic} onClick={exploreDemo}>Look around the Halvard Group demo first</Button>
+              <p className="text-xs text-muted-foreground">Your answers stay ready at the top of Start here while you explore the demo.</p>
+              <p className="text-xs text-muted-foreground">Either choice replaces the model saved in this browser.</p>
+              <Button asChild variant="link" size="sm" className="h-auto whitespace-normal px-0"><Link to="/signin" onClick={() => { if (diagnostic) savePendingDiagnostic(diagnostic); }}>Sign in to keep your work safe</Link></Button>
+            </section>
             {shared && shareUrl && (
               <div className="rounded-lg border p-4">
                 <div className="text-sm font-medium">Share this report</div>
@@ -146,10 +180,6 @@ function ResultsPage() {
               </form>
             )}
             {hasEmail && <p className="text-xs text-muted-foreground">An email is already attached to this report.</p>}
-            <div className="rounded-lg border p-4 space-y-2">
-              <Button asChild className="w-full"><Link to="/signin">Sign in to save this as a workspace</Link></Button>
-              <Button asChild variant="outline" className="w-full"><Link to="/overview">Explore the demo</Link></Button>
-            </div>
           </aside>
         )}
       </div>

@@ -33,6 +33,8 @@ export const Route = createFileRoute("/overview")({
     { name: "description", content: "Your starting point: what Governance OS does, your progress and the next step." },
     { property: "og:title", content: "Overview · Governance OS" },
     { property: "og:description", content: "Your starting point: what Governance OS does, your progress and the next step." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Overview,
 });
@@ -88,11 +90,11 @@ function Overview() {
         </>
       ) : (
       <>
-      <h2 className="pt-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">How you are doing</h2>
+      <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
         <Stat label={<Term id="health-score">Model health</Term>} value={`${health}`} sub={`${ws.length} open${own ? "" : " · the demo starts with typical gaps so you can practise fixing them"}`} tone={health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
-        <Stat label={<><Term id="cde">CDEs</Term> with owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
+        <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
         <Stat label="Last simulation" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>

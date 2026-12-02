@@ -31,6 +31,8 @@ export const Route = createFileRoute("/configure")({
     { name: "description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
     { property: "og:title", content: "Controls & KPIs · Governance OS" },
     { property: "og:description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Configure,
 });
@@ -181,7 +183,7 @@ function ControlsTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const upd = (id: string, fn: (c: Control) => void) => edit((x) => { const t = x.controls.find((c) => c.id === id); if (t) fn(t); });
-  const unlinked = m.controls.filter((c) => !missionForControl(c)).length;
+  const unlinked = m.controls.filter((c) => !missionForControl(c));
   return (
     <div className="space-y-4">
     <Card>
@@ -221,13 +223,22 @@ function ControlsTab() {
           </TableBody>
         </Table>
         )}
-        <div className="mt-3 flex gap-2 text-xs text-muted-foreground">
+        <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
           <Badge variant="outline">{m.controls.filter((c) => c.type === "preventive").length} preventive</Badge>
           <Badge variant="outline">{m.controls.filter((c) => c.type === "detective").length} detective</Badge>
           <Badge variant="outline">{m.controls.filter((c) => c.type === "corrective").length} corrective</Badge>
           {m.processes.filter((p) => !m.controls.some((c) => c.linkedProcessId === p.id)).map((p) => <Badge key={p.id} variant="destructive">No control on {p.name}</Badge>)}
         </div>
-        {unlinked > 0 && <p className="mt-2 text-xs text-muted-foreground">{unlinked} control{unlinked === 1 ? " is" : "s are"} not linked to a mission. Pick one so {unlinked === 1 ? "it shows" : "they show"} under Mission coverage.</p>}
+        {unlinked.length > 0 && <section aria-label="Controls without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+          <h3 className="text-sm font-medium">Controls without a mission</h3>
+          <p className="text-xs text-muted-foreground">Pick a mission for each control so it appears in Mission coverage.</p>
+          <ul className="divide-y">
+            {unlinked.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 break-words">{c.name}</span>
+              <MissionSelect label={`Link control ${c.name} to a mission`} value={c.missionId} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} />
+            </li>)}
+          </ul>
+        </section>}
       </CardContent>
     </Card>
     <div className="grid gap-4 xl:grid-cols-2">
@@ -244,7 +255,7 @@ function KpisTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [adding, setAdding] = useState(false);
-  const unlinked = m.kpis.filter((k) => !missionForKpi(k)).length;
+  const unlinked = m.kpis.filter((k) => !missionForKpi(k));
   if (m.kpis.length === 0) return (
     <>
       <EmptyState title="No measures yet" body="A measure is a number you track to see whether governance is working, for example the share of critical data with a named owner."
@@ -276,7 +287,16 @@ function KpisTab() {
             ))}
           </TableBody>
         </Table>
-        {unlinked > 0 && <p className="mt-3 text-xs text-muted-foreground">{unlinked} measure{unlinked === 1 ? " is" : "s are"} not linked to a mission. Pick one so {unlinked === 1 ? "it shows" : "they show"} under Mission coverage.</p>}
+        {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+          <h3 className="text-sm font-medium">Measures without a mission</h3>
+          <p className="text-xs text-muted-foreground">Pick a mission for each measure so it appears in Mission coverage.</p>
+          <ul className="divide-y">
+            {unlinked.map((k) => <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 break-words">{k.name}</span>
+              <MissionSelect label={`Link measure ${k.name} to a mission`} value={k.missionId} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} />
+            </li>)}
+          </ul>
+        </section>}
       </CardContent>
       <NewKpiDialog open={adding} onClose={() => setAdding(false)} />
     </Card>
@@ -403,4 +423,3 @@ function OwnershipPanel() {
     </Card>
   );
 }
-
