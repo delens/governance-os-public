@@ -21,7 +21,7 @@ import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, DQDimension, DQRule, ModelState, Workflow, WorkflowStep } from "@/domain/types";
-import { DQ_DIMENSIONS } from "@/domain/types";
+import { DQ_DIMENSIONS, CONTROL_FREQUENCIES } from "@/domain/types";
 import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
 
 export const Route = createFileRoute("/configure")({
@@ -208,7 +208,10 @@ function ControlsTab() {
                     <SelectContent><SelectItem value="preventive">Preventive</SelectItem><SelectItem value="detective">Detective</SelectItem><SelectItem value="corrective">Corrective</SelectItem></SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell><CommitInput className="w-32" value={c.frequency} onCommit={(v) => upd(c.id, (t) => { t.frequency = v; })} /></TableCell>
+                <TableCell><Select value={c.frequency} onValueChange={(v) => upd(c.id, (t) => { t.frequency = v; })}>
+                  <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Frequency of ${c.name}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{(CONTROL_FREQUENCIES.includes(c.frequency as never) ? CONTROL_FREQUENCIES : [c.frequency, ...CONTROL_FREQUENCIES]).map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+                </Select></TableCell>
                 <TableCell><RoleSelect m={m} value={c.ownerRoleId} className={isVacant(getRole(m, c.ownerRoleId)) ? "border-destructive" : undefined} onChange={(v) => v && upd(c.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
                 <TableCell>
                   <Select value={c.linkedProcessId} onValueChange={(v) => upd(c.id, (t) => { t.linkedProcessId = v; })}>
@@ -373,7 +376,7 @@ function RulesTab() {
             </TableBody>
           </Table>
           )}
-          <p className="mt-3 text-[11px] text-muted-foreground">Threshold is the library default (minimum pass %). Tolerance is the value agreed with the data owner for each CDE; a tolerance below the threshold is flagged. Each rule belongs to one of the eight standard data quality dimensions.</p>
+          <p className="mt-3 text-[11px] text-muted-foreground">Threshold is the library default (minimum pass %). Tolerance is the value agreed with the data owner for each CDE; a tolerance below the threshold is flagged. Each rule belongs to one of eight dimensions used in everyday practice (completeness, uniqueness, validity, accuracy, consistency, integrity, timeliness, reasonableness). ISO/IEC 25012 names 15 characteristics, including accuracy, completeness, consistency and currentness (timeliness). See Learn more on this page.</p>
         </CardContent>
       </Card>
       <div className="space-y-4 xl:self-start">

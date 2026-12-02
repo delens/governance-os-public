@@ -18,10 +18,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { EmptyState } from "@/components/gov/help";
+import { EmptyState, FieldHelp } from "@/components/gov/help";
 import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
-import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type GlossaryTerm, type TermStatus } from "@/domain/types";
+import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
 
 export const Route = createFileRoute("/catalog")({
   validateSearch: tabSearch,
@@ -275,18 +275,22 @@ function Systems() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
       <CardContent className="overflow-x-auto">
-      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Technology</TableHead><TableHead>Classification</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead><TableHead /></TableRow></TableHeader>
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Type</TableHead><TableHead>Product / technology</TableHead><TableHead>Classification</TableHead><TableHead>Personal data</TableHead><TableHead>NIS2</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{m.systems.map((s) => (
           <TableRow key={s.id}>
             <TableCell><CommitInput className="w-44 font-medium" value={s.name} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell><CommitInput className="w-36" value={s.tech} placeholder="e.g. ERP, data warehouse" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim(); })} /></TableCell>
+            <TableCell><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 w-40 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
+            <TableCell><CommitInput className="w-36" value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></TableCell>
             <TableCell><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></TableCell>
+            <TableCell><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} /></TableCell>
+            <TableCell><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 w-36 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
             <TableCell><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} /></TableCell>
             <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
           </TableRow>
         ))}</TableBody></Table>
+        <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 may apply to some manufacturers and distributors — this is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
       </CardContent>
       <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>
         <DialogContent>

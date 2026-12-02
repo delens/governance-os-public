@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Bot, Check, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/gov/help";
+import { EmptyState, FieldError, FieldHelp } from "@/components/gov/help";
+import { AiActPrimer } from "@/components/gov/AiActPrimer";
 import { PageHeader, RoleSelect, SevBadge, Stat } from "@/components/gov/ui";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, daysSinceReview, importAiSources, newAiRule, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, type AiGap } from "@/domain/engine/ai-rules";
+import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, newAiRule, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
-import { AI_PERMISSIONS, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
+import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 
@@ -82,6 +83,10 @@ function AiRulesPage() {
       <PageHeader title="AI data rules" desc="For each source of company data, decide what AI tools may do with it."
         actions={<><Button asChild variant="outline"><Link to="/protect">Responsible use</Link></Button><Button variant="outline" onClick={() => setImportOpen(true)}><ListPlus className="h-4 w-4" />Import list</Button><Button onClick={openNew}><Plus className="h-4 w-4" />Add a source</Button></>} />
 
+      <AiActPrimer />
+
+      <ToolsManager />
+
       {rules.length === 0 ? (
         <EmptyState title="No AI data rules yet" body="Start with the places where people already want to use AI, such as shared mailboxes, customer records or contracts. For each one, say who owns it and what AI tools may do with it."
           action={<Button onClick={openNew}><Plus className="h-4 w-4" />Add the first source</Button>} />
@@ -113,6 +118,7 @@ function AiRulesPage() {
                       <TableCell className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">
                         <button type="button" className="text-left text-sm font-medium underline-offset-2 hover:underline" onClick={() => openEdit(r.id)}>{r.source}</button>
                         <div className="text-[11px] text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
+                        <div className="text-[11px] text-muted-foreground">Risk: {AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.label ?? "Not assessed"}</div>
                       </TableCell>
                       <TableCell><Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="text-[10px]">{r.sensitivity}</Badge></TableCell>
                       {[...AI_PERMISSIONS, null].map((p) => {
@@ -209,67 +215,198 @@ function AiRulesPage() {
   );
 }
 
+function ToolsManager() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [name, setName] = useState("");
+  const tools = m.aiTools ?? [];
+  const used = new Set((m.aiRules ?? []).flatMap((r) => r.toolIds ?? []));
+  const add = () => {
+    const n = name.trim();
+    if (!n) return;
+    edit((x) => { ensureAiTool(x, n); });
+    setName("");
+  };
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Approved AI tools</CardTitle>
+        <p className="text-xs text-muted-foreground">A managed list. Rules can only name tools from this list — not free text.</p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {tools.length === 0 ? <p className="text-sm text-muted-foreground">No tools yet. Add the tools your company has actually approved.</p> : (
+          <ul className="flex flex-wrap gap-2">
+            {tools.map((t) => (
+              <li key={t.id} className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
+                {t.name}
+                <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`Remove ${t.name}`} disabled={used.has(t.id)}
+                  onClick={() => edit((x) => { x.aiTools = (x.aiTools ?? []).filter((y) => y.id !== t.id); })}>
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex max-w-md gap-2">
+          <Input aria-label="New approved tool" maxLength={TOOL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tool name" className="h-9" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+          <Button type="button" variant="outline" onClick={add} disabled={!name.trim()}>Add tool</Button>
+        </div>
+        <FieldHelp>A tool still used by a rule cannot be removed until you unlink it.</FieldHelp>
+      </CardContent>
+    </Card>
+  );
+}
+
 function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean }; onClose: () => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const [r, setR] = useState<AiRule>(draft.rule);
+  const [r, setR] = useState<AiRule>({ ...newAiRule(), ...draft.rule, toolIds: draft.rule.toolIds ?? [], notes: draft.rule.notes ?? "" });
+  const [showErrors, setShowErrors] = useState(false);
   const set = (patch: Partial<AiRule>) => setR((x) => ({ ...x, ...patch }));
   const d = daysSinceReview(r);
+  const errors = validateAiRule(m, r);
+  const err = (key: keyof typeof errors) => showErrors ? errors[key] : undefined;
   const save = () => {
-    const clean: AiRule = { ...r, source: r.source.trim(), tools: r.tools.trim(), conditions: r.conditions.trim() };
+    const next: AiRule = { ...r, source: r.source.trim(), conditions: r.conditions.trim(), notes: (r.notes ?? "").trim(), toolIds: r.toolIds ?? [] };
+    const check = validateAiRule(m, next);
+    if (Object.keys(check).length) { setShowErrors(true); setR(next); return; }
     edit((x) => {
       x.aiRules ??= [];
-      const i = x.aiRules.findIndex((y) => y.id === clean.id);
-      if (i >= 0) x.aiRules[i] = clean; else x.aiRules.push(clean);
+      syncRuleToolsText(x, next);
+      const i = x.aiRules.findIndex((y) => y.id === next.id);
+      if (i >= 0) x.aiRules[i] = next; else x.aiRules.push(next);
     });
     onClose();
   };
+  const toggleTool = (id: string, on: boolean) => {
+    const cur = new Set(r.toolIds ?? []);
+    if (on) cur.add(id); else cur.delete(id);
+    set({ toolIds: [...cur] });
+  };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{draft.isNew ? "Add a source" : "Edit the rule"}</DialogTitle>
-          <DialogDescription>A source is a place where company data sits, such as a mailbox, a system or a set of documents.</DialogDescription>
+          <DialogDescription>An AI source is a store of company data that people might feed into an AI tool. Pick from the lists; only notes and conditions are free text.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1"><Label htmlFor="ar-source">Source</Label><Input id="ar-source" value={r.source} onChange={(e) => set({ source: e.target.value })} placeholder="Shared mailboxes" /></div>
+          <div className="space-y-1">
+            <Label htmlFor="ar-source">Source</Label>
+            <Input id="ar-source" value={r.source} maxLength={SOURCE_MAX} onChange={(e) => set({ source: e.target.value })} placeholder="Shared mailboxes" aria-invalid={Boolean(err("source"))} aria-describedby="ar-source-help ar-source-err" />
+            <FieldHelp>A short name for the mailbox, system or document set.</FieldHelp>
+            <FieldError id="ar-source-err">{err("source")}</FieldError>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label>Linked system (optional)</Label>
+            <div className="space-y-1">
+              <Label>Linked system (optional)</Label>
               <Select value={r.systemId ?? "__none"} onValueChange={(v) => { const sys = m.systems.find((s) => s.id === v); set({ systemId: v === "__none" ? null : v, ...(sys && (!r.source.trim() || r.source === "New source") ? { source: sys.name } : {}) }); }}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="__none">— none —</SelectItem>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
+              <FieldHelp>Link to a system in the catalogue when this source lives there.</FieldHelp>
+              <FieldError>{err("systemId")}</FieldError>
             </div>
-            <div className="space-y-1"><Label>Owner</Label><RoleSelect m={m} value={r.ownerRoleId} allowNone onChange={(v) => set({ ownerRoleId: v ?? null })} className="h-9" /></div>
-            <div className="space-y-1"><Label>Sensitivity</Label>
+            <div className="space-y-1">
+              <Label>Owner</Label>
+              <RoleSelect m={m} value={r.ownerRoleId} allowNone onChange={(v) => set({ ownerRoleId: v ?? null })} className="h-9" />
+              <FieldHelp>The role that decides how AI may use this data. High-risk use needs a named person in the role.</FieldHelp>
+              <FieldError>{err("ownerRoleId")}</FieldError>
+            </div>
+            <div className="space-y-1">
+              <Label>Sensitivity</Label>
               <Select value={r.sensitivity} onValueChange={(v) => set({ sensitivity: v as AiRule["sensitivity"] })}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>{SENSITIVITIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
               </Select>
+              <FieldHelp>Personal data is also in scope of the GDPR. See Learn more on this page.</FieldHelp>
             </div>
-            <div className="space-y-1"><Label>What AI may do</Label>
+            <div className="space-y-1">
+              <Label>What AI may do</Label>
               <Select value={r.permission ?? "__none"} onValueChange={(v) => set({ permission: v === "__none" ? null : (v as AiPermission) })}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="__none">No decision yet</SelectItem>{AI_PERMISSIONS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
               </Select>
+              <FieldHelp>Personal data cannot be simply Allowed — choose anonymised or internal tools, and write the conditions.</FieldHelp>
+              <FieldError>{err("permission")}</FieldError>
+            </div>
+            <div className="space-y-1">
+              <Label>Purpose</Label>
+              <Select value={r.purpose ?? "__none"} onValueChange={(v) => set({ purpose: v === "__none" ? null : v as NonNullable<AiRule["purpose"]> })}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="__none">No purpose yet</SelectItem>{AI_PURPOSES.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}</SelectContent>
+              </Select>
+              <FieldHelp>Why people would feed this data into an AI tool.</FieldHelp>
+              <FieldError>{err("purpose")}</FieldError>
+            </div>
+            <div className="space-y-1">
+              <Label>EU AI Act risk band</Label>
+              <Select value={r.aiActRisk ?? "__none"} onValueChange={(v) => set({ aiActRisk: v === "__none" ? null : v as NonNullable<AiRule["aiActRisk"]> })}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="__none">Not assessed</SelectItem>{AI_ACT_RISKS.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}</SelectContent>
+              </Select>
+              <FieldHelp>{AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.hint ?? "Pick the band that best matches this use. When unsure, read the primer on this page."}</FieldHelp>
+              <FieldError>{err("aiActRisk")}</FieldError>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label>Our role</Label>
+              <Select value={r.actRole ?? "__none"} onValueChange={(v) => set({ actRole: v === "__none" ? null : v as NonNullable<AiRule["actRole"]> })}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="__none">Not set</SelectItem>{AI_ACT_ROLES.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}</SelectContent>
+              </Select>
+              <FieldHelp>{AI_ACT_ROLES.find((x) => x.id === r.actRole)?.hint ?? "Most companies using a purchased or internal tool are deployers."}</FieldHelp>
+              <FieldError>{err("actRole")}</FieldError>
             </div>
           </div>
-          <div className="space-y-1"><Label htmlFor="ar-tools">Approved AI tools</Label><Input id="ar-tools" value={r.tools} onChange={(e) => set({ tools: e.target.value })} placeholder="Name each tool, separated by commas" /></div>
-          <div className="space-y-1"><Label htmlFor="ar-cond">Conditions</Label><Textarea id="ar-cond" rows={3} value={r.conditions} onChange={(e) => set({ conditions: e.target.value })} placeholder="For example: remove names first, a person checks every output" /></div>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">Approved AI tools</legend>
+            <FieldHelp>Choose from the managed list on this page. Add a tool there first if it is missing.</FieldHelp>
+            {(m.aiTools ?? []).length === 0 ? <p className="text-xs text-muted-foreground">No approved tools on the list yet.</p> : (
+              <ul className="grid gap-1 sm:grid-cols-2">
+                {(m.aiTools ?? []).map((t) => (
+                  <li key={t.id}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="rounded border" checked={(r.toolIds ?? []).includes(t.id)} onChange={(e) => toggleTool(t.id, e.target.checked)} />
+                      {t.name}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <FieldError>{err("toolIds")}</FieldError>
+          </fieldset>
+          <div className="space-y-1">
+            <Label htmlFor="ar-cond">Conditions</Label>
+            <Textarea id="ar-cond" rows={3} maxLength={CONDITIONS_MAX} value={r.conditions} onChange={(e) => set({ conditions: e.target.value })} placeholder="For example: remove names first; a person checks every output." />
+            <FieldHelp>Required when personal data is used or data must be anonymised first. Up to {CONDITIONS_MAX} characters.</FieldHelp>
+            <FieldError>{err("conditions")}</FieldError>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ar-notes">Notes (optional)</Label>
+            <Textarea id="ar-notes" rows={2} maxLength={NOTES_MAX} value={r.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} placeholder="Anything a colleague would need that does not fit the fields above." />
+            <FieldHelp>Free text only for extra context. Up to {NOTES_MAX} characters.</FieldHelp>
+            <FieldError>{err("notes")}</FieldError>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center gap-2 text-sm"><Switch checked={r.logged} onCheckedChange={(v) => set({ logged: v })} aria-label="Prompts and outputs are logged" />Prompts and outputs are logged</label>
-            <div className="space-y-1"><Label htmlFor="ar-rev">Last reviewed</Label>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm"><Switch checked={r.logged} onCheckedChange={(v) => set({ logged: v })} aria-label="Prompts and outputs are logged" />Prompts and outputs are logged</label>
+              <FieldHelp>High-risk use must have logging on. Confidential and personal data should usually have it too.</FieldHelp>
+              <FieldError>{err("logged")}</FieldError>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ar-rev">Last reviewed</Label>
               <div className="flex items-center gap-2">
                 <Input id="ar-rev" type="date" value={r.reviewed ?? ""} onChange={(e) => set({ reviewed: e.target.value || null })} className="h-9" />
                 <Button type="button" size="sm" variant="outline" onClick={() => set({ reviewed: new Date().toISOString().slice(0, 10) })}>Today</Button>
               </div>
               <p className={cn("text-[11px]", reviewOverdue(r) ? "text-destructive" : "text-muted-foreground")}>{d === null ? "Never reviewed." : reviewOverdue(r) ? `${d} days ago. Reviews are due every ${REVIEW_DAYS} days.` : `${d} days ago.`}</p>
+              <FieldError>{err("reviewed")}</FieldError>
             </div>
           </div>
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <span className="flex items-center gap-1 text-xs text-muted-foreground"><Bot className="h-3.5 w-3.5" />Decisions are recorded here. They are not enforced in any tool.</span>
-          <div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={save} disabled={!r.source.trim()}>{draft.isNew ? "Add source" : "Save"}</Button></div>
+          <div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button onClick={save}>{draft.isNew ? "Add source" : "Save"}</Button></div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

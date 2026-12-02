@@ -21,7 +21,7 @@ import { companyLabel, defaultRoleIds, getRole, isVacant } from "@/domain/engine
 import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role } from "@/domain/types";
+import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, MEETING_CADENCES } from "@/domain/types";
 
 export const Route = createFileRoute("/design")({
   validateSearch: tabSearch,
@@ -220,7 +220,11 @@ function BodySheet({ bodyId, onClose }: { bodyId: string | null; onClose: () => 
               <div className="space-y-1.5"><Label>What it does</Label><CommitInput value={b.description} placeholder="For example: approves policies and settles disputes" onCommit={(v) => upd((t) => { t.description = v.trim(); })} /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5"><Label>Members</Label><CommitInput type="number" min={0} value={b.members} onCommit={(v) => upd((t) => { t.members = Math.max(0, Math.round(Number(v) || 0)); })} /></div>
-                <div className="space-y-1.5"><Label>Meets</Label><CommitInput value={b.cadence ?? ""} placeholder="Monthly" onCommit={(v) => upd((t) => { if (v.trim()) t.cadence = v.trim(); else delete t.cadence; })} /></div>
+                <div className="space-y-1.5"><Label>Meets</Label>
+                  <Select value={b.cadence ?? "Monthly"} onValueChange={(v) => upd((t) => { t.cadence = v; })}>
+                    <SelectTrigger className="h-8 text-xs" aria-label="Meeting cadence"><SelectValue /></SelectTrigger>
+                    <SelectContent>{MEETING_CADENCES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select></div>
               </div>
               <div className="border-t pt-4">
                 {refs.length ? (
