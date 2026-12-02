@@ -35,6 +35,18 @@ export const FRAMEWORKS: Record<string, FrameworkRef> = {
     blurb: "A series on data quality (overview: ISO 8000-1:2022). It sets principles for well-specified, portable data, including master data, rather than a single score.",
     href: "https://www.iso.org/standard/81745.html",
   },
+  "iso-8000-8": {
+    id: "iso-8000-8",
+    name: "ISO 8000-8",
+    blurb: "Information and data quality: concepts and measuring (2015, confirmed 2022). It separates syntactic, semantic and pragmatic quality and sets the prerequisites for measuring each, including stating the scale used. It does not set thresholds for you.",
+    href: "https://www.iso.org/standard/60805.html",
+  },
+  "iso-8000-61": {
+    id: "iso-8000-61",
+    name: "ISO 8000-61",
+    blurb: "Data quality management: process reference model (2016, confirmed 2022). It describes the processes needed to plan, control, assure and improve data quality, and can be used to assess how mature they are.",
+    href: "https://www.iso.org/standard/63086.html",
+  },
   "iso-42001": {
     id: "iso-42001",
     name: "ISO/IEC 42001",

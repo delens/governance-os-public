@@ -454,6 +454,26 @@ export interface DataFlow {
 
 export type ArtefactStatus = "Missing" | "Draft" | "Approved";
 
+/** What a piece of delivery evidence points at: a record in the model, a web address, or a written note. */
+export type EvidenceKind =
+  | "dq-rule" | "kpi" | "control" | "cde" | "term" | "process" | "workflow" | "system"
+  | "ai-rule" | "ai-dataset" | "body" | "role" | "decision-right" | "ethics-review"
+  | "url" | "note";
+
+export interface EvidenceLink {
+  kind: EvidenceKind;
+  /** Id of the model record, the web address, or the note text, depending on kind. */
+  ref: string;
+}
+
+/** Progress on one mission item: which "done when" points are ticked and what evidence is linked per deliverable. */
+export interface ItemDelivery {
+  /** Indices of the ticked "done when" points. */
+  criteria: number[];
+  /** Evidence per deliverable, keyed by the deliverable's position. */
+  evidence: Record<string, EvidenceLink>;
+}
+
 export interface ModelState {
   schemaVersion: string;
   /** "own" for a model the person started blank; missing or "demo" for the Halvard Group demo. */
@@ -505,4 +525,6 @@ export interface ModelState {
   ethicsReviews: EthicsReview[];
   /** The person declined the starter role pack for an own model. */
   starterRolesDeclined?: boolean;
+  /** Delivery checks (ticked criteria and linked evidence) per checklist item or output id. */
+  delivery?: Record<string, ItemDelivery>;
 }
