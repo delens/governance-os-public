@@ -8,7 +8,7 @@ The app does **not** call an AI model at runtime. Scores, diagnostics, stress-te
 
 **Governance OS — Governance Operating Model Designer & Simulator.** It helps a Head of Data Governance (or similar lead) design, test and explain an operating model their organisation can actually run.
 
-A signed-out visitor sees a public landing page and can complete a free, short diagnostic (ten workplace situations). After sign-in, people can save workspaces, run the full diagnostic, design the model, stress-test it, build a roadmap and export a blueprint.
+A first-time visitor lands straight in the pre-filled Halvard Group demo (Start here / overview), not on a questionnaire. An optional “Assess your own company” path asks three short workplace situations (`/try`); the full eighteen-question diagnostic stays on Diagnose (`/assess`). After sign-in, people can save workspaces, design the model, stress-test it, build a roadmap and export a blueprint.
 
 The demo organisation is the fictional **Halvard Group**, a manufacturing and distribution company (Enterprise Data Office). Keep it that way.
 
@@ -29,7 +29,7 @@ bun install        # reference package manager (bun.lock is committed)
 bun run dev
 ```
 
-npm also works on Node 24 (`npm install`, `npm run dev`). Then open the URL Vite prints. The public landing page is `/`. The Halvard demo opens at `/overview` after you enter the app.
+npm also works on Node 24 (`npm install`, `npm run dev`). Then open the URL Vite prints. The site root `/` redirects into the Halvard demo at `/overview`. The optional three-question company check is `/try`.
 
 Other useful scripts:
 
@@ -52,7 +52,7 @@ Optional env (see `.env.example`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 | `src/domain/diagnostic.ts`, `missions.ts`, `knowledge.ts`, `practice.ts`, `scenarios.ts` | Diagnostic questions, outcome missions, catalogues, stress-test scenarios |
 | `src/domain/engine/` | Pure functions: scoring, validation, simulation, coverage, blueprint, 90-day plan, AI data rules (`ai-rules.ts`) |
 | `src/store/model.ts` | Zustand store used by the UI |
-| `src/routes/` | Pages (landing, diagnostic, overview, design, configure, simulate, validate, export, …) |
+| `src/routes/` | Pages (demo overview, optional diagnostic, design, configure, simulate, validate, export, AI data rules, …) |
 | `src/components/gov/` | App shell, public shell, diagnostic report, paywall, workspace switcher |
 | `src/lib/cloud/` | Supabase client, session, persistence, plans, waitlist |
 | `src/test/` | Unit and routing tests |
@@ -66,6 +66,9 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 ## Key domain files
 
 - `src/domain/types.ts` — interfaces
+- `src/domain/frameworks.ts` — short, static references to GDPR, the EU AI Act, ISO/IEC 25012, ISO 8000, ISO/IEC 42001, ISO/IEC 38505 and NIS2 (official links only; not legal advice)
+- `src/domain/engine/structured.ts` — normalisers and date checks for structured fields
+- `src/components/gov/AiActPrimer.tsx` — “What is an AI source?” plus a collapsed EU AI Act primer
 - `src/domain/seed.ts` — demo seed and schema upgrades
 - `src/domain/diagnostic.ts` and `src/domain/engine/diagnostic.ts` — situation-based diagnostic and scoring
 - `src/domain/engine/validation.ts` — weakness detection and auto-fixes
@@ -93,14 +96,27 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
 - `first-visit.test.tsx` (results-page on-ramp without an account, preserved pending answers, in-place mission assignment)
+- `landing.test.tsx` (demo-first landing, three-question quick set, page-guide references, AI-rule validation)
 
-135 tests in total at this snapshot.
+143 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot adds a first-visit on-ramp after the free diagnostic, a clearer stress-test empty state, plainer Start here wording, and in-place mission pickers for unlinked measures and controls, on top of the earlier Lovable passes, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+This snapshot lands a first-time visitor in the Halvard Group demo, shortens every page explainer, adds verified external-framework references behind “Learn more”, explains AI sources and the EU AI Act on the AI data rules page, and replaces unchecked free text with structured, validated inputs across the product. It sits on top of the 2 December diagnostic on-ramp, earlier Lovable passes, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+
+### Demo-first landing, primers, and structured inputs
+1. **Landing** — `/` is no longer a marketing page. A first visit opens the pre-filled Halvard Group demo on Start here. The banner and public header point to an optional “Assess your own company” path (`/try`) of three short situations (owner, data quality, responsible use). The full eighteen-question diagnostic remains on Diagnose.
+2. **Page explainers** — each module opens with one or two lines (what it is and what to do). Longer “why it matters”, “what you get”, and official framework links sit behind “Learn more”, with a short “not legal advice” note. First-run tour slides start from “You are in the demo”.
+3. **AI data rules** — “What is an AI source?” is always visible. A collapsed “EU AI Act in brief” covers risk bands (prohibited, high-risk, limited/transparency, minimal), provider and deployer, data-governance expectations, AI literacy, and a GDPR link for personal data. Timelines follow the Commission and AI Act Service Desk as of 2 December 2026, including Digital Omnibus date shifts (most Annex III high-risk duties 2 December 2027; Annex I 2 August 2028). Dates can change; this is not legal advice.
+4. **Structured inputs and checks** — AI sources use a managed tools list, a purpose, an AI Act risk band and role, and named owners. Save is blocked until the form is complete. Personal data marked Allowed needs written conditions; a high-risk source needs logging and a named owner. Catalogue systems have a type, a personal-data flag and a NIS2 status. Issues have a root-cause kind and date checks. Control frequency, body meeting cadence, adoption channel and cadence, and ethics harm types are selects. Remaining notes fields have length limits. Saved models are upgraded in place (`upgradeModel` / normalisers); there is no schema bump. Own models never receive Halvard demo records.
+5. **References (static, official links only)** — GDPR (records of processing / Art. 30) on catalogue and personal-data rules; ISO/IEC 25012:2008 and ISO 8000 on data quality (the eight practice dimensions are mapped, not renamed); ISO/IEC 42001 and the EU AI Act on AI rules and responsible use; ISO/IEC 38505 on design and Start here; NIS2 on systems. No banking content. The product does not claim certification.
+6. **Tests** — 143 in total, including `landing.test.tsx`. Framework wording is guarded so excluded terms do not appear in the product copy.
+7. **What was not shipped** — AI rules are still not linked to catalogue critical data elements. No Lovable draft was used for this pass (the day’s credits were already spent).
+
+### Diagnostic on-ramp, empty states, and mission pickers
+This snapshot still includes the 2 December on-ramp after the free diagnostic, a clearer stress-test empty state, plainer Start here wording, and in-place mission pickers for unlinked measures and controls.
 
 ### Visual polish and conditions gap
 1. **Look and first impression** — the primary colour is a clearer teal, cards and focus rings are tighter, dialogs fit small screens, and reduced motion is respected. The landing page has a teal eyebrow, full-width mobile buttons, hover on the step and outcome cards, and a slightly emphasised Pro card. Copy is unchanged (Halvard Group; scores from fixed rules, not AI).
@@ -168,7 +184,7 @@ A generic module any company can use to decide which of its data AI tools may us
 ## Feedback we want
 
 1. **UX clarity** — can a data-governance lead understand and use every screen without a walkthrough?
-2. **Onboarding** — is the path from the public landing page and the short diagnostic into the full model clear?
+2. **Onboarding** — is the path from the Halvard demo, and from the optional three-question company check into an own model, clear?
 3. **Missing features** — what would you add so the product is more complete and useful in practice?
 4. **Code quality** — structure, types, tests, and anything that would make the model easier to extend.
 
