@@ -55,8 +55,8 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   "/missions": {
     phase: "design",
     purpose: "Six outcomes a good setup must deliver, and how far this model has got on each.",
-    todo: "Open a mission, tick off practices and mark which outputs exist. Weak ones are red.",
-    get: "A progress view per mission and a checklist of what is still missing.",
+    todo: "Open a mission and open an item to see what it means and what proves it. Tick the done-when points and link evidence; only then can it be Done. Weak missions are red.",
+    get: "A progress view per mission, with a plain guide and an evidence check for every item.",
     refs: ['iso-38505']
   },
   "/design": {

@@ -7,6 +7,7 @@ import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
+import { effectiveArtefact } from "./delivery";
 import { aiRulesCoverage, toolNamesFor } from "./ai-rules";
 import { KNOWLEDGE_AREAS } from "../knowledge";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
@@ -62,7 +63,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       `_${BIAS_DISCLAIMER}_`,
     ].join("\n\n") },
     { id: "artefacts", title: "9. Governance artefact register", md: table(["Artefact", "Status in this model"], [
-      ["Data governance policy and standards", `${m.artefacts["gov-policy"] ?? "Missing"} · decision practice ${missionScores(m).find((x) => x.missionId === "decide")?.score ?? 0} / 5`],
+      ["Data governance policy and standards", `${effectiveArtefact(m, "gov-policy")} · decision practice ${missionScores(m).find((x) => x.missionId === "decide")?.score ?? 0} / 5`],
       ["Governance bodies and terms of reference", `${m.bodies.length} bodies with cadence and mandate`],
       ["Roles and responsibilities (RACI)", `${m.processes.filter((p) => checkRaciRow(m, p.id).status === "OK").length} of ${m.processes.length} processes clean`],
       ["Decision rights register", `${m.decisionRights.length} decisions with escalation`],

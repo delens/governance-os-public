@@ -1,5 +1,6 @@
 import { aiRulesCoverage } from "./ai-rules";
 import { ruleCoveragePct } from "./dq";
+import { effectiveArtefact } from "./delivery";
 import type { Kpi, ModelState } from "../types";
 
 export function kpiCurrent(m: ModelState, k: Kpi): number {
@@ -28,8 +29,8 @@ export function kpiCurrent(m: ModelState, k: Kpi): number {
       return f.length ? Math.round((f.filter((x) => x.controlled).length / f.length) * 100) : 0;
     }
     case "artefacts_approved": {
-      const v = Object.values(m.artefacts ?? {});
-      return v.length ? Math.round((v.filter((x) => x === "Approved").length / v.length) * 100) : 0;
+      const ids = Object.keys(m.artefacts ?? {});
+      return ids.length ? Math.round((ids.filter((id) => effectiveArtefact(m, id) === "Approved").length / ids.length) * 100) : 0;
     }
     default: return k.current;
   }

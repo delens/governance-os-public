@@ -4,6 +4,7 @@ import { workflowWarnings } from "./workflow";
 import { gapList } from "./maturity";
 import { catalogWeaknesses } from "./knowledge";
 import { activityPct } from "./practice";
+import { effectiveArtefact } from "./delivery";
 import { getRole, isVacant, clamp, defaultRoleIds } from "./helpers";
 import { aiRuleGaps, applyAiGap, type AiGapKind } from "./ai-rules";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, toleranceFindings } from "./dq";
@@ -141,8 +142,8 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
   const ethicsApproved = (m.ethicsReviews ?? []).filter((r) => r.status === "Approved").length;
   if (m.aiDatasets.length > 0 && ethicsApproved === 0)
     add({ category: "Ethics", severity: "high", title: "AI datasets are in use without an approved ethics review", evidence: `${m.aiDatasets.length} AI dataset${m.aiDatasets.length > 1 ? "s" : ""} recorded; no review in the register is approved.`, impact: "Significant uses of data reach production without anyone having examined their effects.", fix: "Log a review for each significant AI use on the Responsible use page and take it to a decision.", link: { to: "/protect" } });
-  if ((m.artefacts ?? {})["eth-principles"] !== "Approved")
-    add({ category: "Ethics", severity: "medium", title: "Data handling principles are not yet approved", evidence: "The ethics policy artefact is still draft or missing.", impact: "Significant data uses can go live without a shared view of what 'fair' means.", fix: "Approve the handling principles and apply them to new uses.", link: { to: "/protect" } });
+  if (effectiveArtefact(m, "eth-principles") !== "Approved")
+    add({ category: "Ethics", severity: "medium", title: "Data handling principles are not yet approved", evidence: "The ethics policy artefact is still draft or missing, or has no linked evidence.", impact: "Significant data uses can go live without a shared view of what 'fair' means.", fix: "Approve the handling principles and apply them to new uses.", link: { to: "/protect" } });
   if ((m.commsPlan ?? []).length === 0)
     add({ category: "Change", severity: "medium", title: "No communication plan is in place", evidence: "The change programme has no planned audiences or messages.", impact: "The operating model stays on paper; people keep working the old way.", fix: "Add audiences, messages and owners on the Adoption page.", link: { to: "/change" } });
   if (activityPct(m, "ethics") < 30)
