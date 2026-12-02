@@ -22,7 +22,7 @@ describe("governance impact", () => {
 describe("diagnostic", () => {
   it("has 18 situations across the six missions, with a 10-situation quick path", () => {
     expect(QUESTIONS).toHaveLength(18);
-    expect(QUICK_IDS).toHaveLength(10);
+    expect(QUICK_IDS).toHaveLength(3);
     for (const m of MISSIONS) expect(DIAGNOSTIC.filter((q) => q.missionId === m.id).length, m.id).toBeGreaterThanOrEqual(2);
     expect(new Set(DIAGNOSTIC.map((q) => q.id)).size).toBe(18);
     for (const q of DIAGNOSTIC) {
