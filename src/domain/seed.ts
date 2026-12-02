@@ -2,8 +2,14 @@ import { DIAGNOSTIC, mapLegacyAnswers } from "./diagnostic";
 import { KNOWLEDGE_AREAS } from "./knowledge";
 import { MISSIONS } from "./missions";
 import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
-import { AI_RULES } from "./seed-ai-rules";
-import { AI_CONTROL, AI_KPI, addAiRulesTracking } from "./engine/ai-rules";
+import { AI_RULES, AI_TOOLS } from "./seed-ai-rules";
+import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engine/ai-rules";
+import { normalizeStructuredModel } from "./engine/structured";
+
+function normalizeModel(m: ModelState): ModelState {
+  return normalizeStructuredModel(normalizeAiModel(m));
+}
+
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
 
@@ -134,7 +140,7 @@ const AI_DATASETS: AiDataset[] = [
 
 
 const DQ = (id: string, title: string, cdeId: string, report: string, severity: DQIssue["severity"], stage: DQIssue["stage"], owner: string | null, openedDays: number, slaDays: number, rootCause: string, remediation: string): DQIssue => ({
-  id, title, cdeId, report, severity, stage, ownerRoleId: owner, opened: d(openedDays), slaDue: d(openedDays + slaDays), rootCause, remediation,
+  id, title, cdeId, report, severity, stage, ownerRoleId: owner, opened: d(openedDays), slaDue: d(openedDays + slaDays), rootCause, rootCauseKind: "unknown", remediation,
   history: [{ at: d(openedDays), stage: "Logged", note: "Issue logged by DQ monitoring" }, ...(stage !== "Logged" ? [{ at: d(openedDays + 0.5), stage, note: `Moved to ${stage}` }] : [])],
 });
 
@@ -240,16 +246,21 @@ function mapLegacyTargets(old: Record<string, number> | undefined): Record<strin
  * measure and review control) if it is the demo, or an empty list if it is the person's own.
  */
 function withAiRules(old: ModelState): ModelState {
-  if (Array.isArray(old.aiRules)) return old;
-  if (old.kind === "own") return { ...old, aiRules: [] };
-  const next: ModelState = {
-    ...old,
-    aiRules: structuredClone(AI_RULES),
-    kpis: [...(old.kpis ?? [])],
-    controls: [...(old.controls ?? [])],
-  };
-  addAiRulesTracking(next);
-  return next;
+  let next = old;
+  if (!Array.isArray(old.aiRules)) {
+    if (old.kind === "own") next = { ...old, aiRules: [] };
+    else {
+      next = {
+        ...old,
+        aiRules: structuredClone(AI_RULES),
+        aiTools: structuredClone(AI_TOOLS),
+        kpis: [...(old.kpis ?? [])],
+        controls: [...(old.controls ?? [])],
+      };
+      addAiRulesTracking(next);
+    }
+  }
+  return normalizeModel(next);
 }
 
 export function upgradeModel(old: ModelState): ModelState {
@@ -258,7 +269,7 @@ export function upgradeModel(old: ModelState): ModelState {
   // missing fields from the empty model.
   if (old.kind === "own") {
     const blank = createBlankModel();
-    return { ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions, aiRules: Array.isArray(old.aiRules) ? old.aiRules : [] };
+    return normalizeModel({ ...blank, ...old, kind: "own", schemaVersion: SCHEMA_VERSION, questions: blank.questions, aiRules: Array.isArray(old.aiRules) ? old.aiRules : [], aiTools: Array.isArray(old.aiTools) ? old.aiTools : [] });
   }
   const seed = createSeed();
   if (!Array.isArray(old.aiRules)) old = { ...old, aiRules: seed.aiRules };
@@ -275,7 +286,7 @@ export function upgradeModel(old: ModelState): ModelState {
       answers: mappedAnswers,
       targets: mappedTargets,
     };
-  return {
+  return normalizeModel({
     ...base,
     schemaVersion: SCHEMA_VERSION,
     questions: seed.questions,
@@ -300,7 +311,8 @@ export function upgradeModel(old: ModelState): ModelState {
     diagnosticNotes: { ...(seed.diagnosticNotes ?? {}), ...(base.diagnosticNotes ?? {}) },
     diagnosticConfidence: { ...(seed.diagnosticConfidence ?? {}), ...(base.diagnosticConfidence ?? {}) },
     diagnosticMode: base.diagnosticMode ?? "full",
-  };
+    ...(Array.isArray(base.aiTools) ? { aiTools: base.aiTools } : {}),
+  });
 }
 
 export function createSeed(): ModelState {
@@ -378,6 +390,7 @@ export function createSeed(): ModelState {
     dqRules: DQ_RULES,
     aiDatasets: AI_DATASETS,
     aiRules: structuredClone(AI_RULES),
+    aiTools: structuredClone(AI_TOOLS),
     terms: structuredClone(TERMS),
     systems: structuredClone(SYSTEMS),
     flows: structuredClone(FLOWS),
@@ -413,6 +426,7 @@ export function createBlankModel(): ModelState {
   m.dqRules = [];
   m.aiDatasets = [];
   m.aiRules = [];
+  m.aiTools = [];
   m.terms = [];
   m.systems = [];
   m.flows = [];
