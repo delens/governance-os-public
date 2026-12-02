@@ -9,7 +9,7 @@ export const PHASES: { id: JourneyPhase; n: number; title: string; verb: string;
   {
     id: "diagnose", n: 1, title: "Diagnose", verb: "See where you stand",
     produces: "A maturity picture and a short list of where to start",
-    blurb: "Answer short workplace situations. Pick what really happens today. No right answers.",
+    blurb: "Optionally assess your own company in three short situations. No right answers.",
   },
   {
     id: "design", n: 2, title: "Design", verb: "Decide who does what",
@@ -27,104 +27,122 @@ export const VALUE_LINE = "Governance OS helps you work out who owns your compan
 
 export interface PageGuide {
   phase: JourneyPhase | "home" | "help";
-  /** What this page is for. */
+  /** What this page is for (shown first; keep to one or two lines). */
   purpose: string;
   /** What to do here. */
   todo: string;
   /** What you get out of it. */
   get: string;
+  /** Optional framework ids from src/domain/frameworks.ts, shown under Learn more. */
+  refs?: string[];
 }
 
 /** Terms written as [[id]] or [[id|label]] become hover definitions. */
 export const PAGE_GUIDE: Record<string, PageGuide> = {
+  "/overview": {
+    phase: "home",
+    purpose: "You are in the Halvard Group demo — a made-up manufacturer with a filled-in model. See how the company is doing, then pick a next step. Assessing your own company is optional.",
+    todo: "Read the snapshot, follow the biggest gap, or open a page from the left menu. When you want a picture of your own company, use Assess your own company (three short situations).",
+    get: "A clear starting point, without a questionnaire in the way.",
+    refs: ['iso-38505']
+  },
   "/assess": {
     phase: "diagnose",
-    purpose: "Find out how data governance really works in your company today.",
-    todo: "Open each situation and pick the answer closest to what actually happens. Quick is 10 situations, Full is 18.",
-    get: "A [[maturity]] score per mission, and a short list of where to start.",
+    purpose: "Optional. Three short workplace situations (or the longer set) to sketch how governance works in your company today.",
+    todo: "Open each situation and pick the behaviour closest to what actually happens. Nothing is right or wrong.",
+    get: "A simple score per outcome and a short list of where to start.",
   },
   "/missions": {
     phase: "design",
-    purpose: "Six outcomes a good governance setup must deliver, with how far you have got on each.",
-    todo: "Open a mission, tick off its practices and mark which outputs exist. Weak ones are red.",
-    get: "A progress view per mission and a checklist of what is still missing. Coverage mixes your diagnostic answers (50%), approved outputs (30%) and practice progress (20%).",
+    purpose: "Six outcomes a good setup must deliver, and how far this model has got on each.",
+    todo: "Open a mission, tick off practices and mark which outputs exist. Weak ones are red.",
+    get: "A progress view per mission and a checklist of what is still missing.",
+    refs: ['iso-38505']
   },
   "/design": {
     phase: "design",
-    purpose: "Decide who is in charge of what: bodies, roles and who may decide.",
-    todo: "Pick how your office is organised, then fill the roles, the [[raci]] table and the [[decision-rights]]. Vacant roles show in red.",
-    get: "A clear structure with an owner for every process and decision.",
+    purpose: "Who is in charge of what: bodies, roles and who may decide.",
+    todo: "Fill the roles, the [[raci]] table and the [[decision-rights]]. Vacant roles show in red.",
+    get: "A structure with an owner for every process and decision.",
+    refs: ['iso-38505', 'gdpr']
   },
   "/configure": {
     phase: "design",
     purpose: "Turn the structure into daily routines you can run and measure.",
-    todo: "Check the workflows and their deadlines, then the [[dq-rule]]s, the [[control]]s and the [[kpi]]s.",
-    get: "Procedures with owners and deadlines, plus the numbers you will report on.",
+    todo: "Check the workflows and deadlines, then the [[dq-rule]]s, [[control]]s and [[kpi]]s. Link unassigned measures to a mission here.",
+    get: "Procedures with owners, plus the numbers you will report on.",
+    refs: ['iso-25012', 'iso-8000']
   },
   "/catalog": {
     phase: "design",
-    purpose: "Agree what your key data means and where it comes from.",
-    todo: "Add business terms to the glossary, then check the [[lineage]] of each [[cde]] from source to report.",
+    purpose: "Agree what key data means and where it comes from.",
+    todo: "Add business terms, then check the [[lineage]] of each [[cde]].",
     get: "One shared meaning for each key term and a map of how figures travel.",
+    refs: ['gdpr', 'iso-25012', 'iso-8000', 'nis2']
   },
   "/dq-issues": {
     phase: "design",
-    purpose: "A single list of data problems, so each one has an owner and a deadline.",
+    purpose: "A single list of data problems, each with an owner and a deadline.",
     todo: "Log an issue, then move it along: triage, assign, fix, check, close.",
     get: "Open problems you can chase, with age and severity.",
+    refs: ['iso-25012', 'iso-8000']
   },
   "/protect": {
     phase: "design",
-    purpose: "Make sure sensitive data and new uses of data, including AI, are checked before they go live.",
+    purpose: "Check sensitive data and new uses, including AI, before they go live.",
     todo: "Record each review that is needed and screen datasets planned for AI.",
     get: "A register of reviews and a list of data that is safe to use.",
+    refs: ['gdpr', 'ai-act', 'iso-42001']
   },
   "/ai-rules": {
     phase: "design",
-    purpose: "Decide which company data AI tools may use, and under what conditions.",
-    todo: "List each [[ai-data-rule]]: the source, its owner, how sensitive it is and what AI may do with it. Fix the gaps listed below the matrix.",
-    get: "One clear rule per source, and a list of what still needs an owner, a decision or a review.",
+    purpose: "For each AI source — data people might feed into an AI tool — decide what is allowed, who owns that, and under what conditions.",
+    todo: "Add or edit a source using the lists (systems, owners, approved tools, risk band). Fix the gaps below the matrix. Open Learn more on the primer for a short EU AI Act summary.",
+    get: "One clear, checked rule per source, not a free-text form.",
+    refs: ['ai-act', 'gdpr', 'iso-42001']
   },
   "/change": {
     phase: "design",
     purpose: "A model only works if people use it. Plan how you will bring them along.",
     todo: "Add the messages you will send, and score each adoption checkpoint from 1 to 5.",
     get: "A communication plan and a view of where adoption is stuck.",
+    refs: ['iso-38505']
   },
   "/roadmap": {
     phase: "plan",
-    purpose: "A plan built from the gaps found so far: what to do first, next and later.",
-    todo: "Read the phases, then open the Policy library for ready-to-edit policy drafts.",
+    purpose: "A plan built from the gaps found so far: first, next and later.",
+    todo: "Read the phases, then open the Policy library for ready-to-edit drafts.",
     get: "A phased roadmap and policy drafts that update as the model changes.",
   },
   "/simulate": {
     phase: "plan",
-    purpose: "Test the model against five pressure situations, such as an ownership dispute, a data problem just before a deadline, or a key steward leaving.",
-    todo: "Pick a scenario and step through it. At each branch, choose how your team would react.",
-    get: "A score and the exact bottlenecks and gaps in who is accountable.",
+    purpose: "Test the model against pressure situations, such as an ownership dispute or a key person leaving.",
+    todo: "Pick a scenario and, at each branch, choose how your team would react.",
+    get: "A score and the bottlenecks in who is accountable.",
   },
   "/validate": {
     phase: "plan",
     purpose: "An automatic review that finds weak spots in your model.",
-    todo: "Start with the red Critical items. Use Apply fix where it is offered, or Fix to jump to the page.",
+    todo: "Start with the red Critical items. Use Apply fix where it is offered.",
     get: "A health score and a ranked list of what to improve.",
+    refs: ['iso-38505']
   },
   "/implement": {
     phase: "plan",
-    purpose: "Your finished operating model as one document you can share.",
-    todo: "Read through it, then print it or save it as a PDF.",
-    get: "A ready-to-circulate blueprint generated from your current model.",
+    purpose: "The operating model as one document you can share.",
+    todo: "Read it, then print it or save it as a PDF.",
+    get: "A blueprint generated from your current model.",
   },
   "/export": {
     phase: "plan",
-    purpose: "Move your model in or out as a file, or map it to a data tool.",
+    purpose: "Move your model in or out as a file.",
     todo: "Download the JSON file, or import one you saved earlier.",
-    get: "A backup file and a map to common data catalogue tools.",
+    get: "A backup file you can restore later.",
   },
   "/glossary": {
     phase: "help",
     purpose: "Plain-English meanings for the terms used in this app.",
-    todo: "Search or browse. Hover over dotted words anywhere in the app for a quick definition.",
+    todo: "Search or browse. Hover over dotted words anywhere for a quick definition.",
     get: "A shared vocabulary you can use with colleagues.",
   },
 };
@@ -177,14 +195,19 @@ export const GLOSSARY: GlossaryEntry[] = [
   { id: "health-score", term: "Model health", short: "A 0 to 100 score for how many weak spots your model has. Higher is better.", more: "It counts open weak spots by how serious they are." },
   { id: "org-model", term: "Organisation model", short: "How the governance office relates to business units: centralised, replicated, federated or hybrid.", more: "Federated means a central team sets common rules and units own their data." },
   { id: "vacant", term: "Vacant role", short: "A role with nobody assigned yet.", more: "Vacant accountable roles are flagged because nobody can be held to account." },
+  { id: "ai-source", term: "AI source", short: "A store of company data that people might feed into an AI tool — a mailbox, a file set or a system.", more: "AI data rules record, source by source, whether that is allowed, who owns the decision and under what conditions." },
+  { id: "eu-ai-act", term: "EU AI Act", short: "The EU's risk-based law on AI systems (Regulation (EU) 2024/1689).", more: "It groups uses as prohibited, high-risk, limited / transparency or minimal, and sets duties for providers and deployers. Dates have been staged and some high-risk duties were later deferred. This app offers a short primer, not legal advice." },
+  { id: "ropa", term: "Record of processing", short: "A GDPR Article 30 record of how an organisation uses personal data: purposes, categories, recipients and safeguards.", more: "Flagging that a catalogue system holds personal data is a start, not a complete record." },
+  { id: "iso-25012", term: "ISO/IEC 25012", short: "An international data-quality model with 15 characteristics, including accuracy, completeness, consistency and currentness.", more: "This app also uses common complements such as uniqueness and validity. See Learn more on Controls & KPIs and Quality." },
+  { id: "nis2", term: "NIS2", short: "The EU directive on cybersecurity of network and information systems, applied through national law from 18 October 2024.", more: "Some manufacturers and distributors of a certain size may be in scope. The systems tab records your assessment; it is not a legal determination." },
 ];
 
 export const glossaryById = (id: string) => GLOSSARY.find((g) => g.id === id);
 
 export const FIRST_RUN_SLIDES: { title: string; body: string }[] = [
-  { title: "Welcome to Governance OS", body: VALUE_LINE },
-  { title: "Three steps", body: "1. Diagnose: see where you stand. 2. Design: decide who does what. 3. Plan: stress-test it and export a 90-day plan. The left menu follows the same order." },
-  { title: "You are never lost", body: "Every page opens with a short box saying what it is for and what to do. Dotted words show a definition on hover. The Glossary lists them all." },
-  { title: "Using AI with company data", body: "AI data rules records, source by source, what AI tools may use: who owns it, how sensitive it is and whether prompts are logged. Gaps are listed with a fix button." },
-  { title: "Demo or your own", body: "The Halvard Group demo is a made-up manufacturer, pre-filled so you can explore. Start my own gives you an empty model for your company. You can switch any time from Start here." },
+  { title: "You are in the demo", body: "This is the Halvard Group, a made-up manufacturer, already filled in so you can look around. No questionnaire first." },
+  { title: "What this app is for", body: VALUE_LINE },
+  { title: "Find your way", body: "Each page has one or two lines on what it is for. Learn more is optional. Dotted words show a definition on hover." },
+  { title: "Using AI with company data", body: "AI data rules lists each source people might feed into an AI tool, with a checked decision, an owner and a short EU AI Act primer." },
+  { title: "Your own company, later", body: "Assess your own company is optional and takes three short situations. Start my own gives you an empty model. You can switch from Start here." },
 ];

@@ -1,10 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { BookOpen, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { glossaryById, PAGE_GUIDE } from "@/domain/guide";
-import { HIDDEN_KEY, readSet, VISITED_KEY, writeSet } from "@/hooks/use-visited";
+import { DISCLAIMER, refsFor } from "@/domain/frameworks";
+import { readSet, VISITED_KEY, writeSet } from "@/hooks/use-visited";
 
 /** A word with a dotted underline that explains itself on hover or focus. */
 export function Term({ id, children }: { id: string; children?: ReactNode }) {
@@ -46,58 +47,63 @@ export function RichText({ text }: { text: string }) {
   return <>{parts.map((p, i) => <Fragment key={i}>{p}</Fragment>)}</>;
 }
 
-/** Short box at the top of a page: what it is for, what to do, what you get. */
+/** One or two lines at the top of a page, with optional extra detail behind Learn more. */
 export function PageIntro() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const guide = PAGE_GUIDE[path];
-  const [hidden, setHidden] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setHidden(readSet(HIDDEN_KEY).includes(path));
     const seen = readSet(VISITED_KEY);
     if (!seen.includes(path)) writeSet(VISITED_KEY, [...seen, path]);
-  }, [path]);
-
-  const toggle = useCallback((hide: boolean) => {
-    const cur = readSet(HIDDEN_KEY).filter((p) => p !== path);
-    writeSet(HIDDEN_KEY, hide ? [...cur, path] : cur);
-    setHidden(hide);
+    setOpen(false);
   }, [path]);
 
   if (!guide) return null;
-  if (hidden) {
-    return (
-      <div className="mb-4 print:hidden">
-        <Button variant="link" size="sm" className="h-auto gap-1 px-0 text-xs" onClick={() => toggle(false)}>
-          <Info className="h-3.5 w-3.5" />What is this page?<ChevronDown className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    );
-  }
-  const cols: { label: string; text: string }[] = [
-    { label: "What this is for", text: guide.purpose },
-    { label: "What to do", text: guide.todo },
-    { label: "What you get", text: guide.get },
-  ];
+  const hasMore = Boolean(guide.todo || guide.get);
   return (
-    <section aria-label="About this page" className="mb-5 rounded-lg border border-primary/20 bg-primary/5 p-4 print:hidden">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><Info className="h-3.5 w-3.5" />About this page</div>
-        <div className="flex items-center gap-1">
-          <Button asChild variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs"><Link to="/glossary"><BookOpen className="h-3.5 w-3.5" />Glossary</Link></Button>
-          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => toggle(true)}>Hide<ChevronUp className="h-3.5 w-3.5" /></Button>
+    <section aria-label="About this page" className="mb-5 print:hidden">
+      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground"><RichText text={guide.purpose} /></p>
+      {hasMore && (
+        <Button variant="link" size="sm" className="mt-1 h-auto gap-1 px-0 text-xs" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          {open ? "Show less" : "Learn more"}
+          {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </Button>
+      )}
+      {open && hasMore && (
+        <div className="mt-2 max-w-3xl space-y-1.5 text-sm leading-relaxed text-muted-foreground">
+          {guide.todo && <p><span className="font-medium text-foreground">What to do. </span><RichText text={guide.todo} /></p>}
+          {guide.get && <p><span className="font-medium text-foreground">What you get. </span><RichText text={guide.get} /></p>}
+          {refsFor(guide.refs ?? []).length > 0 && (
+            <div className="space-y-1.5">
+              <p className="font-medium text-foreground">Related references</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {refsFor(guide.refs ?? []).map((r) => (
+                  <li key={r.id}>
+                    <a href={r.href} className="font-medium text-foreground underline-offset-2 hover:underline" target="_blank" rel="noreferrer">{r.name}</a>
+                    {" — "}{r.blurb}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs">{DISCLAIMER}</p>
+            </div>
+          )}
+          <Button asChild variant="link" size="sm" className="h-auto gap-1 px-0 text-xs"><Link to="/glossary"><BookOpen className="h-3.5 w-3.5" />Glossary</Link></Button>
         </div>
-      </div>
-      <div className="grid gap-3 text-sm md:grid-cols-3">
-        {cols.map((c) => (
-          <div key={c.label}>
-            <div className="text-xs font-medium text-muted-foreground">{c.label}</div>
-            <p className="mt-0.5 leading-relaxed"><RichText text={c.text} /></p>
-          </div>
-        ))}
-      </div>
+      )}
     </section>
   );
+}
+
+/** Short helper under a form field. */
+export function FieldHelp({ children }: { children: ReactNode }) {
+  return <p className="text-[11px] leading-relaxed text-muted-foreground">{children}</p>;
+}
+
+/** Inline validation message. */
+export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
+  if (!children) return null;
+  return <p id={id} role="alert" className="text-[11px] leading-relaxed text-destructive">{children}</p>;
 }
 
 /** One clear message and one primary action for a page or list with nothing in it yet. */
