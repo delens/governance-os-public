@@ -1,3 +1,4 @@
+import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
@@ -19,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { closeBlocker, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
 import { getRole, roleLabel } from "@/domain/engine/helpers";
-import { DQ_STAGES, type DQIssue, type ModelState, type Severity } from "@/domain/types";
+import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAUSES, type IssueRootCause } from "@/domain/types";
 import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 
@@ -182,8 +183,14 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
               <div className="space-y-1.5"><Label>Issue owner</Label><RoleSelect m={m} value={i.ownerRoleId} allowNone onChange={(v) => upd((x) => { x.ownerRoleId = v ?? null; })} />
                 {!i.ownerRoleId && <div className="text-xs text-muted-foreground">Defaults to the CDE owner: {roleLabel(m, c?.ownerRoleId)}</div>}</div>
               <LinkedRules cdeId={i.cdeId} ruleIds={i.ruleIds} onPrefill={(t) => upd((x) => { x.remediation = t; })} />
-              <div className="space-y-1.5"><Label>Root cause</Label><Textarea key={`rc${i.rootCause}`} defaultValue={i.rootCause} rows={2} onBlur={(e) => e.target.value !== i.rootCause && upd((x) => { x.rootCause = e.target.value; })} /></div>
-              <div className="space-y-1.5"><Label>Remediation</Label><Textarea key={`rm${i.remediation}`} defaultValue={i.remediation} rows={2} onBlur={(e) => e.target.value !== i.remediation && upd((x) => { x.remediation = e.target.value; })} /></div>
+              <div className="space-y-1.5"><Label>Root cause</Label>
+                <Select value={i.rootCauseKind ?? "unknown"} onValueChange={(v) => upd((x) => { x.rootCauseKind = v as IssueRootCause; })}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>{ISSUE_ROOT_CAUSES.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
+                </Select>
+                <FieldHelp>The class of cause. Add a short note below if it helps a colleague.</FieldHelp>
+                <Textarea key={`rc${i.rootCause}`} defaultValue={i.rootCause} maxLength={400} rows={2} onBlur={(e) => e.target.value !== i.rootCause && upd((x) => { x.rootCause = e.target.value.slice(0, 400); })} /></div>
+              <div className="space-y-1.5"><Label>Remediation</Label><FieldHelp>What will be done to fix it. Up to 400 characters.</FieldHelp><Textarea key={`rm${i.remediation}`} defaultValue={i.remediation} maxLength={400} rows={2} onBlur={(e) => e.target.value !== i.remediation && upd((x) => { x.remediation = e.target.value.slice(0, 400); })} /></div>
               <div>
                 <Label>History</Label>
                 <ol className="mt-2 space-y-1.5 border-l pl-3">
@@ -215,7 +222,7 @@ function LogIssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     addIssue({
       id: `DQ-${n}`, title: title.trim(), cdeId, report: report || c.regulatoryReports[0] || "Internal", severity, stage: "Logged",
       ownerRoleId: c.ownerRoleId, opened: now.toISOString(), slaDue: new Date(now.getTime() + SLA_DAYS[severity] * 86400000).toISOString(),
-      rootCause: "To be analysed", remediation: remediation.trim() || "To be defined", ...(suggestion.ruleIds.length ? { ruleIds: suggestion.ruleIds } : {}), history: [{ at: now.toISOString(), stage: "Logged", note: "Logged manually" }],
+      rootCause: "To be analysed", rootCauseKind: "unknown", remediation: (remediation.trim() || "To be defined").slice(0, 400), ...(suggestion.ruleIds.length ? { ruleIds: suggestion.ruleIds } : {}), history: [{ at: now.toISOString(), stage: "Logged", note: "Logged manually" }],
     });
     toast.success(`DQ-${n} logged`, { description: c.ownerRoleId ? `Assigned to ${roleLabel(m, c.ownerRoleId)}` : "CDE has no owner — issue is unassigned" });
     setTitle(""); setReport(""); setRemediation(suggestedRemediation(m, cdeId).text); onOpenChange(false);
@@ -225,7 +232,7 @@ function LogIssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
       <DialogContent>
         <DialogHeader><DialogTitle>Log a data quality issue</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Missing delivery dates on supplier orders" /></div>
+          <div className="space-y-1.5"><Label>Title</Label><Input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Missing delivery dates on supplier orders" /><FieldHelp>A short name, up to 80 characters.</FieldHelp></div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5"><Label>Critical data element</Label>
               <Select value={cdeId} onValueChange={(v) => { setCdeId(v); setReport(""); setRemediation(suggestedRemediation(m, v).text); }}>

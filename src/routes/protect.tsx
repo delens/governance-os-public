@@ -1,3 +1,4 @@
+import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { Plus, Scale, type LucideIcon } from "lucide-react";
@@ -14,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { BiasPanel } from "@/components/gov/BiasPanel";
-import { ETHICS_STATUSES, type EthicsReview, type EthicsStatus } from "@/domain/practice";
+import { ETHICS_STATUSES, type EthicsReview, type EthicsStatus, ETHICS_HARMS, type EthicsHarm } from "@/domain/practice";
 import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { biasScreen } from "@/domain/engine/dq";
 
@@ -113,25 +114,40 @@ function EthicsRegister() {
 function NewEthics({ open, onClose }: { open: boolean; onClose: () => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const [title, setTitle] = useState(""); const [purpose, setPurpose] = useState(""); const [risks, setRisks] = useState(""); const [mitigations, setMitigations] = useState("");
+  const [title, setTitle] = useState(""); const [purpose, setPurpose] = useState(""); const [risks, setRisks] = useState(""); const [mitigations, setMitigations] = useState(""); const [harms, setHarms] = useState<EthicsHarm[]>([]);
   const [owner, setOwner] = useState<string | undefined>(() => defaultRoleIds(m).owner || undefined);
   const save = () => {
-    const item: EthicsReview = { id: `er-${Date.now()}`, title: title.trim(), purpose: purpose.trim(), risks: risks.trim(), mitigations: mitigations.trim(), ownerRoleId: owner ?? defaultRoleIds(m).owner, status: "Draft", updated: new Date().toISOString().slice(0, 10) };
+    const item: EthicsReview = { id: `er-${Date.now()}`, title: title.trim(), purpose: purpose.trim(), risks: risks.trim(), harmTypes: harms, mitigations: mitigations.trim(), ownerRoleId: owner ?? defaultRoleIds(m).owner, status: "Draft", updated: new Date().toISOString().slice(0, 10) };
     edit((x) => { x.ethicsReviews.unshift(item); });
-    setTitle(""); setPurpose(""); setRisks(""); setMitigations(""); onClose();
+    setTitle(""); setPurpose(""); setRisks(""); setMitigations(""); setHarms([]); onClose();
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>New ethics review</DialogTitle></DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="et">Use or initiative</Label><Input id="et" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Label htmlFor="ep">Purpose</Label><Textarea id="ep" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
-          <Label htmlFor="er">Risks to people or partners</Label><Textarea id="er" value={risks} onChange={(e) => setRisks(e.target.value)} />
-          <Label htmlFor="em">Mitigations</Label><Textarea id="em" value={mitigations} onChange={(e) => setMitigations(e.target.value)} />
+          <Label htmlFor="et">Use or initiative</Label><Input id="et" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <FieldHelp>A short name colleagues will recognise.</FieldHelp>
+          <Label htmlFor="ep">Purpose</Label><Textarea id="ep" maxLength={400} rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+          <FieldHelp>Why this use of data is being considered. Up to 400 characters.</FieldHelp>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">Risks to people or partners</legend>
+            <FieldHelp>Tick every harm that could reasonably occur. Add a short note if needed.</FieldHelp>
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {ETHICS_HARMS.map((h) => (
+                <li key={h.id}><label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" className="rounded border" checked={harms.includes(h.id)} onChange={(e) => setHarms((cur) => e.target.checked ? [...cur, h.id] : cur.filter((x) => x !== h.id))} />
+                  {h.label}
+                </label></li>
+              ))}
+            </ul>
+          </fieldset>
+          <Label htmlFor="er">Risk notes (optional)</Label><Textarea id="er" maxLength={400} rows={2} value={risks} onChange={(e) => setRisks(e.target.value)} />
+          <Label htmlFor="em">Mitigations</Label><Textarea id="em" maxLength={400} rows={2} value={mitigations} onChange={(e) => setMitigations(e.target.value)} />
+          <FieldHelp>What you will do to reduce the risks. Up to 400 characters.</FieldHelp>
           <Label>Owner</Label><RoleSelect m={m} value={owner} onChange={setOwner} />
         </div>
-        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!title.trim()} onClick={save}>Create draft</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!title.trim() || !purpose.trim() || harms.length === 0} onClick={save}>Create draft</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

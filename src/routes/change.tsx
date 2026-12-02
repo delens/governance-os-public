@@ -1,3 +1,4 @@
+import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Megaphone, Plus, Users, type LucideIcon } from "lucide-react";
@@ -15,7 +16,7 @@ import { Slider } from "@/components/ui/slider";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useGov, useModel } from "@/store/model";
-import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus } from "@/domain/practice";
+import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus, COMMS_CHANNELS, COMMS_CADENCES } from "@/domain/practice";
 import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { metricCurrent } from "@/domain/engine/practice";
 
@@ -138,24 +139,33 @@ function NewComms({ open, onClose }: { open: boolean; onClose: () => void }) {
   const edit = useGov((s) => s.edit);
   const [audience, setAudience] = useState("");
   const [message, setMessage] = useState("");
-  const [channel, setChannel] = useState("");
+  const [channel, setChannel] = useState<(typeof COMMS_CHANNELS)[number]>("Briefing");
   const [owner, setOwner] = useState<string | undefined>(() => defaultRoleIds(m).owner || undefined);
   const [cadence, setCadence] = useState("Monthly");
   const save = () => {
-    const item: CommsItem = { id: `cm-${Date.now()}`, audience: audience.trim(), message: message.trim(), channel: channel.trim() || "Briefing", ownerRoleId: owner ?? defaultRoleIds(m).owner, cadence, status: "Planned" };
+    const item: CommsItem = { id: `cm-${Date.now()}`, audience: audience.trim(), message: message.trim(), channel, channelKind: channel, ownerRoleId: owner ?? defaultRoleIds(m).owner, cadence, status: "Planned" };
     edit((x) => { x.commsPlan.push(item); });
-    setAudience(""); setMessage(""); setChannel(""); onClose();
+    setAudience(""); setMessage(""); setChannel("Briefing"); onClose();
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>Add a communication activity</DialogTitle></DialogHeader>
         <div className="space-y-2">
-          <Label htmlFor="aud">Audience</Label><Input id="aud" value={audience} onChange={(e) => setAudience(e.target.value)} />
-          <Label htmlFor="msg">Message</Label><Textarea id="msg" value={message} onChange={(e) => setMessage(e.target.value)} />
-          <Label htmlFor="ch">Channel</Label><Input id="ch" value={channel} onChange={(e) => setChannel(e.target.value)} />
+          <Label htmlFor="aud">Audience</Label><Input id="aud" maxLength={80} value={audience} onChange={(e) => setAudience(e.target.value)} />
+          <Label htmlFor="msg">Message</Label><Textarea id="msg" maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)} />
+          <Label>Channel</Label>
+          <Select value={channel} onValueChange={(v) => setChannel(v as typeof channel)}>
+            <SelectTrigger className="h-9" id="ch"><SelectValue /></SelectTrigger>
+            <SelectContent>{COMMS_CHANNELS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+          </Select>
+          <FieldHelp>How the message is delivered. Pick the closest channel.</FieldHelp>
           <Label>Owner</Label><RoleSelect m={m} value={owner} onChange={setOwner} />
-          <Label htmlFor="cad">Cadence</Label><Input id="cad" value={cadence} onChange={(e) => setCadence(e.target.value)} />
+          <Label>Cadence</Label>
+          <Select value={cadence} onValueChange={setCadence}>
+            <SelectTrigger className="h-9" id="cad"><SelectValue /></SelectTrigger>
+            <SelectContent>{COMMS_CADENCES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!audience.trim()} onClick={save}>Add</Button></DialogFooter>
       </DialogContent>

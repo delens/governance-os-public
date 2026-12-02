@@ -10,7 +10,8 @@ import { BIAS_DISCLAIMER, biasScreen, DI_THRESHOLD } from "@/domain/engine/dq";
 import type { AiDataset } from "@/domain/types";
 import { useGov, useModel } from "@/store/model";
 import { CommitInput, RoleSelect } from "./ui";
-import { EmptyState } from "./help";
+import { EmptyState, FieldHelp } from "./help";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const rate = (v: string) => Math.min(1, Math.max(0, Number(v) || 0));
@@ -43,8 +44,8 @@ export function BiasPanel() {
             </div>
             <div className="text-muted-foreground">{ds.system} · {ds.protectedAttribute} · {fmt(ds.rows)} rows</div>
             <div className="mt-2 grid grid-cols-3 items-end gap-2">
-              <label className="space-y-0.5"><span className="text-muted-foreground">Reference group rate</span><CommitInput type="number" value={ds.privilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.privilegedRate = rate(v); })} /></label>
-              <label className="space-y-0.5"><span className="text-muted-foreground">Comparison group rate</span><CommitInput type="number" value={ds.unprivilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.unprivilegedRate = rate(v); })} /></label>
+              <label className="space-y-0.5"><span className="text-muted-foreground">Reference group rate (0–1)</span><CommitInput type="number" min={0} max={1} value={ds.privilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.privilegedRate = rate(v); })} /></label>
+              <label className="space-y-0.5"><span className="text-muted-foreground">Comparison group rate (0–1)</span><CommitInput type="number" min={0} max={1} value={ds.unprivilegedRate} onCommit={(v) => upd(ds.id, (t) => { t.unprivilegedRate = rate(v); })} /></label>
               <label className="flex h-8 items-center gap-1.5"><input type="checkbox" checked={ds.documented} onChange={(e) => upd(ds.id, (t) => { t.documented = e.target.checked; })} />Documented</label>
             </div>
             <div className="mt-1.5">{note}</div>
@@ -81,7 +82,19 @@ function NewAiDatasetDialog({ open, onClose }: { open: boolean; onClose: () => v
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="ain">Name</Label><Input id="ain" value={name} onChange={(e) => setName(e.target.value)} placeholder="Order history 2023-2025" />
-          <Label htmlFor="ais">AI system it feeds</Label><Input id="ais" value={system} onChange={(e) => setSystem(e.target.value)} placeholder="Demand forecast" />
+          <Label>AI system it feeds</Label>
+          <Select value={system || "__other"} onValueChange={(v) => setSystem(v === "__other" ? "" : v)}>
+            <SelectTrigger className="h-9" id="ais"><SelectValue placeholder="Pick a system or approved tool" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__other">Other / not in the list</SelectItem>
+              {m.systems.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+              {(m.aiTools ?? []).map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {(!system || !(m.systems.some((s) => s.name === system) || (m.aiTools ?? []).some((s) => s.name === system))) && (
+            <Input className="mt-1" maxLength={80} value={system} onChange={(e) => setSystem(e.target.value)} placeholder="Name the system if it is not listed" />
+          )}
+          <FieldHelp>Prefer a catalogue system or an approved AI tool. Rates below must be between 0 and 1.</FieldHelp>
           <div className="grid grid-cols-2 gap-2">
             <div><Label htmlFor="aia">Group to compare by</Label><Input id="aia" value={attr} onChange={(e) => setAttr(e.target.value)} /></div>
             <div><Label htmlFor="air">Rows</Label><Input id="air" type="number" value={rows} onChange={(e) => setRows(e.target.value)} /></div>
