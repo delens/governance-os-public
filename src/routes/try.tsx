@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { PublicShell } from "@/components/gov/PublicShell";
@@ -18,9 +18,9 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/try")({
   head: () => ({ meta: [
     { title: "Free diagnostic · Governance OS" },
-    { name: "description", content: "Ten workplace situations. Pick the behaviour that is closest to what happens today. No account needed." },
+    { name: "description", content: "Three short workplace situations. Optional. No account needed." },
     { property: "og:title", content: "Free diagnostic · Governance OS" },
-    { property: "og:description", content: "Ten workplace situations. Pick the behaviour that is closest to what happens today. No account needed." },
+    { property: "og:description", content: "Three short workplace situations. Optional. No account needed." },
   ] }),
   component: TryDiagnostic,
 });
@@ -66,13 +66,14 @@ function TryDiagnostic() {
   return (
     <PublicShell>
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-semibold tracking-tight">Free diagnostic</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Assess your own company</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Ten situations you would recognise at work. Pick the behaviour closest to what actually happens today. This is not a scored quiz — the result is a short list of where to start.
+          Optional. Three short workplace situations. Pick the behaviour closest to what happens today — not a quiz. You can look around the Halvard Group demo first, without answering anything.
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          How to answer: open a situation, then pick the option that matches today, even if it is not flattering. Options run from <span className="font-medium text-foreground">Ad hoc</span> (improvised) to <span className="font-medium text-foreground">Leading</span> (improved on purpose). Notes and confidence are optional.
+          Open a situation and pick the option that matches today. Options run from <span className="font-medium text-foreground">Ad hoc</span> (improvised) to <span className="font-medium text-foreground">Leading</span> (improved on purpose). Notes are optional.
         </p>
+        <p className="mt-3 text-sm"><Link to="/overview" className="font-medium text-foreground underline-offset-2 hover:underline">Back to the Halvard Group demo</Link></p>
         <p className="mt-3 text-sm text-muted-foreground">{progress} answered</p>
 
         <ol className="mt-6 grid gap-2">
@@ -114,7 +115,7 @@ function TryDiagnostic() {
                     <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
                       <div>
                         <div className="mb-1 text-xs font-medium text-muted-foreground">Notes or evidence (optional)</div>
-                        <Textarea className="min-h-20 text-sm" value={notes[current.id] ?? ""} placeholder="A policy, a ticket, a meeting — whatever would help a colleague see why you chose this."
+                        <Textarea className="min-h-20 text-sm" maxLength={400} value={notes[current.id] ?? ""} placeholder="A policy, a ticket, a meeting — optional, up to 400 characters."
                           onChange={(e) => setNotes((n) => ({ ...n, [current.id]: e.target.value }))} />
                       </div>
                       <div>

@@ -30,7 +30,7 @@ export function planLabel(plan: PlanId): string {
 }
 
 export function featureForPath(pathname: string): Feature | null {
-  if (pathname === "/overview") return "overview";
+  if (pathname === "/" || pathname === "/overview") return "overview";
   if (pathname === "/assess") return "quick-diagnostic";
   if (pathname === "/simulate") return "stress-test";
   if (pathname === "/roadmap") return "roadmap";
@@ -60,7 +60,7 @@ export const FEATURE_COPY: Record<Feature, { title: string; body: string }> = {
 };
 
 export const PLAN_FEATURES = {
-  free: ["Quick diagnostic (10 situations)", "Overview of the result"] as const,
+  free: ["Halvard Group demo overview", "Optional 3-question company check"] as const,
   pro: [
     "Full diagnostic (18 situations)",
     "Operating model design",
