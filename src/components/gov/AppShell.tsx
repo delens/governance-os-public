@@ -1,14 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, Download, RotateCcw, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, HelpCircle } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, MoreHorizontal } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useGov, useIsOwn } from "@/store/model";
 import { download } from "@/lib/gov-utils";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/cloud/session";
 import { fileSlug } from "@/domain/engine/helpers";
+import type { ModelState } from "@/domain/types";
 import { canUse, featureForPath, planLabel } from "@/lib/cloud/plans";
 import { FeatureGate } from "./Paywall";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -20,12 +22,16 @@ import { openTour } from "./tour-events";
 const STAND = [
   { to: "/assess", title: "Diagnose", icon: ClipboardCheck },
 ] as const;
-const WORK = [
+const DESIGN = [
   { to: "/missions", title: "Missions", icon: LayoutGrid },
   { to: "/design", title: "Operating model", icon: Network },
   { to: "/configure", title: "Controls & KPIs", icon: Settings2 },
+] as const;
+const DATA = [
   { to: "/catalog", title: "Catalogue", icon: BookOpen },
   { to: "/dq-issues", title: "Quality", icon: AlertTriangle },
+] as const;
+const USAGE = [
   { to: "/protect", title: "Responsible use", icon: Shield },
   { to: "/ai-rules", title: "AI data rules", icon: Bot },
   { to: "/change", title: "Adoption", icon: Megaphone },
@@ -66,19 +72,31 @@ function AppSidebar() {
           <SidebarMenuItem><SidebarMenuButton asChild isActive={path === "/overview"} tooltip="Start here: your progress and next step"><Link to="/overview"><Compass /><span>Start here</span></Link></SidebarMenuButton></SidebarMenuItem>
         </SidebarMenu></SidebarGroupContent></SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>1 · Diagnose</SidebarGroupLabel>
+          <SidebarGroupLabel>Diagnose</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
             {STAND.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>2 · Design</SidebarGroupLabel>
+          <SidebarGroupLabel>Design</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
-            {WORK.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+            {DESIGN.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>3 · Plan</SidebarGroupLabel>
+          <SidebarGroupLabel>Data</SidebarGroupLabel>
+          <SidebarGroupContent><SidebarMenu>
+            {DATA.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+          </SidebarMenu></SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Usage</SidebarGroupLabel>
+          <SidebarGroupContent><SidebarMenu>
+            {USAGE.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+          </SidebarMenu></SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Plan</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
             {PLAN.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
@@ -91,6 +109,33 @@ function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
     </Sidebar>
+  );
+}
+
+
+function HeaderMenu({ canExport, model, own, plan, reset }: { canExport: boolean; model: ModelState; own: boolean; plan: string; reset: () => void }) {
+  const [resetOpen, setResetOpen] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="More"><MoreHorizontal className="h-4 w-4" /></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={openTour}>Take the tour</DropdownMenuItem>
+          {canExport && <DropdownMenuItem onClick={() => download(`${fileSlug(model)}-governance-model-v${model.version}.json`, JSON.stringify(model, null, 2))}>Export JSON</DropdownMenuItem>}
+          {plan === "demo" && !own && <DropdownMenuItem onClick={() => setResetOpen(true)}>Reset demo</DropdownMenuItem>}
+          <DropdownMenuSeparator />
+          <div className="px-2 py-1.5 font-mono text-[10px] text-muted-foreground">Model v{model.version}</div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, simulation runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { reset(); toast.success("Demo reset"); }}>Reset</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -126,20 +171,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{plan === "demo" ? (own ? "Local" : "Demo") : planLabel(plan)}</span>
           <WorkspaceSwitcher />
-          <Button variant="ghost" size="sm" onClick={openTour} aria-label="Take the tour"><HelpCircle className="h-4 w-4" /><span className="hidden md:inline">Tour</span></Button>
-          <span className="hidden font-mono text-xs text-muted-foreground lg:inline">model v{model.version}</span>
-          {plan === "demo" && !own && (
-            <AlertDialog>
-              <AlertDialogTrigger asChild><Button variant="ghost" size="sm"><RotateCcw className="h-4 w-4" /><span className="hidden sm:inline">Reset demo</span><span className="sr-only sm:hidden">Reset demo</span></Button></AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, simulation runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
-                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { reset(); toast.success("Demo reset"); }}>Reset</AlertDialogAction></AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          )}
-          {canExport ? (
-            <Button size="sm" onClick={() => download(`${fileSlug(model)}-governance-model-v${model.version}.json`, JSON.stringify(model, null, 2))}><Download className="h-4 w-4" /><span className="hidden sm:inline">Export JSON</span><span className="sr-only sm:hidden">Export JSON</span></Button>
-          ) : null}
           {user ? (
             <div className="flex items-center gap-1">
               {plan === "free" && (
@@ -155,6 +186,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : (
             <Button asChild size="sm" variant="outline"><Link to="/signin"><LogIn className="h-4 w-4" />Sign in</Link></Button>
           )}
+          <HeaderMenu canExport={canExport} model={model} own={own} plan={plan} reset={reset} />
         </header>
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-3 outline-none sm:p-5 lg:p-6">{body}</main>
       </SidebarInset>

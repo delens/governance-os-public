@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow } from "@/domain/engine/raci";
-import { companyLabel, defaultRoleIds, getRole, isVacant } from "@/domain/engine/helpers";
+import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
 import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -65,14 +65,16 @@ function Design() {
 
 function RoleChip({ m, r, onEdit }: { m: ModelState; r: Role; onEdit: (id: string) => void }) {
   const vacant = isVacant(r);
+  const unnamed = needsPerson(r) && r.template;
   const noBackup = vacant && (!r.backupRoleId || isVacant(getRole(m, r.backupRoleId)));
   return (
     <button type="button" onClick={() => onEdit(r.id)}
-      className={cn("w-full rounded border px-2 py-1 text-left text-xs transition-colors hover:bg-muted",
-        vacant ? "border-2 border-dashed border-destructive bg-destructive/5" : "bg-background")}>
+      className={cn("w-full rounded-md border bg-background px-2 py-1 text-left text-xs transition-colors hover:bg-muted")}>
       <div className="font-medium">{r.name}</div>
-      <div className={cn("flex items-center gap-1", vacant ? "text-destructive" : "text-muted-foreground")}>
-        {vacant ? <><UserX className="h-3 w-3" />VACANT{noBackup && " · no backup"}</> : <>{r.holder} · {r.capacity}%</>}
+      <div className={cn("flex items-center gap-1 text-muted-foreground", vacant && "text-destructive")}>
+        {vacant ? <><UserX className="h-3 w-3" /><span>Vacant{noBackup && " · no backup"}</span></>
+          : unnamed ? <span>Assign a person</span>
+          : <>{r.holder} · {r.capacity}%</>}
       </div>
     </button>
   );
@@ -85,7 +87,7 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
     <div className="flex flex-col items-center">
       <div className="w-56 rounded-lg border bg-card p-2.5 shadow-sm">
         <button type="button" className="text-left text-sm font-semibold leading-tight hover:underline" onClick={() => onEditBody(b.id)} title="Edit body">{b.name}</button>
-        <div className="mb-1.5 text-[11px] text-muted-foreground">{b.cadence} · {b.members} members</div>
+        <div className="mb-1.5 text-[11px] text-muted-foreground">{b.cadence}{roles.length ? ` · ${roles.length} role${roles.length === 1 ? "" : "s"}` : ""}</div>
         <div className="space-y-1">{roles.map((r) => <RoleChip key={r.id} m={m} r={r} onEdit={onEdit} />)}</div>
       </div>
       {children.length > 0 && (
@@ -105,6 +107,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
+  const unnamed = m.roles.filter((r) => needsPerson(r) && r.template).length;
   const model = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated")) ?? ORG_MODELS[2]!;
   const [editBody, setEditBody] = useState<string | null>(null);
   const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
@@ -143,7 +146,8 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm">Governance structure</CardTitle>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><span className="h-3 w-5 rounded border-2 border-dashed border-destructive" />Vacant role ({vacant})</span>
+            {vacant > 0 && <span className="inline-flex items-center gap-1 text-destructive">Vacant ({vacant})</span>}
+            {unnamed > 0 && <span>Needs a person ({unnamed})</span>}
             <span>Click a body or role to edit</span>
             <Button size="sm" variant="outline" onClick={addBody}><Plus className="h-4 w-4" />Add body</Button>
           </div>
@@ -261,8 +265,8 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
               <div className="space-y-1.5"><Label>Role name</Label><CommitInput value={r.name} onCommit={(v) => upd((t) => { t.name = v || t.name; })} /></div>
               <div className="space-y-1.5">
                 <Label>Holder</Label>
-                <CommitInput value={r.holder ?? ""} placeholder="Vacant" onCommit={(v) => upd((t) => { t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} />
-                {r.holder && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => upd((t) => { t.holder = null; t.capacity = 0; })}><UserX className="h-3 w-3" />Mark vacant</Button>}
+                <CommitInput value={r.holder ?? ""} placeholder="Assign a person" onCommit={(v) => upd((t) => { const name = v.trim(); if (name) { t.holder = name; delete t.template; if (t.capacity === 0) t.capacity = 50; } else { t.holder = null; t.template = true; } })} />
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => upd((t) => { t.holder = null; t.capacity = 0; delete t.template; })}><UserX className="h-3 w-3" />Mark vacant</Button>
               </div>
               <div className="space-y-1.5"><Label>Availability for governance ({r.capacity}%)</Label><CommitInput type="number" min={0} max={100} value={r.capacity} onCommit={(v) => upd((t) => { t.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></div>
               <div className="space-y-1.5"><Label>Body</Label>
@@ -293,7 +297,7 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
 function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0 }); });
+  const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
   const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
   const tryRemove = (id: string, name: string) => {
     const refs = roleReferences(m, id);

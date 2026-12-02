@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { CommitInput, MissionSelect, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
+import { ChevronRight, Plus } from "lucide-react";
+import { CommitInput, MissionSelect, OverflowMenu, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { Sparkline } from "@/components/gov/charts";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -15,11 +15,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
+import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
-import { defaultRoleIds, getRole, isVacant, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
+import { defaultRoleIds, getRole, isVacant, needsPerson, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, DQDimension, DQRule, ModelState, Workflow, WorkflowStep } from "@/domain/types";
 import { DQ_DIMENSIONS, CONTROL_FREQUENCIES } from "@/domain/types";
 import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
@@ -46,6 +47,7 @@ function Configure() {
   return (
     <div className="space-y-4">
       <PageHeader title="Controls & KPIs" desc="Turn the design into operating procedures: workflows with SLAs and escalation, a DQ rule library linked to CDEs, the control framework and KPIs." />
+      <StarterRolesOffer />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
         <TabsList>
           <TabsTrigger value="workflows">Workflows</TabsTrigger>
@@ -80,27 +82,37 @@ function WorkflowsTab() {
   );
   const proc = m.processes.find((p) => p.id === wf.processId);
   const warnings = workflowWarnings(m, wf);
+  const attention = warnings.filter((w) => w.severity === "critical" || w.severity === "high" || w.severity === "medium");
   const tot = totalSla(wf);
   const updWf = (fn: (w: Workflow) => void) => edit((x) => { const t = x.workflows.find((w) => w.id === wf.id); if (t) fn(t); });
   const updStep = (sid: string, fn: (s: WorkflowStep) => void) => updWf((w) => { const s = w.steps.find((y) => y.id === sid); if (s) fn(s); });
   const move = (i: number, d: -1 | 1) => updWf((w) => { const j = i + d; if (j < 0 || j >= w.steps.length) return; [w.steps[i], w.steps[j]] = [w.steps[j]!, w.steps[i]!]; });
+  const addStep = () => {
+    const d = defaultRoleIds(m);
+    updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); });
+  };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <Card className="self-start">
-        <CardContent className="p-2">
+    <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="self-start rounded-lg border bg-card">
+        <div className="flex items-center justify-between border-b px-3 py-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workflows</h2>
+        </div>
+        <div className="p-1.5">
           {m.workflows.map((w) => {
             const ws = workflowWarnings(m, w);
-            const worst = ws.some((x) => x.severity === "critical") ? "red" : ws.some((x) => x.severity === "high") ? "amber" : ws.length ? "amber" : "green";
+            const worst = ws.some((x) => x.severity === "critical") ? "red" : ws.some((x) => x.severity === "high" || x.severity === "medium") ? "amber" : "green";
             return (
               <button key={w.id} type="button" onClick={() => setSel(w.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted", w.id === wf.id && "bg-muted font-medium")}>
-                <RagDot rag={worst} /><span className="flex-1 truncate">{w.name}</span>{ws.length > 0 && <span className="font-mono text-xs text-muted-foreground">{ws.length}</span>}
+                <RagDot rag={worst} /><span className="flex-1 truncate">{w.name}</span>
               </button>
             );
           })}
-          <Button variant="ghost" size="sm" className="mt-1 w-full justify-start text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />New workflow</Button>
-        </CardContent>
-      </Card>
+        </div>
+        <div className="border-t p-1.5">
+          <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />New workflow</Button>
+        </div>
+      </div>
       <NewWorkflowDialog open={creating} onClose={() => setCreating(false)} onCreated={setSel} />
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
@@ -115,58 +127,69 @@ function WorkflowsTab() {
         </AlertDialogContent>
       </AlertDialog>
       <div className="space-y-4">
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+        {attention.length > 0 && (
+          <div className="rounded-lg border bg-card px-4 py-3">
+            <div className="text-sm font-medium">Needs attention ({attention.length})</div>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {attention.map((w, k) => (
+                <li key={k} className="flex items-start gap-2">
+                  <SevBadge s={w.severity} />
+                  <span className="text-muted-foreground">{w.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="rounded-lg border bg-card">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
             <div>
-              <CardTitle className="text-sm">{wf.name}</CardTitle>
-              <div className="text-xs text-muted-foreground">{proc?.name}{proc?.regulatory && " · compliance-critical process"}</div>
+              <h2 className="text-sm font-semibold">{wf.name}</h2>
+              <div className="text-xs text-muted-foreground">{proc?.name}{proc?.regulatory && " · compliance-critical process"} · End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && ` / ${COMPLIANCE_WINDOW_HOURS}h window`}</div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span>End-to-end SLA <span className={cn("font-mono font-semibold", proc?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span>{proc?.regulatory && <span className="text-muted-foreground"> / {COMPLIANCE_WINDOW_HOURS}h window</span>}</span>
-              <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => { const d = defaultRoleIds(m); updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); }); }}><Plus className="h-4 w-4" />Add step</Button>
-              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" />Delete workflow</Button>
-            </div>
-          </CardHeader>
-          <CardContent className="overflow-x-auto pb-4">
+            <OverflowMenu label="Workflow actions" items={[
+              { label: "Add a step", onClick: addStep, disabled: !m.roles.length },
+              { label: "Delete workflow", onClick: () => setConfirmDelete(true), destructive: true },
+            ]} />
+          </div>
+          <div className="overflow-x-auto p-4">
             <div className="flex min-w-max items-stretch gap-1">
               {wf.steps.map((s, i) => {
                 const role = getRole(m, s.roleId);
-                const stepWarn = warnings.filter((w) => w.stepId === s.id);
-                const bad = stepWarn.some((w) => w.severity === "critical" || w.severity === "high");
+                const vacant = isVacant(role);
+                const unnamed = needsPerson(role) && role?.template;
                 return (
                   <div key={s.id} className="flex items-center gap-1">
-                    <div className={cn("w-60 space-y-2 rounded-lg border bg-card p-3", bad && "border-destructive/60", isVacant(role) && "border-2 border-dashed border-destructive")}>
+                    <div className={cn("group relative w-60 space-y-2 rounded-lg border bg-background p-3")}>
                       <div className="flex items-center gap-1">
                         <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
                         <CommitInput value={s.name} className="h-7 flex-1 font-medium" onCommit={(v) => updStep(s.id, (t) => { t.name = v || t.name; })} />
+                        <div className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                          <OverflowMenu label={`Actions for ${s.name}`} items={[
+                            { label: "Move earlier", onClick: () => move(i, -1), disabled: i === 0 },
+                            { label: "Move later", onClick: () => move(i, 1), disabled: i === wf.steps.length - 1 },
+                            { label: "Remove step", onClick: () => updWf((w) => { w.steps = w.steps.filter((y) => y.id !== s.id); }), disabled: wf.steps.length <= 1, destructive: true },
+                          ]} />
+                        </div>
                       </div>
-                      <div><Label className="text-[11px] text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
+                      {vacant && <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/5 px-2 py-0.5 text-[10px] font-medium text-destructive">Vacant owner</span>}
+                      {unnamed && !vacant && <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Assign a person</span>}
+                      <div><Label className="text-[11px] text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} label={`Owner for ${s.name}`} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
                       <div className="grid grid-cols-2 gap-2">
                         <div><Label className="text-[11px] text-muted-foreground">SLA (h)</Label><CommitInput type="number" min={1} value={s.slaHours} onCommit={(v) => updStep(s.id, (t) => { t.slaHours = Math.max(1, Number(v) || 1); })} /></div>
                         <div><Label className="text-[11px] text-muted-foreground">Escalate after (h)</Label><CommitInput type="number" min={1} value={s.escalateAfterHours ?? ""} placeholder="—" onCommit={(v) => updStep(s.id, (t) => { if (v) t.escalateAfterHours = Math.max(1, Number(v) || 1); else delete t.escalateAfterHours; })} /></div>
                       </div>
-                      <div><Label className="text-[11px] text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
-                      {stepWarn.map((w, k) => <div key={k} className="flex items-start gap-1 text-[11px]"><SevBadge s={w.severity} /><span className="text-muted-foreground">{w.kind.replace("_", " ")}</span></div>)}
-                      <div className="flex justify-end gap-0.5">
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)} title="Move earlier"><ArrowUp className="h-3 w-3 -rotate-90" /></Button>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={i === wf.steps.length - 1} onClick={() => move(i, 1)} title="Move later"><ArrowDown className="h-3 w-3 -rotate-90" /></Button>
-                        <Button size="icon" variant="ghost" className="h-6 w-6" disabled={wf.steps.length <= 1} onClick={() => updWf((w) => { w.steps = w.steps.filter((y) => y.id !== s.id); })} title="Remove step"><Trash2 className="h-3 w-3" /></Button>
-                      </div>
+                      <div><Label className="text-[11px] text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone label={`Escalation for ${s.name}`} onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
                     </div>
                     {i < wf.steps.length - 1 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
                   </div>
                 );
               })}
+              <button type="button" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={addStep} className="flex w-36 shrink-0 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground hover:bg-muted/50 disabled:opacity-50">
+                <Plus className="mr-1 h-3.5 w-3.5" />Add step
+              </button>
             </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Workflow checks ({warnings.length})</CardTitle></CardHeader>
-          <CardContent className="space-y-1.5">
-            {warnings.length === 0 && <p className="text-sm text-muted-foreground">No issues: every step has an owner, an escalation path and SLAs within the compliance window.</p>}
-            {warnings.map((w, k) => <div key={k} className="flex items-center gap-2 text-sm"><SevBadge s={w.severity} /><span>{w.message}</span></div>)}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -220,7 +243,7 @@ function ControlsTab() {
                   </Select>
                 </TableCell>
                 <TableCell><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
-                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${c.name}`} onClick={() => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                <TableCell><OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete control", onClick: () => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); }), destructive: true }]} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -285,7 +308,7 @@ function KpisTab() {
                 </TableCell>
                 <TableCell><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
                 <TableCell><Sparkline values={[...k.history, kpiCurrent(m, k)]} /></TableCell>
-                <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${k.name}`} onClick={() => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                <TableCell><OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -360,7 +383,7 @@ function RulesTab() {
                           <div key={l.cdeId} className="flex items-center gap-1.5">
                             <span className={cn("min-w-0 flex-1 truncate text-xs", r.passRate < l.tolerance && "text-destructive")}>{cdeName(l.cdeId)}</span>
                             <CommitInput type="number" className={cn("w-20", l.tolerance < r.threshold && "border-warning")} min={0} max={100} value={l.tolerance} onCommit={(v) => upd(r.id, (t) => { const x = t.links.find((y) => y.cdeId === l.cdeId); if (x) x.tolerance = Math.min(100, Math.max(0, Number(v) || 0)); })} />
-                            <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Unlink CDE" onClick={() => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); })}><Trash2 className="h-3.5 w-3.5" /></Button>
+                            <OverflowMenu label="Unlink data" items={[{ label: "Unlink this data", onClick: () => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); }), destructive: true }]} />
                           </div>
                         ))}
                         <Select value="" onValueChange={(v) => upd(r.id, (t) => { if (!t.links.some((y) => y.cdeId === v)) t.links.push({ cdeId: v, tolerance: t.threshold }); })}>
@@ -369,7 +392,7 @@ function RulesTab() {
                         </Select>
                       </div>
                     </TableCell>
-                    <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Delete rule" onClick={() => edit((x) => { x.dqRules = x.dqRules.filter((y) => y.id !== r.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                    <TableCell><OverflowMenu label="Rule actions" items={[{ label: "Delete rule", onClick: () => edit((x) => { x.dqRules = x.dqRules.filter((y) => y.id !== r.id); }), destructive: true }]} /></TableCell>
                   </TableRow>
                 );
               })}

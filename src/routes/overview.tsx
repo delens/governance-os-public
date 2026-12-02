@@ -7,6 +7,7 @@ import { BookOpen, ClipboardCheck } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat, WeaknessRow } from "@/components/gov/ui";
 import { EmptyState, Term } from "@/components/gov/help";
 import { StartHereBottom, StartHereTop } from "@/components/gov/StartHere";
+import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { ProBadge } from "@/components/gov/ProBadge";
 import { aiRuleGaps, aiRulesCoverage } from "@/domain/engine/ai-rules";
 import { MaturityRadar } from "@/components/gov/charts";
@@ -71,6 +72,7 @@ function Overview() {
       <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`}
         actions={<Button asChild variant="outline"><Link to={own ? "/assess" : "/try"}>Assess your own company</Link></Button>} />
 
+      <StarterRolesOffer />
       <StartHereTop gap={own && answered === 0 ? null : next} />
 
       {own && answered === 0 ? (
