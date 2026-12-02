@@ -97,16 +97,26 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `src/lib/cloud/providers.test.ts`
 - `first-visit.test.tsx` (results-page on-ramp without an account, preserved pending answers, in-place mission assignment)
 - `landing.test.tsx` (demo-first landing, three-question quick set, page-guide references, AI-rule validation)
+- `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
+- `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 
-143 tests in total at this snapshot.
+151 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot lands a first-time visitor in the Halvard Group demo, shortens every page explainer, adds verified external-framework references behind “Learn more”, explains AI sources and the EU AI Act on the AI data rules page, and replaces unchecked free text with structured, validated inputs across the product. It sits on top of the 2 December diagnostic on-ramp, earlier Lovable passes, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+This snapshot gives own models a realistic mid-size starter role pack, a grouped owner picker you can add a role or a person from, and a calmer visual hierarchy (underline tabs, one primary action, overflow menus, a quieter header). It sits on top of the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+
+### Realistic owners and a calmer interface
+1. **Owners** — a new own model (including one started from the three-question check) now begins with typical mid-size roles: Chief Data Officer, Data Governance Lead, Data Owners and Stewards for Sales, Finance, Operations and HR, a Data Custodian (IT system owner), Data Protection Officer, Information Security Lead, AI / Analytics Lead, and a Process Owner. They are editable templates. Vacancy is a deliberate “Mark vacant” state, not the default. Escalation defaults to the CDO. Owner dropdowns are grouped, show the assigned person, and let you add a role or assign a person without leaving the field. The same picker is used on workflows, controls, KPIs, quality rules, the catalogue, systems, issues, AI rules and related forms.
+2. **Existing own models** — are not silently rewritten. If a saved own model only has a few roles, Start here, the Operating model and Controls & KPIs offer to add the starter roles. Nothing from the Halvard demo (including people’s names) is injected. You can decline the offer.
+3. **Halvard demo** — already has filled owners except the known vacant Supply Chain Data Owner, which stays as a practice gap.
+4. **Visual hierarchy** — tabs are underlined, not button-shaped. Each page has one filled primary action; secondary actions are quieter; delete and other destructive actions sit in a ⋯ menu. Workflow step move/remove actions appear on hover in that menu. Red dashed “vacant” cards are replaced by a calm badge and a single “Needs attention” summary. The header keeps Sign in and the workspace switcher; Tour, Export JSON and Reset demo move into a ⋯ menu. The left nav is grouped (Diagnose, Design, Data, Usage, Plan, Help) with a current-page highlight.
+5. **Tests** — 151 in total, including `owners.test.ts` and `owner-picker.test.tsx`.
 
 ### Demo-first landing, primers, and structured inputs
+This snapshot still includes the work below.
 1. **Landing** — `/` is no longer a marketing page. A first visit opens the pre-filled Halvard Group demo on Start here. The banner and public header point to an optional “Assess your own company” path (`/try`) of three short situations (owner, data quality, responsible use). The full eighteen-question diagnostic remains on Diagnose.
 2. **Page explainers** — each module opens with one or two lines (what it is and what to do). Longer “why it matters”, “what you get”, and official framework links sit behind “Learn more”, with a short “not legal advice” note. First-run tour slides start from “You are in the demo”.
 3. **AI data rules** — “What is an AI source?” is always visible. A collapsed “EU AI Act in brief” covers risk bands (prohibited, high-risk, limited/transparency, minimal), provider and deployer, data-governance expectations, AI literacy, and a GDPR link for personal data. Timelines follow the Commission and AI Act Service Desk as of 2 December 2026, including Digital Omnibus date shifts (most Annex III high-risk duties 2 December 2027; Annex I 2 August 2028). Dates can change; this is not legal advice.
