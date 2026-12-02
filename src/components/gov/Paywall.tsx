@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { startProCheckout } from "@/lib/cloud/checkout";
 import { stripePaymentLink } from "@/lib/cloud/config";
-import { canUse, FEATURE_COPY, type Feature } from "@/lib/cloud/plans";
+import { canUse, FEATURE_COPY, showProUi, type Feature } from "@/lib/cloud/plans";
 import { useAuth } from "@/lib/cloud/session";
 import { joinWaitlist } from "@/lib/cloud/waitlist";
 import { toast } from "sonner";
@@ -90,6 +90,6 @@ export function WaitlistForm({ defaultEmail = "", source = "pro" }: { defaultEma
 
 export function FeatureGate({ feature, children }: { feature: Feature; children: ReactNode }) {
   const { plan } = useAuth();
-  if (!canUse(plan, feature)) return <Paywall feature={feature} />;
-  return children;
+  if (!showProUi() || canUse(plan, feature)) return children;
+  return <Paywall feature={feature} />;
 }
