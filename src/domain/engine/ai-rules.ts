@@ -1,6 +1,6 @@
 import type { AiPermission, AiRule, AiTool, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
 import { AI_TOOLS } from "../seed-ai-rules";
-import { getRole, isVacant } from "./helpers";
+import { getRole, needsPerson } from "./helpers";
 
 /** A rule counts as current when it was reviewed within this many days. */
 export const REVIEW_DAYS = 365;
@@ -53,7 +53,7 @@ export function validateAiRule(m: ModelState, r: AiRule, now = Date.now()): AiRu
   else if (source.length > SOURCE_MAX) e.source = `Keep the name under ${SOURCE_MAX} characters.`;
   if (!r.ownerRoleId) e.ownerRoleId = "Pick who owns this decision.";
   else if (!getRole(m, r.ownerRoleId)) e.ownerRoleId = "That role is no longer in the model. Pick another.";
-  else if (r.aiActRisk === "high-risk" && isVacant(getRole(m, r.ownerRoleId))) {
+  else if (r.aiActRisk === "high-risk" && needsPerson(getRole(m, r.ownerRoleId))) {
     e.ownerRoleId = "High-risk use needs a named person in the owner role.";
   }
   if (!r.sensitivity) e.sensitivity = "Pick how sensitive this data is.";
@@ -194,7 +194,7 @@ export function reviewOverdue(r: AiRule, now = Date.now()): boolean {
 /** The owner role is missing, deleted or has nobody in it. */
 export function ownerMissing(m: ModelState, r: AiRule): "none" | "vacant" | null {
   if (!r.ownerRoleId || !getRole(m, r.ownerRoleId)) return "none";
-  return isVacant(getRole(m, r.ownerRoleId)) ? "vacant" : null;
+  return needsPerson(getRole(m, r.ownerRoleId)) ? "vacant" : null;
 }
 
 export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {

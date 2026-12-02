@@ -56,6 +56,11 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
     }
   }
 
+  const unnamedTemplates = m.roles.filter((r) => r.template && !r.holder);
+  if (unnamedTemplates.length) {
+    add({ category: "Roles", severity: "low", title: `${unnamedTemplates.length} starter role${unnamedTemplates.length === 1 ? "" : "s"} still need a person`, evidence: unnamedTemplates.slice(0, 6).map((r) => r.name).join(", ") + (unnamedTemplates.length > 6 ? ` and ${unnamedTemplates.length - 6} more` : "") + ".", impact: "Decisions can still be assigned to the role; a named person makes them easier to run.", fix: "Open a role and assign a person, or mark it vacant if the post is deliberately empty.", link: { to: "/design", tab: "roles" } });
+  }
+
   for (const r of m.roles) {
     if (isVacant(r) && (!r.backupRoleId || isVacant(getRole(m, r.backupRoleId)))) {
       const b = fallbackRole(m, r.id);
@@ -65,7 +70,7 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
 
   for (const wf of m.workflows) {
     for (const w of workflowWarnings(m, wf)) {
-      if (w.kind === "vacant_owner") continue;
+      if (w.kind === "vacant_owner" || w.kind === "name_person") continue;
       const esc = fallbackRole(m);
       const fixable = (w.kind === "dead_end" || w.kind === "no_escalation") && w.stepId && esc;
       add({ category: "Workflow", severity: w.severity, title: `${wf.name}: ${w.message}`, evidence: w.message, impact: w.kind === "sla_window" || w.kind === "total_sla" ? "Deadlines are missed and stakeholders wait for data or decisions." : "Issues stall without anyone empowered to unblock them.", fix: w.kind.includes("sla") ? "Shorten SLAs or split the step." : "Add an escalation path.", link: { to: "/configure", tab: "workflows" }, ...(fixable ? { autoFix: { kind: "addEscalation", workflowId: wf.id, stepId: w.stepId!, roleId: esc! } as AutoFix } : {}) });
