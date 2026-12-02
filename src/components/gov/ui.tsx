@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
+import { OwnerPicker } from "./OwnerPicker";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { ModelState, Severity, Weakness } from "@/domain/types";
@@ -53,15 +56,29 @@ export const RagDot = ({ rag }: { rag: "green" | "amber" | "red" }) => (
   <span className={cn("inline-block h-2.5 w-2.5 rounded-full", rag === "green" ? "bg-success" : rag === "amber" ? "bg-warning" : "bg-destructive")} />
 );
 
-export function RoleSelect({ m, value, onChange, allowNone, className }: { m: ModelState; value?: string | null | undefined; onChange: (v: string | undefined) => void; allowNone?: boolean | undefined; className?: string | undefined }) {
+export function RoleSelect({ m, value, onChange, allowNone, className, label }: { m: ModelState; value?: string | null | undefined; onChange: (v: string | undefined) => void; allowNone?: boolean | undefined; className?: string | undefined; label?: string | undefined }) {
+  return <OwnerPicker m={m} value={value} onChange={onChange} allowNone={allowNone} className={className} label={label} />;
+}
+
+export type OverflowItem = { label: string; onClick: () => void; destructive?: boolean; disabled?: boolean; hidden?: boolean };
+
+/** Quiet ⋯ menu for secondary and destructive actions, so pages keep one clear primary button. */
+export function OverflowMenu({ items, label = "More actions" }: { items: OverflowItem[]; label?: string }) {
+  const shown = items.filter((i) => !i.hidden);
+  if (!shown.length) return null;
   return (
-    <Select value={value ?? "__none"} onValueChange={(v) => onChange(v === "__none" ? undefined : v)}>
-      <SelectTrigger className={cn("h-8 text-xs", className)}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        {allowNone && <SelectItem value="__none">— none —</SelectItem>}
-        {m.roles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}{r.holder ? "" : " (vacant)"}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={label}><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {shown.map((i) => (
+          <DropdownMenuItem key={i.label} disabled={i.disabled} className={i.destructive ? "text-destructive focus:text-destructive" : undefined} onClick={i.onClick}>
+            {i.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
