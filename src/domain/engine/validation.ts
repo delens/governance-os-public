@@ -26,6 +26,7 @@ const AI_IMPACT: Record<AiGapKind, string> = {
   tools: "People pick their own tools, including ones the company has not checked.",
   logging: "If something goes wrong, nobody can see what was shared.",
   review: "The rule may no longer match the tools or the data.",
+  high_risk: "A high-risk use is missing logging or a named owner.",
 };
 
 /** Detects structural weaknesses in the model. Pure. */

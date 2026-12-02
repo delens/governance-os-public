@@ -7,7 +7,7 @@ import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
-import { aiRulesCoverage } from "./ai-rules";
+import { aiRulesCoverage, toolNamesFor } from "./ai-rules";
 import { KNOWLEDGE_AREAS } from "../knowledge";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
 
@@ -104,7 +104,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       const comms = (m.commsPlan ?? []).map((c) => `- ${c.audience} (${c.status}): ${c.message}`);
       const rules = m.aiRules ?? [];
       const aiRules = rules.length
-        ? [`${aiRulesCoverage(m, now)}% of sources have an owner, a decision and a review in the last 12 months.`, table(["Source", "Sensitivity", "AI permission", "Owner", "Approved tools", "Conditions", "Logged", "Last reviewed"], rules.map((r) => [r.source, r.sensitivity, r.permission ?? "No decision", getRole(m, r.ownerRoleId)?.name ?? "—", r.tools || "—", r.conditions || "—", r.logged ? "Yes" : "No", r.reviewed ?? "Never"]))].join("\n\n")
+        ? [`${aiRulesCoverage(m, now)}% of sources have an owner, a decision and a review in the last 12 months.`, table(["Source", "Sensitivity", "AI permission", "Owner", "Approved tools", "Conditions", "Logged", "Last reviewed"], rules.map((r) => [r.source, r.sensitivity, r.permission ?? "No decision", getRole(m, r.ownerRoleId)?.name ?? "—", toolNamesFor(m, r) || "—", r.conditions || "—", r.logged ? "Yes" : "No", r.reviewed ?? "Never"]))].join("\n\n")
         : "No AI data usage rules recorded.";
       const eth = (m.ethicsReviews ?? []).map((r) => `- ${r.title} — ${r.status}. ${r.purpose}`);
       return [

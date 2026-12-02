@@ -8,7 +8,7 @@ export function systemReferences(m: ModelState, id: string): RoleReference[] {
 }
 
 export function newSystem(): DataSystem {
-  return { id: `sys-${Date.now()}`, name: "New system", layer: "Source", tech: "", custodianRoleId: null, recoveryTested: false, classification: "Internal" };
+  return { id: `sys-${Date.now()}`, name: "New system", layer: "Source", tech: "", kind: "other", personalData: false, nis2Status: "not-assessed", custodianRoleId: null, recoveryTested: false, classification: "Internal" };
 }
 
 /** Call only when systemReferences is empty. AI data rules that named the system keep their source name and lose the link. */
