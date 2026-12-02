@@ -11,10 +11,26 @@ export type Feature =
 
 const FREE = new Set<Feature>(["quick-diagnostic", "overview"]);
 
-/** Signed-out local demo stays fully usable. Signed-in free users are gated. */
-export function canUse(plan: PlanId, feature: Feature): boolean {
+/**
+ * Commercial Pro gating. When false, every feature is unlocked for anonymous and signed-in
+ * users, and Pro/pricing UI stays hidden. The gating functions remain so Pro can be switched back on later.
+ */
+export const PRO_ENABLED = false;
+
+export function showProUi(proEnabled = PRO_ENABLED): boolean {
+  return proEnabled;
+}
+
+/** Plan-based access when Pro is on. With Pro off, everything is allowed. */
+export function canUseOnPlan(plan: PlanId, feature: Feature, proEnabled = PRO_ENABLED): boolean {
+  if (!proEnabled) return true;
   if (plan === "demo" || plan === "pro" || plan === "team") return true;
   return FREE.has(feature);
+}
+
+/** Signed-out local demo stays fully usable. Signed-in free users are gated only when Pro is on. */
+export function canUse(plan: PlanId, feature: Feature): boolean {
+  return canUseOnPlan(plan, feature);
 }
 
 export function parsePlan(value: string | null | undefined): Exclude<PlanId, "demo"> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUse, featureForPath, parsePlan, type Feature, type PlanId } from "@/lib/cloud/plans";
+import { canUse, canUseOnPlan, featureForPath, parsePlan, PRO_ENABLED, showProUi, type Feature, type PlanId } from "@/lib/cloud/plans";
 import { createBlankModel, hasLocalEdits, modelFromAnswers, workspacePayload } from "@/domain/engine/from-answers";
 import { createSeed, SCHEMA_VERSION, upgradeModel } from "@/domain/seed";
 import { QUICK_IDS } from "@/domain/diagnostic";
@@ -11,17 +11,27 @@ describe("plan gating", () => {
   const pro: PlanId = "pro";
   const demo: PlanId = "demo";
 
-  it("lets a signed-out demo use every feature, and limits free to quick diagnostic and overview", () => {
+  it("unlocks every feature for every plan while PRO_ENABLED is off, and hides Pro UI", () => {
     const features: Feature[] = ["quick-diagnostic", "overview", "full-diagnostic", "operating-model", "stress-test", "roadmap", "blueprint-export"];
-    for (const f of features) expect(canUse(demo, f), f).toBe(true);
-    expect(canUse(free, "quick-diagnostic")).toBe(true);
-    expect(canUse(free, "overview")).toBe(true);
-    expect(canUse(free, "full-diagnostic")).toBe(false);
-    expect(canUse(free, "operating-model")).toBe(false);
-    expect(canUse(free, "stress-test")).toBe(false);
-    expect(canUse(free, "roadmap")).toBe(false);
-    expect(canUse(free, "blueprint-export")).toBe(false);
-    for (const f of features) expect(canUse(pro, f), f).toBe(true);
+    expect(PRO_ENABLED).toBe(false);
+    expect(showProUi()).toBe(false);
+    for (const plan of [demo, free, pro] as const) {
+      for (const f of features) expect(canUse(plan, f), `${plan}:${f}`).toBe(true);
+    }
+  });
+
+  it("keeps the old plan limits ready for when Pro is switched back on", () => {
+    const features: Feature[] = ["quick-diagnostic", "overview", "full-diagnostic", "operating-model", "stress-test", "roadmap", "blueprint-export"];
+    for (const f of features) expect(canUseOnPlan(demo, f, true), f).toBe(true);
+    expect(canUseOnPlan(free, "quick-diagnostic", true)).toBe(true);
+    expect(canUseOnPlan(free, "overview", true)).toBe(true);
+    expect(canUseOnPlan(free, "full-diagnostic", true)).toBe(false);
+    expect(canUseOnPlan(free, "operating-model", true)).toBe(false);
+    expect(canUseOnPlan(free, "stress-test", true)).toBe(false);
+    expect(canUseOnPlan(free, "roadmap", true)).toBe(false);
+    expect(canUseOnPlan(free, "blueprint-export", true)).toBe(false);
+    for (const f of features) expect(canUseOnPlan(pro, f, true), f).toBe(true);
+    expect(showProUi(true)).toBe(true);
   });
 
   it("maps app routes to the features that unlock them", () => {

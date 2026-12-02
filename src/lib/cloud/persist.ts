@@ -39,6 +39,29 @@ export function rememberedWorkspaceId(): string | null {
   return localStorage.getItem(WORKSPACE_ID_KEY);
 }
 
+/** Turns a cloud save/create error into a short sentence a person can act on. */
+export function friendlyWorkspaceError(error: { message?: string; code?: string } | null | undefined): Error {
+  const code = error?.code ?? "";
+  const msg = error?.message ?? "";
+  if (code === "42501" || /row-level security/i.test(msg)) {
+    return new Error("The cloud refused to save this workspace. Sign out, sign in again, and retry.");
+  }
+  if (code === "23503") {
+    return new Error("Your account is not fully set up in the cloud yet. Sign out, sign in again, and retry.");
+  }
+  if (code === "23514") {
+    return new Error("The workspace could not be saved because some of the data was not in the expected form.");
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    return new Error("Could not reach the cloud. Check your connection and retry.");
+  }
+  const plain = msg.trim();
+  if (plain && !plain.startsWith("{") && plain.length < 200) {
+    return new Error(`Could not save the workspace: ${plain}`);
+  }
+  return new Error("Could not save the workspace.");
+}
+
 /** The email shown in the app comes from the live session only; it is not read from our tables. */
 export async function loadProfile(userId: string, email?: string | null): Promise<ProfileSummary | null> {
   const sb = getSupabase();
@@ -86,7 +109,7 @@ export async function createWorkspace(input: { userId: string; name: string; mod
     model: payload.model as unknown as Json,
     created_by: input.userId,
   }).select("id, name, schema_version, updated_at").single();
-  if (error) throw error;
+  if (error) throw friendlyWorkspaceError(error);
   return { id: data.id, name: data.name, schemaVersion: data.schema_version, updatedAt: data.updated_at, role: "owner" };
 }
 
@@ -100,7 +123,7 @@ export async function saveWorkspace(id: string, model: ModelState, name?: string
   };
   if (name) patch.name = name.slice(0, 120);
   const { error } = await sb.from("workspaces").update(patch).eq("id", id);
-  if (error) throw error;
+  if (error) throw friendlyWorkspaceError(error);
 }
 
 export { hasLocalEdits };

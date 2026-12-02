@@ -8,7 +8,7 @@ import { applyAllAutoFixes, findWeaknesses } from "@/domain/engine/validation";
 import { buildBlueprint } from "@/domain/engine/blueprint";
 import { missionForControl, missionForKpi } from "@/domain/engine/links";
 import { PAGE_GUIDE, GLOSSARY } from "@/domain/guide";
-import { canUse, featureForPath } from "@/lib/cloud/plans";
+import { canUse, canUseOnPlan, featureForPath } from "@/lib/cloud/plans";
 import { AI_RULES } from "@/domain/seed-ai-rules";
 import type { AiRule, ModelState } from "@/domain/types";
 
@@ -252,9 +252,10 @@ describe("AI data rules: placement", () => {
     const ids = new Set(GLOSSARY.map((g) => g.id));
     for (const id of ["ai-data-rule", "ai-permission", "sensitivity", "personal-data", "anonymised", "approved-ai-tools", "prompt-log"]) expect(ids.has(id), id).toBe(true);
     expect(featureForPath("/ai-rules")).toBe("operating-model");
-    expect(canUse("free", "operating-model")).toBe(false);
-    expect(canUse("pro", "operating-model")).toBe(true);
-    expect(canUse("demo", "operating-model")).toBe(true);
+    expect(canUse("free", "operating-model")).toBe(true);
+    expect(canUseOnPlan("free", "operating-model", true)).toBe(false);
+    expect(canUseOnPlan("pro", "operating-model", true)).toBe(true);
+    expect(canUseOnPlan("demo", "operating-model", true)).toBe(true);
   });
   it("keeps sector-specific wording out of the seed", () => {
     const text = JSON.stringify(AI_RULES);
