@@ -1,11 +1,22 @@
 import type { ModelState, Role } from "../types";
 
 export const getRole = (m: ModelState, id?: string | null): Role | undefined => (id ? m.roles.find((r) => r.id === id) : undefined);
-export const isVacant = (r?: Role) => !r || !r.holder;
+/** Deliberate vacancy: nobody holds the post, and it is not a starter template waiting for a name. */
+export const isVacant = (r?: Role) => !r || (!r.holder && r.template !== true);
+/** True when a role exists but no person is named yet (template or vacant). */
+export const needsPerson = (r?: Role) => Boolean(r && !r.holder);
 export const roleLabel = (m: ModelState, id?: string | null): string => {
   const r = getRole(m, id);
   if (!r) return "—";
-  return `${r.name} – ${r.holder ?? "VACANT"}`;
+  if (r.holder) return `${r.name} — ${r.holder}`;
+  if (r.template) return `${r.name} — Assign a person`;
+  return `${r.name} (vacant)`;
+};
+export const roleTriggerLabel = (r?: Role | null): string => {
+  if (!r) return "Choose a role";
+  if (r.holder) return `${r.name} — ${r.holder}`;
+  if (r.template) return `${r.name} — Assign a person`;
+  return `${r.name} (vacant)`;
 };
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const COMPLIANCE_WINDOW_HOURS = 120;

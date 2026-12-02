@@ -7,8 +7,8 @@ import type { ActivityStatus, CommsItem, EthicsReview, OrgModelKind } from "./pr
  */
 
 export type BodyType = "council" | "cdo_office" | "domain_owner" | "steward" | "custodian" | "dq_team" | "other";
-export type Domain = "Finance" | "Sales" | "Supply Chain" | "Customer" | "Operations" | "IT";
-export const DOMAINS: Domain[] = ["Finance", "Sales", "Supply Chain", "Customer", "Operations", "IT"];
+export type Domain = "Finance" | "Sales" | "Supply Chain" | "Customer" | "Operations" | "IT" | "HR";
+export const DOMAINS: Domain[] = ["Finance", "Sales", "Supply Chain", "Customer", "Operations", "IT", "HR"];
 
 export interface GovernanceBody {
   id: string;
@@ -24,12 +24,17 @@ export interface Role {
   id: string;
   name: string;
   bodyId: string;
-  /** Person name, or null = VACANT */
+  /** Person name, or null if no one is named yet. */
   holder: string | null;
   domain?: Domain;
   /** % availability, 0-100 */
   capacity: number;
   backupRoleId?: string;
+  /**
+   * Editable starter/template role. A missing person is not a deliberate vacancy —
+   * the next step is to assign a person, not to treat the post as empty.
+   */
+  template?: boolean;
 }
 
 export interface Process {
@@ -498,4 +503,6 @@ export interface ModelState {
   /** Adoption checkpoint scores (1-5) for the change programme. */
   adoption: Record<string, number>;
   ethicsReviews: EthicsReview[];
+  /** The person declined the starter role pack for an own model. */
+  starterRolesDeclined?: boolean;
 }

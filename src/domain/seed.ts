@@ -11,6 +11,7 @@ function normalizeModel(m: ModelState): ModelState {
 }
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
+import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
 
 export const SCHEMA_VERSION = "govos/3.0";
@@ -410,11 +411,8 @@ export function createSeed(): ModelState {
 /** A valid empty operating model: structure without the Halvard demo content. */
 export function createBlankModel(): ModelState {
   const m = createSeed();
-  m.roles = [
-    { id: "r-cdo", name: "Chief Data Officer", bodyId: "b-council", holder: null, capacity: 0 },
-    { id: "r-hodg", name: "Head of Data Governance", bodyId: "b-cdo", holder: null, capacity: 0, backupRoleId: "r-cdo" },
-  ];
-  m.bodies = m.bodies.map((b) => ({ ...b, members: 0 }));
+  m.bodies = structuredClone(STARTER_BODIES);
+  m.roles = structuredClone(STARTER_ROLES);
   m.raci = {};
   m.decisionRights = [];
   m.workflows = [];
