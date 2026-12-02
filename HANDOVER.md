@@ -19,7 +19,7 @@ The demo organisation is the fictional **Halvard Group**, a manufacturing and di
 - State: Zustand, with `localStorage` persistence for the local demo (`govos-state-v1`)
 - Styling: Tailwind CSS 4, shadcn/ui, lucide icons, recharts
 - Hosted accounts (optional): Supabase (magic-link auth, workspaces, row-level security). The committed anon / publishable key is meant to be public; data protection is in the database policies.
-- Plans: a Pro waitlist until a test-mode payment link is set (`VITE_STRIPE_PAYMENT_LINK`)
+- Plans: `PRO_ENABLED` in `src/lib/cloud/plans.ts` is currently `false`, so every feature is unlocked for anonymous and signed-in users, and Pro/pricing/upgrade UI is hidden. The old plan limits and Stripe/waitlist code remain in the repo, dormant, so Pro can be switched back on later. Do not treat the waitlist or payment link as a live offer while the flag is off.
 - Tests: Vitest + Testing Library
 
 ## How to run
@@ -95,20 +95,31 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `ai-rules.test.ts` (AI data rules: gaps and one-click fixes, coverage, migration of saved models, references, plan gating)
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
+- `src/lib/cloud/persist-errors.test.ts` (plain-language cloud-save errors)
 - `first-visit.test.tsx` (results-page on-ramp without an account, preserved pending answers, in-place mission assignment)
 - `landing.test.tsx` (demo-first landing, three-question quick set, page-guide references, AI-rule validation)
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 
-151 tests in total at this snapshot.
+156 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot gives own models a realistic mid-size starter role pack, a grouped owner picker you can add a role or a person from, and a calmer visual hierarchy (underline tabs, one primary action, overflow menus, a quieter header). It sits on top of the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+This snapshot unlocks every previously Pro-gated page for anyone with the link (including signed-in users), hides Pro and pricing from the UI, and explains what a Stress-test run does. It also includes a cloud-workspace save fix. It sits on top of the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+
+### All features unlocked; Pro hidden for now
+1. **Feature flag** — `PRO_ENABLED` in `src/lib/cloud/plans.ts` is `false`. `canUse` therefore returns true for every plan and feature (anonymous demo and signed-in free included). `canUseOnPlan(..., true)` keeps the old Free limits so Pro can be switched back on later without rewriting the gates.
+2. **UI** — Pro badges, nav locks, paywalls, Upgrade buttons, commercial plan chips (Free/Pro/Team), Start here “part of Pro” copy, and sign-in upgrade wording are hidden while the flag is off. Demo/Local workspace badges remain; they are not a pricing plan. Stripe checkout and the waitlist backend were not changed.
+3. **Stress-test (`/simulate`)** — a run plays a pressure situation against the current roles, workflows and decision rights, then scores where the model holds and where it breaks. Results are saved in history and can be opened again. The page states this in one line. The five scenarios already ran end to end on the Halvard demo and on an own model (history saved and reopened); no engine bug was found.
+4. **Tests** — 156 in total, including flag tests in `plans.test.ts` (unlocked while the flag is off; dormant limits when it is on).
+
+### First cloud workspace save
+A concurrent change on the same tip: creating the first cloud workspace was blocked because `INSERT … RETURNING` applied the SELECT policy before the owner membership trigger ran. The SELECT policy now allows the creator to read their own row immediately, and a failed cloud save shows a short plain-language error. Tests are in `src/lib/cloud/persist-errors.test.ts`.
 
 ### Realistic owners and a calmer interface
+This snapshot still includes the work below.
 1. **Owners** — a new own model (including one started from the three-question check) now begins with typical mid-size roles: Chief Data Officer, Data Governance Lead, Data Owners and Stewards for Sales, Finance, Operations and HR, a Data Custodian (IT system owner), Data Protection Officer, Information Security Lead, AI / Analytics Lead, and a Process Owner. They are editable templates. Vacancy is a deliberate “Mark vacant” state, not the default. Escalation defaults to the CDO. Owner dropdowns are grouped, show the assigned person, and let you add a role or assign a person without leaving the field. The same picker is used on workflows, controls, KPIs, quality rules, the catalogue, systems, issues, AI rules and related forms.
 2. **Existing own models** — are not silently rewritten. If a saved own model only has a few roles, Start here, the Operating model and Controls & KPIs offer to add the starter roles. Nothing from the Halvard demo (including people’s names) is injected. You can decline the offer.
 3. **Halvard demo** — already has filled owners except the known vacant Supply Chain Data Owner, which stays as a practice gap.
@@ -164,7 +175,7 @@ A generic module any company can use to decide which of its data AI tools may us
 - **Page**: stat cards, a matrix of sources against the decision (click a dot to change it), a list of gaps with a fix button each, create / edit / delete (delete asks first), an empty state, a "Track it" card that adds a coverage measure and a quarterly review control, an intro box and seven glossary entries, and a tour step.
 - **Gaps** (`src/domain/engine/ai-rules.ts`): no owner (or the owner role has nobody in it), no decision, personal data marked Allowed with no anonymisation, review overdue or never done (12 months), no approved tools listed, confidential or personal data without logging, Allowed if anonymised with blank Conditions, and Personal data restricted to Internal AI tools only with blank Conditions. One-click fixes: set Allowed if anonymised, switch logging on, mark reviewed today; the rest open the rule.
 - **Wiring**: gaps appear in Review (category "AI data rules") and the blueprint (section 15); live KPI "AI data rules coverage" (`ai_rules_covered`, mission Protect) and a quarterly control; a card on Start here; menu entry; link from Responsible use. Deleting a role that owns a rule is blocked and listed; deleting a system unlinks it from rules.
-- **Plan**: part of Pro with the other design pages (`featureForPath` → `operating-model`). Free keeps the quick diagnostic and the overview.
+- **Plan**: grouped with the other design pages (`featureForPath` → `operating-model`). While `PRO_ENABLED` is false, the page is unlocked for every user; the old Free/Pro split remains in `canUseOnPlan` for later.
 - **Saved models**: no schema bump. `upgradeModel` adds the demo rules, measure and control to an older demo save (attaching the control to a role and process that still exist), and an empty list to an own workspace, so own data is never mixed with demo records. A model that already has the field is returned unchanged.
 - The module records decisions only. Nothing is enforced in any tool and there is no AI at runtime.
 
