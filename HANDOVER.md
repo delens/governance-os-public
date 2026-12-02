@@ -92,14 +92,15 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `ai-rules.test.ts` (AI data rules: gaps and one-click fixes, coverage, migration of saved models, references, plan gating)
 - `round3.test.ts` (explicit mission links, owner suggestions, saved diagnostic fallback)
 - `src/lib/cloud/providers.test.ts`
+- `first-visit.test.tsx` (results-page on-ramp without an account, preserved pending answers, in-place mission assignment)
 
-129 tests in total at this snapshot.
+135 tests in total at this snapshot.
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot adds a second Lovable pass (matrix toast, header title, Start here wording) and a 6-month issue-trend date fix, on top of the earlier visual polish, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
+This snapshot adds a first-visit on-ramp after the free diagnostic, a clearer stress-test empty state, plainer Start here wording, and in-place mission pickers for unlinked measures and controls, on top of the earlier Lovable passes, the fourth review, the AI data rules module, and the third review. Fixes from the earlier reviews are still in place.
 
 ### Visual polish and conditions gap
 1. **Look and first impression** — the primary colour is a clearer teal, cards and focus rings are tighter, dialogs fit small screens, and reduced motion is respected. The landing page has a teal eyebrow, full-width mobile buttons, hover on the step and outcome cards, and a slightly emphasised Pro card. Copy is unchanged (Halvard Group; scores from fixed rules, not AI).
@@ -112,7 +113,14 @@ This snapshot adds a second Lovable pass (matrix toast, header title, Start here
 2. **Header** — the “Governance OS” label in the app header stays on one line; the subtitle truncates on medium-width screens and is hidden on small ones.
 3. **Start here** — the button on the biggest-gap card now says “Close this gap” instead of “Go”.
 4. **Demo issue dates** — the newest logged data-quality issue is dated today, so the 6-month issue trend always has activity in the current month, including on the 1st of the month.
-5. **Tests** — 129 in total. An unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump from the later draft was dropped again.
+5. **Tests** — 129 in total at that snapshot. An unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump from the later draft was dropped again.
+
+### Diagnostic on-ramp, empty states, and mission pickers
+1. **After the free diagnostic** — the results page no longer treats sign-in as the only next step. The primary action is “Start my model from these answers”, which loads the answers, notes and confidence into an own model in this browser (no account) and opens Start here. A secondary action, “Look around the Halvard Group demo first”, keeps the answers so the existing pending-diagnostic card still appears at the top of Start here. Sign in is a quieter option to keep the work safe.
+2. **Stress-test** — an empty run history now has a proper empty state (“See where your model breaks”) and a “Pick a scenario” action.
+3. **Start here** — the “CDEs with owner” stat is now “Critical data with an owner”, with the glossary term kept.
+4. **Unlinked missions** — on Controls & KPIs, measures or controls that are not linked to a mission are listed by name with an in-place mission picker. Existing items are not auto-assigned (new ones still default to Decide).
+5. **Tests** — 135 in total, including `first-visit.test.tsx`. An unrequested `@lovable.dev/vite-tanstack-config` 2.28.0 bump from the draft was dropped again.
 
 ### Fixed in round 4
 1. **Saved-model migration** — an older demo save now gets the coverage measure and review control through `addAiRulesTracking`, so if the original AI lead role or AI-data process was removed, the control is attached to a role and process that still exist. An own save with a missing or null `aiRules` field is normalised to an empty list and never receives demo rules.
@@ -146,7 +154,7 @@ A generic module any company can use to decide which of its data AI tools may us
 
 ### Still open
 - Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
-- Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones now default to Decide, and a note lists any that are still unlinked).
+- Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones still default to Decide). They are now listed by name on Controls & KPIs with an in-place mission picker.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
 ## Design constraints (please respect these)
