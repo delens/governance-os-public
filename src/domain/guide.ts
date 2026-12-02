@@ -116,7 +116,7 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   },
   "/simulate": {
     phase: "plan",
-    purpose: "Test the model against pressure situations, such as an ownership dispute or a key person leaving.",
+    purpose: "A run plays a pressure situation against your current roles, workflows and decision rights, then scores where the model holds and where it breaks.",
     todo: "Pick a scenario and, at each branch, choose how your team would react.",
     get: "A score and the bottlenecks in who is accountable.",
   },

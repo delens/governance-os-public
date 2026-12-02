@@ -13,7 +13,7 @@ import { companyLabel, officeLabel } from "@/domain/engine/helpers";
 import { CommitInput } from "./ui";
 import { createSeed } from "@/domain/seed";
 import { useAuth } from "@/lib/cloud/session";
-import { canUse, featureForPath } from "@/lib/cloud/plans";
+import { canUse, featureForPath, showProUi } from "@/lib/cloud/plans";
 import { cn } from "@/lib/utils";
 import { useGov, useIsOwn, useModel } from "@/store/model";
 import { openTour } from "./tour-events";
@@ -153,7 +153,7 @@ export function StartHereTop({ gap }: { gap?: Gap | null }) {
           </CardContent>
         </Card>
       ) : null}
-      {!gap && lockedAhead && (
+      {!gap && lockedAhead && showProUi() && (
         <Card className="shadow-none">
           <CardContent className="flex flex-wrap items-center gap-2 p-4 text-sm">
             <Lock className="h-4 w-4 text-muted-foreground" />

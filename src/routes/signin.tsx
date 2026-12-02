@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/gov/PublicShell";
+import { showProUi } from "@/lib/cloud/plans";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authRedirectTo, getSupabase } from "@/lib/cloud/client";
@@ -70,7 +71,10 @@ function SignIn() {
           There is no password. Continue with an account you already have, or get a one-time link by email. The first time you sign in, your account is created for you.
         </p>
         <div className="mt-4 rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-          <span className="font-medium text-foreground">Demo or account?</span> Without an account you can explore every page on the made-up demo company. With a free account you save your own workspace with the quick diagnostic and overview; designing the full model is part of Pro.{" "}
+          <span className="font-medium text-foreground">Demo or account?</span>{" "}
+          {showProUi()
+            ? "Without an account you can explore every page on the made-up demo company. With a free account you save your own workspace with the quick diagnostic and overview; designing the full model is part of Pro. "
+            : "Without an account you can explore every page on the made-up demo company. Sign in to save your own workspace. Every page is available either way. "}
           <Link to="/overview" className="underline underline-offset-2">Explore the demo</Link>
         </div>
 

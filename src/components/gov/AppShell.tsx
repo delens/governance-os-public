@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/cloud/session";
 import { fileSlug } from "@/domain/engine/helpers";
 import type { ModelState } from "@/domain/types";
-import { canUse, featureForPath, planLabel } from "@/lib/cloud/plans";
+import { canUse, featureForPath, planLabel, showProUi } from "@/lib/cloud/plans";
 import { FeatureGate } from "./Paywall";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ImportLocalDialog } from "./ImportLocalDialog";
@@ -49,7 +49,7 @@ type NavItem = { to: string; title: string; icon: typeof Lock };
 function NavLink({ f, path }: { f: NavItem; path: string }) {
   const { plan } = useAuth();
   const feature = featureForPath(f.to);
-  const locked = feature !== null && !canUse(plan, feature);
+  const locked = showProUi() && feature !== null && !canUse(plan, feature);
   return (
     <SidebarMenuItem><SidebarMenuButton asChild isActive={path === f.to} tooltip={locked ? `${f.title} (Pro)` : f.title}>
       <Link to={f.to}><f.icon /><span>{f.title}</span>{locked && <span className="ml-auto flex items-center gap-0.5 rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground" aria-label="Part of Pro"><Lock className="!h-2.5 !w-2.5" />Pro</span>}</Link>
@@ -169,11 +169,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="shrink-0 whitespace-nowrap text-sm font-semibold">Governance OS</span>
             <span className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">{subtitle}</span>
           </div>
-          <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{plan === "demo" ? (own ? "Local" : "Demo") : planLabel(plan)}</span>
+          {plan === "demo"
+            ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{own ? "Local" : "Demo"}</span>
+            : showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
           <WorkspaceSwitcher />
           {user ? (
             <div className="flex items-center gap-1">
-              {plan === "free" && (
+              {showProUi() && plan === "free" && (
                 <Button size="sm" variant="outline" onClick={() => {
                   const result = startProCheckout({ userId: user.id, email: profile?.email ?? user.email ?? null });
                   if (!result.ok) toast.message(result.reason);
