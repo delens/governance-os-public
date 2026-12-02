@@ -1,0 +1,62 @@
+/**
+ * Short, static references used in page "Learn more" sections.
+ * Checked 2 December 2026. Not legal advice; official texts prevail; dates can move.
+ */
+
+export interface FrameworkRef {
+  id: string;
+  name: string;
+  blurb: string;
+  href: string;
+}
+
+export const FRAMEWORKS: Record<string, FrameworkRef> = {
+  "ai-act": {
+    id: "ai-act",
+    name: "EU AI Act",
+    blurb: "Regulation (EU) 2024/1689. Risk-based rules for AI systems (prohibited, high-risk, limited / transparency, minimal). Provider and deployer duties, AI literacy since 2 February 2025, GPAI rules since 2 August 2025. Most high-risk duties were later deferred to 2027–2028. See the primer on AI data rules.",
+    href: "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
+  },
+  gdpr: {
+    id: "gdpr",
+    name: "GDPR",
+    blurb: "Regulation (EU) 2016/679. Rules for personal data, including purpose, minimisation, security and a record of processing activities (Article 30) for most organisations.",
+    href: "https://commission.europa.eu/law/law-topic/data-protection_en",
+  },
+  "iso-25012": {
+    id: "iso-25012",
+    name: "ISO/IEC 25012",
+    blurb: "A data-quality model with 15 characteristics (2008, confirmed 2025), including accuracy, completeness, consistency and currentness. This app also uses common complements such as uniqueness and validity; they are not all named in 25012.",
+    href: "https://www.iso.org/standard/35736.html",
+  },
+  "iso-8000": {
+    id: "iso-8000",
+    name: "ISO 8000",
+    blurb: "A series on data quality (overview: ISO 8000-1:2022). It sets principles for well-specified, portable data, including master data, rather than a single score.",
+    href: "https://www.iso.org/standard/81745.html",
+  },
+  "iso-42001": {
+    id: "iso-42001",
+    name: "ISO/IEC 42001",
+    blurb: "A 2023 management-system standard for organisations that provide or use AI: roles, risk, impact and continual improvement. This app helps you record decisions; it is not a certification audit.",
+    href: "https://www.iso.org/standard/81230.html",
+  },
+  "iso-38505": {
+    id: "iso-38505",
+    name: "ISO/IEC 38505-1",
+    blurb: "Guidance for governing bodies on the use of data (2026 edition), applying the evaluate–direct–monitor model of ISO/IEC 38500. It is principles, not an operations manual.",
+    href: "https://www.iso.org/standard/87195.html",
+  },
+  nis2: {
+    id: "nis2",
+    name: "NIS2",
+    blurb: "Directive (EU) 2022/2555 on cybersecurity of network and information systems. Rules apply from 18 October 2024 through national law. Some manufacturers and distributors of a certain size may be in scope. Significant incidents need an early warning, a notification and a final report. Check your national transposition.",
+    href: "https://digital-strategy.ec.europa.eu/en/policies/nis2-directive",
+  },
+};
+
+export const DISCLAIMER = "Short plain-language orientation only — not legal advice, not a complete statement of the law, and not a claim of certification. Official texts prevail. EU rules and dates can change.";
+
+export function refsFor(ids: string[]): FrameworkRef[] {
+  return ids.map((id) => FRAMEWORKS[id]).filter((x): x is FrameworkRef => Boolean(x));
+}

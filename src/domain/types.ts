@@ -77,6 +77,15 @@ export interface Control {
   missionId?: string;
 }
 
+export const CONTROL_FREQUENCIES = [
+  "Continuous", "Daily", "Weekly", "Monthly", "Quarterly", "Semi-annual", "Annually",
+  "Per event", "Per change", "Per dataset", "Per issue", "Per model release", "Per onboarding", "Per release",
+] as const;
+export type ControlFrequency = (typeof CONTROL_FREQUENCIES)[number];
+
+export const MEETING_CADENCES = ["Weekly", "Bi-weekly", "Monthly", "Quarterly", "Ad hoc"] as const;
+export type MeetingCadence = (typeof MEETING_CADENCES)[number];
+
 export type KpiMetric = "ai_rules_covered" | "cde_owned" | "cde_certified" | "lineage" | "open_critical_dq" | "steward_util" | "cde_rule_coverage" | "terms_approved" | "cde_term_linked" | "flows_controlled" | "artefacts_approved";
 
 export interface Kpi {
@@ -163,6 +172,45 @@ export interface AiDataset {
 export type DataSensitivity = "Public" | "Internal" | "Confidential" | "Personal data";
 export const SENSITIVITIES: DataSensitivity[] = ["Public", "Internal", "Confidential", "Personal data"];
 
+/** Why people might feed this source into an AI tool. */
+export type AiPurpose = "drafting" | "staff-qa" | "forecasting" | "quality-check" | "support" | "automation" | "other";
+export const AI_PURPOSES: { id: AiPurpose; label: string }[] = [
+  { id: "drafting", label: "Drafting or summarising" },
+  { id: "staff-qa", label: "Answering staff questions" },
+  { id: "forecasting", label: "Forecasting or planning" },
+  { id: "quality-check", label: "Quality or defect checks" },
+  { id: "support", label: "Customer or supplier support" },
+  { id: "automation", label: "Process automation" },
+  { id: "other", label: "Other" },
+];
+
+/**
+ * EU AI Act risk bands, in plain language.
+ * "Limited" is the transparency band (people should know they are dealing with AI).
+ */
+export type AiActRisk = "minimal" | "limited" | "high-risk" | "prohibited";
+export const AI_ACT_RISKS: { id: AiActRisk; label: string; hint: string }[] = [
+  { id: "minimal", label: "Minimal", hint: "Everyday tools with little risk to people's rights or safety." },
+  { id: "limited", label: "Limited / transparency", hint: "People should be told they are interacting with AI, or that content is AI-generated." },
+  { id: "high-risk", label: "High-risk", hint: "Uses that can seriously affect health, safety or fundamental rights, such as some uses in employment, education or critical infrastructure." },
+  { id: "prohibited", label: "Prohibited", hint: "Uses the EU bans, such as social scoring or certain biometric practices." },
+];
+
+/** How this organisation relates to the AI system under the EU AI Act. */
+export type AiActRole = "provider" | "deployer" | "both" | "not-applicable";
+export const AI_ACT_ROLES: { id: AiActRole; label: string; hint: string }[] = [
+  { id: "deployer", label: "Deployer", hint: "You use an AI system under your authority, including a tool you bought or subscribed to." },
+  { id: "provider", label: "Provider", hint: "You place an AI system or general-purpose model on the market, or put it into service under your name." },
+  { id: "both", label: "Both", hint: "You build or brand a system and also use it yourself." },
+  { id: "not-applicable", label: "Not applicable / not sure", hint: "Record this for now and review it with counsel if the use is important." },
+];
+
+/** A named AI tool people may use, from a list you manage. */
+export interface AiTool {
+  id: string;
+  name: string;
+}
+
 /** What AI tools may do with a source. A missing value means no decision has been taken yet. */
 export type AiPermission = "Allowed" | "Allowed if anonymised" | "Internal AI tools only" | "Not allowed";
 export const AI_PERMISSIONS: AiPermission[] = ["Allowed", "Allowed if anonymised", "Internal AI tools only", "Not allowed"];
@@ -177,9 +225,18 @@ export interface AiRule {
   ownerRoleId: string | null;
   sensitivity: DataSensitivity;
   permission: AiPermission | null;
-  /** AI tools people may use with this source, as a free-text list. */
+  /** Legacy free-text tool list; kept in sync with toolIds after upgrade. */
   tools: string;
+  /** Approved AI tools, chosen from the model's managed list (aiTools). */
+  toolIds?: string[];
+  purpose?: AiPurpose | null;
+  /** EU AI Act risk band for this use, or null if not yet assessed. */
+  aiActRisk?: AiActRisk | null;
+  /** Provider, deployer, both, or not applicable. */
+  actRole?: AiActRole | null;
   conditions: string;
+  /** Optional free-text notes (length-limited). */
+  notes?: string;
   /** Prompts and outputs are logged. */
   logged: boolean;
   /** ISO date (yyyy-mm-dd) of the last review, or null if never reviewed. */
@@ -190,6 +247,16 @@ export type Severity = "critical" | "high" | "medium" | "low";
 
 export type DQStage = "Logged" | "Triage" | "Assigned" | "Remediation" | "Validation" | "Closed";
 export const DQ_STAGES: DQStage[] = ["Logged", "Triage", "Assigned", "Remediation", "Validation", "Closed"];
+
+export type IssueRootCause = "source" | "process" | "definition" | "interface" | "unknown" | "other";
+export const ISSUE_ROOT_CAUSES: { id: IssueRootCause; label: string }[] = [
+  { id: "source", label: "Source system error" },
+  { id: "process", label: "Process or handover" },
+  { id: "definition", label: "Unclear or conflicting definition" },
+  { id: "interface", label: "Interface or mapping" },
+  { id: "unknown", label: "Not yet known" },
+  { id: "other", label: "Other" },
+];
 
 export interface DQIssue {
   id: string;
@@ -202,6 +269,8 @@ export interface DQIssue {
   opened: string;
   slaDue: string;
   rootCause: string;
+  /** Structured root-cause class; `rootCause` keeps the short note. */
+  rootCauseKind?: IssueRootCause;
   remediation: string;
   /** DQ rules that detected or govern the issue. */
   ruleIds?: string[];
@@ -327,6 +396,30 @@ export interface GlossaryTerm {
 export type SystemLayer = "Source" | "Integration" | "Storage" | "Consumption";
 export const SYSTEM_LAYERS: SystemLayer[] = ["Source", "Integration", "Storage", "Consumption"];
 
+/** Broad class of system; the product name stays in `tech`. */
+export type SystemKind = "erp" | "crm" | "wms" | "mdm" | "data-warehouse" | "file-store" | "integration" | "bi" | "saas" | "custom" | "other";
+export const SYSTEM_KINDS: { id: SystemKind; label: string }[] = [
+  { id: "erp", label: "ERP" },
+  { id: "crm", label: "CRM" },
+  { id: "wms", label: "Warehouse / inventory" },
+  { id: "mdm", label: "Master data" },
+  { id: "data-warehouse", label: "Data warehouse or lake" },
+  { id: "file-store", label: "File store" },
+  { id: "integration", label: "Integration / pipeline" },
+  { id: "bi", label: "Reporting / BI" },
+  { id: "saas", label: "SaaS workspace" },
+  { id: "custom", label: "Custom application" },
+  { id: "other", label: "Other" },
+];
+
+/** Whether this system may fall under NIS2, as assessed by the organisation. */
+export type Nis2Status = "not-assessed" | "out-of-scope" | "may-be-in-scope";
+export const NIS2_STATUSES: { id: Nis2Status; label: string }[] = [
+  { id: "not-assessed", label: "Not assessed" },
+  { id: "out-of-scope", label: "Out of scope" },
+  { id: "may-be-in-scope", label: "May be in scope" },
+];
+
 export interface DataSystem {
   id: string;
   name: string;
@@ -337,6 +430,10 @@ export interface DataSystem {
   recoveryTested: boolean;
   /** Highest classification of data held. */
   classification: Classification;
+  kind?: SystemKind;
+  /** The system holds personal data (GDPR may apply). */
+  personalData?: boolean;
+  nis2Status?: Nis2Status;
 }
 
 export interface DataFlow {
@@ -384,6 +481,8 @@ export interface ModelState {
   aiDatasets: AiDataset[];
   /** AI data usage rules, one per source of data. */
   aiRules: AiRule[];
+  /** Managed list of approved AI tools that rules can reference. */
+  aiTools?: AiTool[];
   terms: GlossaryTerm[];
   systems: DataSystem[];
   flows: DataFlow[];

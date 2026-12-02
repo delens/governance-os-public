@@ -135,11 +135,17 @@ export const ADOPTION_CHECKPOINTS = [
 ] as const;
 export type AdoptionId = typeof ADOPTION_CHECKPOINTS[number]["id"];
 
+export const COMMS_CHANNELS = ["Briefing", "Email", "Town hall", "Intranet", "Workshop", "Team meeting", "Other"] as const;
+export type CommsChannel = (typeof COMMS_CHANNELS)[number];
+export const COMMS_CADENCES = ["Once", "Weekly", "Bi-weekly", "Fortnightly", "Monthly", "Quarterly", "As needed"] as const;
+
 export interface CommsItem {
   id: string;
   audience: string;
   message: string;
   channel: string;
+  /** Structured channel; `channel` may hold a short detail. */
+  channelKind?: CommsChannel;
   ownerRoleId: string;
   cadence: string;
   status: CommsStatus;
@@ -148,11 +154,22 @@ export interface CommsItem {
 export type EthicsStatus = "Draft" | "In review" | "Approved" | "Rejected";
 export const ETHICS_STATUSES: EthicsStatus[] = ["Draft", "In review", "Approved", "Rejected"];
 
+export type EthicsHarm = "unfair-outcome" | "privacy" | "safety" | "misinformation" | "confidentiality" | "other";
+export const ETHICS_HARMS: { id: EthicsHarm; label: string }[] = [
+  { id: "unfair-outcome", label: "Unfair or biased outcome" },
+  { id: "privacy", label: "Privacy / personal data" },
+  { id: "safety", label: "Safety" },
+  { id: "misinformation", label: "Misleading or unchecked output" },
+  { id: "confidentiality", label: "Confidentiality or intellectual property" },
+  { id: "other", label: "Other" },
+];
+
 export interface EthicsReview {
   id: string;
   title: string;
   purpose: string;
   risks: string;
+  harmTypes?: EthicsHarm[];
   mitigations: string;
   ownerRoleId: string;
   status: EthicsStatus;
