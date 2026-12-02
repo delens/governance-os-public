@@ -4,6 +4,7 @@ import { MISSIONS, areasForMission, type Mission } from "../missions";
 import { gapList, questionsInPlay } from "./maturity";
 import { getRole, isVacant, companyLabel } from "./helpers";
 import { activityPct } from "./practice";
+import { effectiveArtefact, artefactApprovedWithoutEvidence } from "./delivery";
 
 const DAY = 86_400_000;
 
@@ -34,7 +35,7 @@ export function areaScores(m: ModelState): AreaScore[] {
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
     const maturity = Math.round(avg(own.map((q) => m.answers[q.id] ?? 1)) * 10) / 10;
     const target = m.targets[area.missionId] ?? 4;
-    const artefactPct = Math.round(avg(area.artefacts.map((a) => ART_WEIGHT[m.artefacts[a.id] ?? "Missing"])) * 100);
+    const artefactPct = Math.round(avg(area.artefacts.map((a) => ART_WEIGHT[effectiveArtefact(m, a.id)])) * 100);
     const actPct = activityPct(m, area.id);
     const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
     const vacantAccountable = area.activities.filter((a) => isVacant(getRole(m, a.A))).map((a) => a.name);
@@ -99,9 +100,9 @@ export function buildRoadmap(m: ModelState): RoadmapItem[] {
     for (const name of sc.vacantAccountable)
       out.push({ id: `acc-${sc.mission.id}-${out.length}`, phase: PHASES[0]!, area: sc.mission.name, title: `Staff the accountable role for "${name}"`, why: "The accountable role is vacant, so decisions in this mission have no owner.", ownerRoleId: "r-hodg", effort: "S", kind: "accountability" });
     for (const art of areas.flatMap((a) => a.artefacts)) {
-      const st = m.artefacts[art.id] ?? "Missing";
+      const st = effectiveArtefact(m, art.id);
       if (st === "Approved") continue;
-      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
+      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : artefactApprovedWithoutEvidence(m, art.id) ? "Add evidence for" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
     }
   }
   for (const g of gapList(m)) {
@@ -115,7 +116,7 @@ export function buildRoadmap(m: ModelState): RoadmapItem[] {
 
 export function policyMarkdown(m: ModelState, area: KnowledgeArea): string {
   const role = (id: string) => getRole(m, id)?.name ?? id;
-  const arts = area.artefacts.map((a) => `- **${a.name}** (${m.artefacts[a.id] ?? "Missing"}): ${a.purpose}`);
+  const arts = area.artefacts.map((a) => `- **${a.name}** (${artefactApprovedWithoutEvidence(m, a.id) ? "Approved, evidence missing" : m.artefacts[a.id] ?? "Missing"}): ${a.purpose}`);
   return [
     `### ${area.policy.title}`,
     `**Purpose.** ${area.goal}`,

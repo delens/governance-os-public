@@ -11,13 +11,14 @@ import {
 import { pctOwned } from "./metrics";
 import { ruleCoveragePct, biasScreen } from "./dq";
 import { glossaryStats } from "./knowledge";
+import { effectiveActivity } from "./delivery";
 
 const WEIGHT: Record<ActivityStatus, number> = { not_started: 0, in_progress: 0.5, done: 1 };
 
 export function activityPct(m: ModelState, areaId?: string): number {
   const acts = !areaId ? PRACTICE_ACTIVITIES : (activitiesFor(areaId).length ? activitiesFor(areaId) : practicesForMission(areaId));
   if (!acts.length) return 0;
-  const sum = acts.reduce((a, x) => a + WEIGHT[(m.activityStatus ?? {})[x.id] ?? "not_started"], 0);
+  const sum = acts.reduce((a, x) => { const st = effectiveActivity(m, x.id); return a + (st === "done_unverified" ? WEIGHT.in_progress : WEIGHT[st]); }, 0);
   return Math.round((sum / acts.length) * 100);
 }
 
@@ -68,7 +69,7 @@ export function metricRag(m: ModelState, def: PracticeMetricDef): "green" | "amb
 
 export function practiceSnapshot(m: ModelState, areaId: string, _now = Date.now()) {
   const acts = activitiesFor(areaId);
-  const done = acts.filter((a) => (m.activityStatus ?? {})[a.id] === "done").length;
+  const done = acts.filter((a) => effectiveActivity(m, a.id) === "done").length;
   const mets = metricsFor(areaId);
   return { activityPct: activityPct(m, areaId), activities: acts.length, done, metricsOnTarget: mets.filter((d) => metricRag(m, d) === "green").length, metrics: mets.length };
 }

@@ -5,9 +5,22 @@ import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
 import { AI_RULES, AI_TOOLS } from "./seed-ai-rules";
 import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engine/ai-rules";
 import { normalizeStructuredModel } from "./engine/structured";
+import { seedDelivery } from "./seed-delivery";
+
+/**
+ * Delivery evidence was added without a schema bump. A saved model without it keeps every status as it is:
+ * the demo gets its demo evidence for the items it already shows as under way, and a person's own model starts
+ * empty, so anything they had marked Done is flagged "evidence missing" instead of being lost.
+ */
+function normalizeDelivery(m: ModelState): ModelState {
+  if (m.delivery && typeof m.delivery === "object") return m;
+  if (m.kind === "own") return { ...m, delivery: {} };
+  const started = (id: string) => ((m.activityStatus ?? {})[id] ?? "not_started") !== "not_started" || ((m.artefacts ?? {})[id] ?? "Missing") !== "Missing";
+  return { ...m, delivery: Object.fromEntries(Object.entries(seedDelivery()).filter(([id]) => started(id))) };
+}
 
 function normalizeModel(m: ModelState): ModelState {
-  return normalizeStructuredModel(normalizeAiModel(m));
+  return normalizeDelivery(normalizeStructuredModel(normalizeAiModel(m)));
 }
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
@@ -398,6 +411,7 @@ export function createSeed(): ModelState {
     artefacts: { ...ARTEFACTS, ...EXTRA_ARTEFACTS },
     orgModel: "federated",
     activityStatus: { ...ACTIVITY_STATUS },
+    delivery: seedDelivery(),
     areaMetricValues: { ...AREA_METRIC_VALUES },
     commsPlan: structuredClone(COMMS_PLAN),
     adoption: { ...ADOPTION_SEED },
@@ -430,6 +444,7 @@ export function createBlankModel(): ModelState {
   m.flows = [];
   m.artefacts = {};
   m.activityStatus = {};
+  m.delivery = {};
   m.areaMetricValues = {};
   m.commsPlan = [];
   m.adoption = {};
