@@ -107,14 +107,38 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `weakpoints.test.ts` (evidence review, review migration, model files, steering committee report, About wiring)
 - `review-round2.test.ts` (folded Start here, Review groups, Blueprint sections, roadmap and report caps, phone header)
 - `review-round3.test.ts` (phone report cards, grouped diagnostic, NIS2 and AI Act wording, demo data consistency, stress-test outcome labels, own-model wording)
+- `review-round4.test.ts` (quick-diagnostic maturity over answered missions, Next situation, value line and meta, contrast tokens, skip link, labelled selects, stress-test wording)
 - `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
 - `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
 
-263 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+277 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Review round 4: first-time buyer path, meta and accessibility (3 December, night)
+1. **Quick diagnostic result**: overall maturity now averages only the missions that have questions in play (`assessedMissionIds` in `maturity.ts`). Three "Emerging" answers give 2 / 5, not 1 / 5. The results page, Start here and the report say "n of 6 missions assessed". The full demo is unchanged (2.2).
+2. **Quick diagnostic flow**: a "Next situation" button after each answer. The /try title matches its heading.
+3. **First impression**:
+   - Start here opens with what the product does.
+   - The home title and description state the value.
+   - `og:url`, `og:site_name` and `theme-color` are added.
+   - No `summary_large_image` card without an image.
+4. **Accessibility**:
+   - Darker `--destructive` and `--success` tokens give at least 4.5:1 on tinted badges.
+   - Skip link on public pages.
+   - Labelled selects on Quality.
+   - Glossary terms keep the case of uppercase labels.
+   - axe-core: 0 violations on 16 pages.
+5. **Wording**: the remaining "simulation" labels now say Stress-test.
+6. **Tried and reverted**: loading the web font after first paint. Lighthouse mobile got slower because first paint already waits for the client bundle.
+7. **Still open**:
+   - React #418 on unknown URLs.
+   - Mobile Lighthouse around 75: client-only first paint and a 124 KB gzip model chunk on public pages.
+   - No social share image (needs a PNG).
+   - No named owner or contact on About.
+8. **Tests**: 277 in total (14 new in `review-round4.test.ts`).
 
 ### Review round 3: content quality and wording (3 December, night)
 1. **Steering committee report on phones**: the tables become stacked cards. Tablets, desktops and print keep the real tables.
