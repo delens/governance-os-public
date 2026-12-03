@@ -106,14 +106,38 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 - `weakpoints.test.ts` (evidence review, review migration, model files, steering committee report, About wiring)
 - `review-round2.test.ts` (folded Start here, Review groups, Blueprint sections, roadmap and report caps, phone header)
+- `review-round3.test.ts` (phone report cards, grouped diagnostic, NIS2 and AI Act wording, demo data consistency, stress-test outcome labels, own-model wording)
 - `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
 - `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
 
-247 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+263 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Review round 3: content quality and wording (3 December, night)
+1. **Steering committee report on phones**: the tables become stacked cards. Tablets, desktops and print keep the real tables.
+2. **Diagnostic**: with "All missions" selected, the questions are grouped by mission, with "n of m answered" on each group. On phones the groups collapse, and the group with the current question opens by itself.
+3. **NIS2 reference**:
+   - names essential and important entities, and the Annex II examples (manufacturing, distribution of chemicals and food);
+   - cites Article 21 measures;
+   - gives the Article 23 reporting steps: early warning within 24 hours, notification within 72 hours, final report within one month.
+
+   The Systems help now says NIS2 applies to organisations, not single systems.
+4. **AI Act**: the model-monitoring practice cites Articles 10 and 26 (deployer monitoring, high-risk systems) instead of "monitoring duties".
+5. **Stress-test outcomes**: a run that closes after its deadline is labelled "Resolved late", and one before it "Resolved on time" (`outcomeLabel`, `outcomeVariant` in `simulation.ts`). Before this, every Resolved demo run was in fact late but showed a neutral badge. On an empty model, events name the process instead of a dash. In your own model, a note explains that the scenarios use example data.
+6. **Demo consistency**:
+   - Period-End Date belongs to Finance;
+   - a closed stock-count issue is no longer owned by Sales;
+   - ownership stays at 22 of 25 (88%).
+7. **Wording**:
+   - KPI renamed to "% mission outputs approved" (saved models with the old default name are renamed; edited names are kept);
+   - Blueprint section "Governance output register";
+   - page names match the menu (Stress-test, Review, Blueprint);
+   - in your own model, Start here no longer says you are in the demo.
+8. **Still open**: React #418 on an unknown URL (see round 2).
+9. **Tests**: 263 in total (16 new in `review-round3.test.ts`).
 
 ### Review round 2: less to read on the busiest pages (3 December, night)
 1. **Start here** shows only the top: biggest gap, five figures, Needs attention, the three steps and the checklist. Mission coverage, weaknesses, measures, stress-test runs and AI data rules sit behind "Show the full dashboard" (page height on a phone roughly halved).
