@@ -102,13 +102,22 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 
-190 tests in total at this snapshot.
+204 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-This snapshot adds a plain guide and an evidence check to every mission item. It sits on top of the earlier unlock of every page (Pro is hidden while a flag is off), a cloud-workspace save fix, and the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+This snapshot simplifies four dense areas (Start here gap list, organisation-model cards, RACI matrix, catalogue tables) and completes the magic-link sign-in fix. It sits on top of the plain guide and evidence check on every mission item (GO-13), the earlier unlock of every page (Pro is hidden while a flag is off), a cloud-workspace save fix, and the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+
+### Four dense areas made quicker to read (GO-14)
+A first-time buyer should understand each area in seconds, with detail one click away. No schema bump, no domain or seed change.
+1. **Start here gap list** — "Top weaknesses" is a short list of one-line rows (a severity dot, the gap title, Details, Fix). Impact, the fix text and "Apply fix" open under Details. The "Biggest gap to close" card keeps the single main button.
+2. **Organisation-model cards** — each of the four cards shows its name and one plain sentence in full (no cut-off text). "Fits when / Watch out" sits behind "When does this fit?" on each card (always printed on paper). The picked model's implications show three bullets with "Show all".
+3. **RACI matrix** — titled "Who does what", with a one-line legend (R does the work, A answers for it, C is consulted, I is told). A banner says how many processes need attention, with a switch to show only those. The Status column shows the specific short reason inline (for example "Multiple A", "No A", "No R", "R is vacant") next to "Why?", which opens a plain-language explanation. Cell clicking is unchanged.
+4. **Catalogue tables** — the glossary table has three columns (Term with a one-line definition, Status with a small "Review overdue" flag, Owner). Domain, steward, linked-CDE count and review date moved into the term's side panel; the lifecycle line sits behind "How a term gets approved". The systems table shows System, Layer, Owner and a Check chip (for example "No owner", "Recovery not tested"), with a search box; type, product, classification, NIS2 and the switches open under each row.
+5. **Sign-in callback typing** — `src/routes/auth.callback.tsx` now narrows the result before reading `message` (a type error only; sign-in behaviour is unchanged).
+6. **Tooling** — `@lovable.dev/vite-tanstack-config` stays at 2.27.2. `tsc`, lint, 204 tests and `build:static` are green.
 
 ### Mission items now explain themselves and need evidence (GO-13)
 1. **Content** — every checklist item (practice), output, method, measure, policy statement, accountability and capability chip across all six missions has a short guide: a plain definition, 3 to 5 steps, what must exist (deliverables), "done when" points, a typical owner role and optional references. The text is our own, static, and sits in `src/domain/guides/` (one file per mission, tuple rows) with the registry and id helpers in `src/domain/item-guides.ts`. Owner keys map to the starter roles (the model's own role name is shown when it differs). References use only cross-industry sources listed in `frameworks.ts` (GDPR, EU AI Act, NIS2, ISO/IEC 25012, ISO 8000 including parts 8 and 61, ISO/IEC 38505, ISO/IEC 42001). Nothing is organised around a textbook.
