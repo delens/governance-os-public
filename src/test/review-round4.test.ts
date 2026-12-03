@@ -51,10 +51,10 @@ describe("round 4: first impression and meta", () => {
     expect(r).not.toContain("summary_large_image");
     expect(r).toContain("theme-color");
   });
-  it("the web font is not render-blocking", () => {
+  it("the web font keeps a gstatic preconnect (deferring it measured slower on Lighthouse mobile)", () => {
     const r = src("routes/__root.tsx");
-    expect(r).not.toMatch(/rel: "stylesheet", href: "https:\/\/fonts\.googleapis/);
-    expect(r).toContain("useDeferredFont()");
+    expect(r).toContain('href: "https://fonts.gstatic.com", crossOrigin: "anonymous"');
+    expect(r).not.toContain("useDeferredFont");
   });
   it("try page title matches its heading", () => {
     expect(src("routes/try.tsx")).toContain('{ title: "Assess your own company · Governance OS" }');

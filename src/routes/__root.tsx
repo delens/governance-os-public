@@ -103,6 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" },
     ],
   }),
   shellComponent: RootShell,
@@ -128,22 +129,8 @@ function RootShell({ children }: { children: ReactNode }) {
 // Baked in only for the static SPA build (Render). Default / Lovable SSR builds stay false.
 const spaStatic = import.meta.env["GOVOS_STATIC"] === "1";
 
-const FONT_CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap";
-
-/** Loads the web font after first paint, so text shows at once in the system font. */
-function useDeferredFont() {
-  useEffect(() => {
-    if (document.querySelector(`link[href="${FONT_CSS}"]`)) return;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = FONT_CSS;
-    document.head.appendChild(link);
-  }, []);
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useDeferredFont();
   useEffect(() => { void useGov.persist.rehydrate(); }, []);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const publicPage = isPublicPath(path);
