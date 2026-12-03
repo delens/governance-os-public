@@ -105,12 +105,21 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 - `weakpoints.test.ts` (evidence review, review migration, model files, steering committee report, About wiring)
+- `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
+- `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
 
-222 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+238 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Sign-in code and review round 1 (3 December, late evening)
+1. **6-digit sign-in code** — the sign-in email now carries a code as well as the link. After "Email me a sign-in link", the page offers a code field, so people who open the email on another device or in a phone mail app can still sign in (`src/lib/cloud/email-otp.ts`; tries the `email`, `signup` and `magiclink` code types in turn). A type-only follow-up keeps `tsc` green under `exactOptionalPropertyTypes`.
+2. **EU AI Act dates** — the reference card, primer and glossary now give the dates as amended by Regulation (EU) 2026/1744 (Digital Omnibus on AI, in force 27 July 2026): transparency duties and enforcement since 2 August 2026, high-risk duties from 2 December 2027 (Annex III) and 2 August 2028 (AI in regulated products).
+3. **Phones** — Controls & KPIs workflow steps and the steering committee report tables scroll inside their box instead of widening the whole page (was 1,226 px and ~540 px on a 390 px screen). Print is unchanged.
+4. **Wording and structure** — sign-in copy no longer mentions an account button that is not shown; the public header links About instead of a second demo link; browser titles match the sidebar (Stress-test, Review, Blueprint, Quality); the Blueprint page has one `h1`; the certified switch in the critical data elements table has an accessible name.
+5. **Tests** — 238 in total (8 new in `round1.test.ts`, plus `email-otp.test.ts`).
 
 ### Evidence review, report, model file and About page (3 December)
 1. **Evidence review** — a practice marked Done (or an output marked Approved) with every point ticked and all evidence linked now shows **Awaiting review**. A reviewer, who must be a named person other than the item's owner role and not the same person, approves it or sends it back with a short note (5–200 characters). Coverage counts an item as fully done only after approval; awaiting items count as in progress (outputs as drafts). Changing evidence after approval sends the item back to review. Missions shows an "Awaiting review" queue; Start here shows a "Needs attention" line with counts of items awaiting review, sent back, or marked done without evidence. Only role ids, a date and the note are stored (`ItemDelivery.review`).
