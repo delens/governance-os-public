@@ -38,7 +38,7 @@ export interface EvidenceOption { id: string; label: string }
 
 export function recordOptions(m: ModelState, kind: EvidenceKind): EvidenceOption[] {
   switch (kind) {
-    case "dq-rule": return (m.dqRules ?? []).map((x) => ({ id: x.id, label: x.name }));
+    case "dq-rule": return (m.dqRules ?? []).map((x) => ({ id: x.id, label: x.kind === "technical" ? `${x.name} (technical)` : x.name }));
     case "kpi": return (m.kpis ?? []).map((x) => ({ id: x.id, label: x.name }));
     case "control": return (m.controls ?? []).map((x) => ({ id: x.id, label: x.name }));
     case "cde": return (m.cdes ?? []).map((x) => ({ id: x.id, label: x.name }));

@@ -73,7 +73,7 @@ export function OverflowMenu({ items, label = "More actions" }: { items: Overflo
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {shown.map((i) => (
-          <DropdownMenuItem key={i.label} disabled={i.disabled} className={i.destructive ? "text-destructive focus:text-destructive" : undefined} onClick={i.onClick}>
+          <DropdownMenuItem key={i.label} disabled={i.disabled ?? false} className={i.destructive ? "text-destructive focus:text-destructive" : undefined} onClick={i.onClick}>
             {i.label}
           </DropdownMenuItem>
         ))}
@@ -108,9 +108,9 @@ export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: bool
 
 
 /** Text/number input that commits on blur or Enter, so typing doesn't create a model version per keystroke. */
-export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined }) {
+export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max, step, label }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined; step?: number | string | undefined; label?: string | undefined }) {
   return (
-    <Input key={String(value)} type={type} defaultValue={value} placeholder={placeholder} min={min} max={max} className={cn("h-8 text-xs", className)}
+    <Input key={String(value)} type={type} defaultValue={value} placeholder={placeholder} min={min} max={max} step={step} aria-label={label} className={cn("h-8 text-xs", className)}
       onBlur={(e) => { if (e.target.value !== String(value)) onCommit(e.target.value); }}
       onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
   );

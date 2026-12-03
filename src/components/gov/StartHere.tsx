@@ -25,12 +25,20 @@ export function ModeChooser() {
   const own = useIsOwn();
   const startOwn = useGov((s) => s.startOwn);
   const resetDemo = useGov((s) => s.resetDemo);
+  const importModel = useGov((s) => s.importModel);
   const { user, createAndOpen } = useAuth();
-  const [pending, setPending] = useState<"own" | "demo" | null>(null);
+  const [pending, setPending] = useState<"own" | "demo" | "example" | null>(null);
 
-  const go = async (kind: "own" | "demo") => {
+  const go = async (kind: "own" | "demo" | "example") => {
     try {
-      if (user) {
+      if (kind === "example") {
+        // Loaded on demand so the example builder stays out of the first bundle.
+        const { buildNordvik, NORDVIK } = await import("@/domain/examples/nordvik");
+        const example = buildNordvik(createBlankModel());
+        if (user) await createAndOpen(`${NORDVIK.orgName} example`, example);
+        else importModel(example);
+        toast.success("Completed example loaded", { description: `${NORDVIK.orgName}: every section filled, every mission item delivered and reviewed. Edit anything; it is your copy.` });
+      } else if (user) {
         await createAndOpen(kind === "own" ? "My company" : "Halvard demo", kind === "own" ? createBlankModel() : createSeed());
         toast.success(kind === "own" ? "Empty workspace ready" : "Demo workspace ready");
       } else if (kind === "own") {
@@ -64,6 +72,7 @@ export function ModeChooser() {
           <span className="col-span-2 grid grid-cols-2 items-center gap-2 border-t pt-2 sm:col-span-1 sm:flex sm:shrink-0 sm:border-0 sm:pt-0">
             <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
             <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start my own"}</Button>
+            <Button size="sm" variant="ghost" className="col-span-2 h-10 text-xs sm:col-span-1 sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
           </span>
         </div>
         {showNames && <CompanyDetails />}
@@ -71,11 +80,14 @@ export function ModeChooser() {
       <AlertDialog open={pending !== null} onOpenChange={(v) => { if (!v) setPending(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{pending === "own" ? "Start an empty model?" : "Switch to the demo company?"}</AlertDialogTitle>
+            <AlertDialogTitle>{pending === "own" ? "Start an empty model?" : pending === "example" ? "Load the fully completed example?" : "Switch to the demo company?"}</AlertDialogTitle>
             <AlertDialogDescription>
+              {pending === "example" ? "Nordvik Components, a made-up manufacturer and distributor, with every section filled in: named owners, rules with levels, controls, measures and every mission item delivered and reviewed. " : ""}
               {user
                 ? "This creates a new workspace. Your other workspaces stay as they are."
-                : pending === "own"
+                : pending === "example"
+                  ? "It replaces what is in this browser now."
+                  : pending === "own"
                   ? "This replaces what is in this browser now, including any demo edits, with an empty model."
                   : "This replaces what is in this browser now with the Halvard Group demo."}
             </AlertDialogDescription>
