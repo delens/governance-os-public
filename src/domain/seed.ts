@@ -7,6 +7,7 @@ import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engi
 import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
+import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
 /**
@@ -65,7 +66,30 @@ function normalizeReviews(m: ModelState): ModelState {
 }
 
 function normalizeModel(m: ModelState): ModelState {
-  return normalizeReviews(normalizeDelivery(normalizeStructuredModel(normalizeAiModel(m))));
+  return normalizeReviews(normalizeDelivery(normalizeStructuredModel(normalizeAiModel(normalizeDqRules(m)))));
+}
+
+/**
+ * Data quality rules saved before threshold bands and the business / technical split: every rule becomes a
+ * business rule with bands derived from its minimum, owned by its first CDE's owner. A saved demo also gets the
+ * demo's technical rules for the business rules it still has.
+ */
+export function normalizeDqRules(m: ModelState): ModelState {
+  if (!Array.isArray(m.dqRules)) return m;
+  const legacy = m.dqRules.some((r) => !("kind" in r));
+  if (!legacy && m.dqRules.every((r) => typeof r.target === "number" && typeof r.acceptable === "number")) return m;
+  let rules = m.dqRules.map((r) => {
+    const n = normalizeDqRule(r);
+    if (!("kind" in r) && n.kind === "business" && n.ownerRoleId === undefined) {
+      const owner = (m.cdes ?? []).find((c) => c.id === n.links[0]?.cdeId)?.ownerRoleId ?? null;
+      return { ...n, ownerRoleId: owner };
+    }
+    return n;
+  });
+  if (legacy && m.kind !== "own" && !rules.some((r) => r.kind === "technical")) {
+    rules = [...rules, ...structuredClone(DQ_TECH_RULES).filter((t) => rules.some((r) => r.id === t.implementsRuleId) && !rules.some((r) => r.id === t.id))];
+  }
+  return { ...m, dqRules: rules };
 }
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
@@ -171,9 +195,22 @@ const CDES: DataElement[] = [
   C("cde-period-end", "Period-End Date", "Finance", "r-fin-owner", "r-fin-steward", ["Statutory accounts", "Annual financial statements"], 90, true),
 ];
 
-/* DQ rule library: 14 industry-neutral rules across the standard dimensions, linked to CDEs. Threshold = minimum pass %. Pass rates are the latest demo run. */
-const RULE = (id: string, name: string, dimension: DQRule["dimension"], check: string, threshold: number, passRate: number, links: [string, number?][], remediation: string): DQRule =>
-  ({ id, name, dimension, check, threshold, passRate, links: links.map(([cdeId, t]) => ({ cdeId, tolerance: t ?? threshold })), remediation });
+/*
+ * DQ rule library: 14 industry-neutral business rules across the standard dimensions, linked to CDEs and owned by
+ * the CDE's business owner. Threshold = minimum pass %; target and acceptable follow from it (bandsFromMinimum).
+ * Pass rates are the latest demo run. Technical rules below implement some of them at field and system level.
+ */
+const RULE = (id: string, name: string, dimension: DQRule["dimension"], check: string, threshold: number, passRate: number, links: [string, number?][], remediation: string): DQRule => {
+  const b = bandsFromMinimum(threshold);
+  const owner = CDES.find((c) => c.id === links[0]?.[0])?.ownerRoleId ?? null;
+  return { id, kind: "business", name, dimension, check, threshold, target: b.target, acceptable: b.acceptable, passRate, links: links.map(([cdeId, t]) => ({ cdeId, tolerance: t ?? threshold })), remediation, ownerRoleId: owner };
+};
+
+/** Technical rule implementing a business rule: same dimension and bands, its own result, no CDE links of its own. */
+const TECH = (id: string, implementsRuleId: string, name: string, systemId: string, field: string, expression: string, passRate: number, technicalOwnerRoleId: string, remediation: string): DQRule => {
+  const biz = DQ_RULES.find((r) => r.id === implementsRuleId)!;
+  return { id, kind: "technical", implementsRuleId, name, dimension: biz.dimension, check: `Implements "${biz.name}" in ${SYSTEMS.find((x) => x.id === systemId)?.name ?? systemId}.`, threshold: biz.threshold, target: biz.target, acceptable: biz.acceptable, passRate, links: [], remediation, systemId, field, expression, technicalOwnerRoleId };
+};
 
 const DQ_RULES: DQRule[] = [
   RULE("record_id_populated", "Record identifier populated", "Completeness", "Business identifier is present on every record.", 99.5, 99.9, [["cde-order"]], "Make the identifier mandatory at source and reject records without it at ingestion."),
@@ -190,6 +227,22 @@ const DQ_RULES: DQRule[] = [
   RULE("party_on_master", "Party on master data", "Integrity", "Party identifier (customer, supplier or business partner) exists on the master data list. A blank is a fail.", 99.0, 97.8, [["cde-cust-acct"]], "Onboard missing parties to the master and align identifiers to the golden source."),
   RULE("data_on_time", "Data available by agreed cut-off", "Timeliness", "Lag from the as-of date to availability is within the agreed service level (an internal target, not an external deadline).", 98.0, 96.8, [["cde-period-end"]], "Fix the late feeds and add job monitoring so data lands by the cut-off."),
   RULE("as_of_date_populated", "As-of date populated", "Completeness", "As-of date is present.", 100, 100, [["cde-period-end"]], "Stamp the as-of date at extraction."),
+];
+// Net Revenue feeds the board KPI pack: its owner agreed a tighter target and acceptable level for this CDE.
+Object.assign(DQ_RULES.find((r) => r.id === "amount_populated")!.links[0]!, { target: 99.9, acceptable: 99.5 });
+
+/* Technical rules: where each business rule runs. A business result is the weakest of its technical results. */
+export const DQ_TECH_RULES: DQRule[] = [
+  TECH("t_erp_order_id_notnull", "record_id_populated", "ERP order number not null", "s-erp", "sales_order.order_no", "sales_order.order_no IS NOT NULL", 99.9, "r-custodian", "Make the order number mandatory in the ERP order screen."),
+  TECH("t_dwh_order_id_notnull", "record_id_populated", "Warehouse order key not null", "s-dwh", "fact_sales.order_key", "fact_sales.order_key IS NOT NULL", 100, "r-architect", "Reject rows without an order key in the load job."),
+  TECH("t_erp_net_amount_notnull", "amount_populated", "ERP net amount not null", "s-erp", "sales_order_item.net_amount", "sales_order_item.net_amount IS NOT NULL", 99.4, "r-custodian", "Backfill missing amounts from the billing documents."),
+  TECH("t_dwh_net_revenue_notnull", "amount_populated", "Warehouse net revenue not null", "s-dwh", "fact_sales.net_revenue", "fact_sales.net_revenue IS NOT NULL", 99.7, "r-architect", "Add a completeness gate to the sales load."),
+  TECH("t_erp_currency_iso", "currency_domain", "ERP currency on ISO list", "s-erp", "sales_order.currency_code", "sales_order.currency_code IN (SELECT iso_code FROM ref_currency)", 99.6, "r-custodian", "Map non-ISO codes and block unknown codes at entry."),
+  TECH("t_erp_customer_on_mdm", "party_on_master", "ERP customer exists in MDM", "s-erp", "sales_order.sold_to_id", "sales_order.sold_to_id IN (SELECT party_id FROM mdm_party)", 97.8, "r-custodian", "Onboard missing parties in the MDM hub before order release."),
+  TECH("t_crm_account_on_mdm", "party_on_master", "CRM account linked to MDM", "s-crm", "account.mdm_party_id", "account.mdm_party_id IS NOT NULL AND account.mdm_party_id IN (SELECT party_id FROM mdm_party)", 98.9, "r-custodian", "Run the CRM to MDM match for unlinked accounts."),
+  TECH("t_crm_tier_scale", "grade_domain", "CRM tier on approved scale", "s-crm", "account.customer_tier", "account.customer_tier IN ('A','B','C','Not graded')", 96.1, "r-custodian", "Re-map legacy tiers in CRM to the approved scale."),
+  TECH("t_etl_sales_load_on_time", "data_on_time", "Sales load finished by cut-off", "s-etl", "job_run.finished_at", "job_run.finished_at <= as_of_date + 1 working day 06:00", 96.8, "r-architect", "Add alerting on late sales loads and move the job earlier."),
+  TECH("t_dwh_freshness", "data_on_time", "Warehouse sales table fresh", "s-dwh", "fact_sales.loaded_at", "MAX(fact_sales.loaded_at) >= today 07:00", 99.0, "r-architect", "Rerun the load and check upstream dependencies."),
 ];
 
 const AI_DATASETS: AiDataset[] = [
@@ -457,7 +510,7 @@ export function createSeed(): ModelState {
     targets,
     runs: [],
     dqIssues: [...DQ_ISSUES, ...HISTORICAL_ISSUES],
-    dqRules: DQ_RULES,
+    dqRules: [...DQ_RULES, ...DQ_TECH_RULES],
     aiDatasets: AI_DATASETS,
     aiRules: structuredClone(AI_RULES),
     aiTools: structuredClone(AI_TOOLS),

@@ -7,7 +7,7 @@ import { activityPct } from "./practice";
 import { effectiveArtefact } from "./delivery";
 import { getRole, isVacant, clamp, defaultRoleIds } from "./helpers";
 import { aiRuleGaps, applyAiGap, type AiGapKind } from "./ai-rules";
-import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, toleranceFindings } from "./dq";
+import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ownershipFindings, ruleBreaches, ruleSplitFindings, RULE_SPLIT_TEXT, toleranceFindings } from "./dq";
 
 export const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
 const WEIGHT: Record<Severity, number> = { critical: 12, high: 6, medium: 3, low: 1 };
@@ -101,17 +101,38 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
   const noRule = cdesWithoutRule(m);
   if (noRule.length) {
     const reg = noRule.filter((c) => c.regulatoryReports.length);
-    add({ category: "DQ rules", severity: reg.length ? "high" : "medium", title: `${noRule.length} of ${m.cdes.length} CDEs have no DQ rule`, evidence: noRule.slice(0, 6).map((c) => c.name).join(", ") + (noRule.length > 6 ? ` and ${noRule.length - 6} more` : ""), impact: "Quality of these data elements is not measured, so problems surface only downstream.", fix: "Link at least one rule with an agreed tolerance to every CDE.", link: { to: "/configure", tab: "rules" } });
+    add({ category: "DQ rules", severity: reg.length ? "high" : "medium", title: `${noRule.length} of ${m.cdes.length} CDEs have no DQ rule`, evidence: noRule.slice(0, 6).map((c) => c.name).join(", ") + (noRule.length > 6 ? ` and ${noRule.length - 6} more` : ""), impact: "Quality of these data elements is not measured, so problems surface only downstream.", fix: "Link at least one business rule with agreed target, acceptable and minimum levels to every CDE.", link: { to: "/configure", tab: "rules" } });
   }
   for (const f of toleranceFindings(m)) {
     if (f.kind === "loosened")
-      add({ category: "DQ rules", severity: "medium", title: `Tolerance for "${f.rule.name}" loosened on ${f.cde.name}`, evidence: `${f.tolerance}% on this CDE vs ${f.rule.threshold}% library threshold.`, impact: "Lower quality is accepted silently on this data element.", fix: "Restore the library threshold or record an approved exception.", link: { to: "/configure", tab: "rules" }, autoFix: { kind: "setTolerance", ruleId: f.rule.id, cdeId: f.cde.id, tolerance: f.rule.threshold } });
+      add({ category: "DQ rules", severity: "medium", title: `Minimum for "${f.rule.name}" loosened on ${f.cde.name}`, evidence: `${f.tolerance}% minimum on this CDE vs ${f.rule.threshold}% for the rule.`, impact: "Lower quality is accepted silently on this data element.", fix: "Restore the rule's minimum or record an approved exception.", link: { to: "/configure", tab: "rules" }, autoFix: { kind: "setTolerance", ruleId: f.rule.id, cdeId: f.cde.id, tolerance: f.rule.threshold } });
     else
       add({ category: "DQ rules", severity: "medium", title: `Inconsistent ${f.dimension.toLowerCase()} tolerances on ${f.cde.name}`, evidence: `Tolerances ${f.tolerances.join("% / ")}% across ${f.ruleIds.join(", ")}.`, impact: "The same data element is judged fit or unfit depending on which rule is read.", fix: "Agree one tolerance per dimension with the data owner.", link: { to: "/configure", tab: "rules" } });
   }
   for (const b of ruleBreaches(m)) {
     const tracked = m.dqIssues.find((i) => i.stage !== "Closed" && i.cdeId === b.cde.id);
-    add({ category: "DQ rules", severity: tracked ? "medium" : b.cde.regulatoryReports.length ? "high" : "medium", title: `"${b.rule.name}" below tolerance on ${b.cde.name}`, evidence: `Pass ${b.rule.passRate}% vs ${b.tolerance}%${tracked ? `; tracked in ${tracked.id}` : "; no open DQ issue"}.`, impact: "Data below the agreed tolerance is reaching its consumers.", fix: tracked ? "Advance the tracked issue to closure." : "Log a DQ issue (remediation is prefilled from the rule).", link: { to: "/dq-issues" } });
+    add({ category: "DQ rules", severity: tracked ? "medium" : b.cde.regulatoryReports.length ? "high" : "medium", title: `"${b.rule.name}" below minimum on ${b.cde.name}`, evidence: `Pass ${b.passRate}% vs ${b.tolerance}% minimum${tracked ? `; tracked in ${tracked.id}` : "; no open DQ issue"}.`, impact: "Data below the agreed minimum is reaching its consumers.", fix: tracked ? "Advance the tracked issue to closure." : "Log a DQ issue (remediation is prefilled from the rule).", link: { to: "/dq-issues" } });
+  }
+
+  const split = ruleSplitFindings(m);
+  const SPLIT_FIX: Record<string, { sev: "high" | "medium" | "low"; impact: string; fix: string }> = {
+    "no-owner": { sev: "medium", impact: "Nobody in the business agrees the levels or decides when the rule is met.", fix: "Name the business owner of the rule, usually the owner of its CDE." },
+    "no-implements": { sev: "medium", impact: "The technical result does not count towards any business rule.", fix: "Pick the business rule this check implements." },
+    "implements-missing": { sev: "medium", impact: "The technical result does not count towards any business rule.", fix: "Pick the business rule this check implements." },
+    "implements-technical": { sev: "medium", impact: "Results roll up only into business rules.", fix: "Point the technical rule at a business rule." },
+    "no-expression": { sev: "low", impact: "Nobody can rerun or audit the check.", fix: "Write the rule expression as it runs in the system." },
+    "no-system": { sev: "low", impact: "It is not clear where the check runs.", fix: "Pick the system where the check runs." },
+    "no-tech-owner": { sev: "low", impact: "Nobody fixes the check when it breaks.", fix: "Name the technical owner." },
+    "has-links": { sev: "low", impact: "CDE results could be counted twice.", fix: "Remove the direct CDE links; the business rule carries them." },
+    "bands-order": { sev: "medium", impact: "Green, amber and red cannot be read reliably.", fix: "Set minimum ≤ acceptable ≤ target." },
+    "cde-bands-order": { sev: "medium", impact: "Green, amber and red cannot be read reliably on this CDE.", fix: "Set minimum ≤ acceptable ≤ target for the CDE." },
+  };
+  const byProblem = new Map<string, typeof split>();
+  for (const f of split) byProblem.set(f.problem, [...(byProblem.get(f.problem) ?? []), f]);
+  for (const [problem, list] of byProblem) {
+    const meta = SPLIT_FIX[problem]!;
+    const technicalSide = ["no-implements", "implements-missing", "implements-technical", "no-expression", "no-system", "no-tech-owner", "has-links"].includes(problem);
+    add({ category: "DQ rules", severity: meta.sev, title: `${list.length} ${technicalSide ? "technical" : "business"} rule${list.length === 1 ? "" : "s"}: ${RULE_SPLIT_TEXT[problem as keyof typeof RULE_SPLIT_TEXT]}`, evidence: list.slice(0, 5).map((f) => f.rule.name).join(", ") + (list.length > 5 ? ` and ${list.length - 5} more` : "") + ".", impact: meta.impact, fix: meta.fix, link: { to: "/configure", tab: "rules" } });
   }
 
   for (const f of ownershipFindings(m))

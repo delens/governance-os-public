@@ -136,11 +136,32 @@ export interface AssessmentQuestion {
 export type DQDimension = "Completeness" | "Uniqueness" | "Validity" | "Accuracy" | "Consistency" | "Integrity" | "Timeliness" | "Reasonableness";
 export const DQ_DIMENSIONS: DQDimension[] = ["Completeness", "Uniqueness", "Validity", "Accuracy", "Consistency", "Integrity", "Timeliness", "Reasonableness"];
 
-/** Link from a rule to a CDE with the tolerance (minimum pass %) agreed for that CDE. */
+/**
+ * Threshold bands for a pass rate, in percent. At or above `acceptable` is green (and "on target" at or above
+ * `target`), from `minimum` up to `acceptable` is amber, below `minimum` is red. Defaults are 99 / 97.5 / 95.
+ */
+export interface DQBands {
+  target: number;
+  acceptable: number;
+  minimum: number;
+}
+
+/**
+ * Link from a business rule to a CDE. `tolerance` is the minimum pass % agreed with the owner for that CDE;
+ * `target` and `acceptable` override the rule's bands for this CDE when set.
+ */
 export interface DQRuleLink {
   cdeId: string;
   tolerance: number;
+  target?: number;
+  acceptable?: number;
 }
+
+/**
+ * Business rules state what good data means in business language and have a business owner.
+ * Technical rules implement a business rule at field and system level; their results roll up into it.
+ */
+export type DQRuleKind = "business" | "technical";
 
 export interface DQRule {
   id: string;
@@ -148,13 +169,31 @@ export interface DQRule {
   dimension: DQDimension;
   /** What the rule checks, in business language. */
   check: string;
-  /** Library default: minimum pass percentage. */
+  /** Minimum pass percentage (red below it). */
   threshold: number;
-  /** Latest measured pass percentage. */
+  /** Pass % the owner aims for. Defaults to 99. */
+  target: number;
+  /** Pass % the owner can live with (green at or above it). Defaults to 97.5. */
+  acceptable: number;
+  /** Latest measured pass percentage. For a business rule with technical rules, the rolled-up result is used instead. */
   passRate: number;
+  /** CDE links. Technical rules inherit the links of the business rule they implement and keep this empty. */
   links: DQRuleLink[];
   /** Suggested remediation used to prefill DQ issues. */
   remediation: string;
+  kind: DQRuleKind;
+  /** Business rule: the accountable business owner (role id). */
+  ownerRoleId?: string | null;
+  /** Technical rule: the business rule it implements. */
+  implementsRuleId?: string;
+  /** Technical rule: the executable check, e.g. "sales_order.currency_code IN ref_currency.iso_code". */
+  expression?: string;
+  /** Technical rule: system where the check runs (system id). */
+  systemId?: string;
+  /** Technical rule: table and field checked, e.g. "sales_order.currency_code". */
+  field?: string;
+  /** Technical rule: the technical owner (role id). */
+  technicalOwnerRoleId?: string | null;
 }
 
 /** Training/validation/test dataset of an AI system, with group outcome rates for a bias screen. */

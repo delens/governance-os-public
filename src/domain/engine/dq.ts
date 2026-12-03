@@ -1,18 +1,194 @@
-import type { AiDataset, DataElement, DQDimension, DQIssue, DQRule, ModelState, Severity } from "../types";
+import type { AiDataset, DataElement, DQBands, DQDimension, DQIssue, DQRule, DQRuleLink, ModelState, Severity } from "../types";
 import { getRole, isVacant } from "./helpers";
+
+/* ---------- Threshold bands and business / technical rules ---------- */
+
+/** Default bands: target 99%, acceptable 97.5%, minimum 95%. */
+export const DEFAULT_BANDS: DQBands = { target: 99, acceptable: 97.5, minimum: 95 };
+
+export type BandStatus = "green" | "amber" | "red";
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const pct = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : fallback);
+
+/**
+ * Bands for a rule that only has a minimum (saved before bands existed): the default bands when the minimum
+ * is the default 95%, otherwise a target of 99% (100% for a minimum of 99% or more) and an acceptable level
+ * half-way between minimum and target.
+ */
+export function bandsFromMinimum(minimum: number): DQBands {
+  if (minimum === DEFAULT_BANDS.minimum) return { ...DEFAULT_BANDS };
+  const target = minimum >= 99 ? 100 : Math.max(99, minimum);
+  const acceptable = Math.max(minimum, Math.min(target, minimum < 95 ? DEFAULT_BANDS.acceptable : r1((minimum + target) / 2)));
+  return { target, acceptable, minimum };
+}
+
+/** Status of a pass rate against bands: green at or above acceptable, amber from minimum, red below minimum. */
+export function bandStatus(passRate: number, b: DQBands): BandStatus {
+  if (passRate >= b.acceptable) return "green";
+  if (passRate >= b.minimum) return "amber";
+  return "red";
+}
+
+export const BAND_LABEL: Record<BandStatus, string> = { green: "Acceptable or better", amber: "Below acceptable", red: "Below minimum" };
+
+/** Plain label for a pass rate, distinguishing "on target" from "acceptable". */
+export function bandLabel(passRate: number, b: DQBands): string {
+  const s = bandStatus(passRate, b);
+  return s === "green" && passRate >= b.target ? "On target" : BAND_LABEL[s];
+}
+
+export const ruleBands = (r: DQRule): DQBands => ({ target: r.target, acceptable: r.acceptable, minimum: r.threshold });
+
+/** Bands for one rule on one CDE: the CDE's agreed minimum (tolerance) and any CDE-level target or acceptable level. */
+export const linkBands = (r: DQRule, l: DQRuleLink): DQBands => ({ target: l.target ?? r.target, acceptable: l.acceptable ?? r.acceptable, minimum: l.tolerance });
+
+/** Bands are in order when minimum <= acceptable <= target. */
+export const bandsInOrder = (b: DQBands): boolean => b.minimum <= b.acceptable && b.acceptable <= b.target;
+
+export const isTechnical = (r: DQRule): boolean => r.kind === "technical";
+export const businessRules = (m: ModelState): DQRule[] => m.dqRules.filter((r) => !isTechnical(r));
+export const technicalRules = (m: ModelState): DQRule[] => m.dqRules.filter(isTechnical);
+export const technicalRulesFor = (m: ModelState, businessRuleId: string): DQRule[] => m.dqRules.filter((r) => isTechnical(r) && r.implementsRuleId === businessRuleId);
+
+export interface Rollup { passRate: number; rolledUp: boolean; from: DQRule[]; weakest: DQRule | null }
+
+/**
+ * Result of a business rule. With technical rules implementing it, the business result is the weakest of
+ * them (the business rule holds only where every implementation holds); otherwise its own measured result.
+ */
+export function rollup(m: ModelState, r: DQRule): Rollup {
+  if (isTechnical(r)) return { passRate: r.passRate, rolledUp: false, from: [], weakest: null };
+  const from = technicalRulesFor(m, r.id);
+  if (!from.length) return { passRate: r.passRate, rolledUp: false, from, weakest: null };
+  const weakest = from.reduce((a, b) => (b.passRate < a.passRate ? b : a));
+  return { passRate: weakest.passRate, rolledUp: true, from, weakest };
+}
+
+export const effectivePassRate = (m: ModelState, r: DQRule): number => rollup(m, r).passRate;
+
+export interface BandSummary { green: number; amber: number; red: number; onTarget: number; total: number }
+
+/** Green / amber / red count over every business-rule-to-CDE link, using rolled-up results. */
+export function bandSummary(m: ModelState): BandSummary {
+  const out: BandSummary = { green: 0, amber: 0, red: 0, onTarget: 0, total: 0 };
+  for (const r of businessRules(m)) {
+    const p = effectivePassRate(m, r);
+    for (const l of r.links) {
+      if (!m.cdes.some((c) => c.id === l.cdeId)) continue;
+      const b = linkBands(r, l);
+      out[bandStatus(p, b)]++;
+      if (p >= b.target) out.onTarget++;
+      out.total++;
+    }
+  }
+  return out;
+}
+
+/** Fills the fields added with bands and the business / technical split, for rules saved before them. */
+export function normalizeDqRule(raw: DQRule): DQRule {
+  const r = raw as Partial<DQRule> & DQRule;
+  const threshold = pct(r.threshold, DEFAULT_BANDS.minimum);
+  const derived = bandsFromMinimum(threshold);
+  const kind = r.kind === "technical" ? "technical" : "business";
+  const out: DQRule = {
+    ...r,
+    kind,
+    threshold,
+    target: pct(r.target, derived.target),
+    acceptable: pct(r.acceptable, derived.acceptable),
+    passRate: pct(r.passRate, 100),
+    links: Array.isArray(r.links) ? r.links : [],
+    check: typeof r.check === "string" ? r.check : "",
+    remediation: typeof r.remediation === "string" ? r.remediation : "",
+  };
+  return out;
+}
+
+export interface RuleSplitFinding { key: string; rule: DQRule; problem: "no-owner" | "no-implements" | "implements-missing" | "implements-technical" | "no-expression" | "no-system" | "no-tech-owner" | "has-links" | "bands-order" | "cde-bands-order"; cdeId?: string }
+
+/** Gaps in the business / technical split and in the threshold bands. */
+export function ruleSplitFindings(m: ModelState): RuleSplitFinding[] {
+  const out: RuleSplitFinding[] = [];
+  const add = (rule: DQRule, problem: RuleSplitFinding["problem"], cdeId?: string) => out.push({ key: `${problem}:${rule.id}${cdeId ? `:${cdeId}` : ""}`, rule, problem, ...(cdeId ? { cdeId } : {}) });
+  for (const r of m.dqRules) {
+    if (!bandsInOrder(ruleBands(r))) add(r, "bands-order");
+    if (isTechnical(r)) {
+      const target = m.dqRules.find((x) => x.id === r.implementsRuleId);
+      if (!r.implementsRuleId) add(r, "no-implements");
+      else if (!target) add(r, "implements-missing");
+      else if (isTechnical(target)) add(r, "implements-technical");
+      if (!r.expression?.trim()) add(r, "no-expression");
+      if (!r.systemId || !m.systems.some((s) => s.id === r.systemId)) add(r, "no-system");
+      if (!r.technicalOwnerRoleId || !m.roles.some((x) => x.id === r.technicalOwnerRoleId)) add(r, "no-tech-owner");
+      if (r.links.length) add(r, "has-links");
+    } else {
+      if (!r.ownerRoleId || !m.roles.some((x) => x.id === r.ownerRoleId)) add(r, "no-owner");
+      for (const l of r.links) if (!bandsInOrder(linkBands(r, l))) add(r, "cde-bands-order", l.cdeId);
+    }
+  }
+  return out;
+}
+
+let ruleSeq = 0;
+/** Collision-free id for a new rule, even when two are created in the same millisecond. */
+export function newRuleId(prefix: string): string {
+  const rnd = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now().toString(36)}-${(ruleSeq++).toString(36)}-${rnd}`;
+}
+
+/** Removes a rule, unlinks technical rules that implemented it and drops it from DQ issues that cited it. */
+export function deleteDqRule(m: ModelState, ruleId: string): void {
+  m.dqRules = m.dqRules.filter((r) => r.id !== ruleId).map((r) => {
+    if (r.implementsRuleId !== ruleId) return r;
+    const { implementsRuleId: _drop, ...rest } = r;
+    return rest;
+  });
+  for (const i of m.dqIssues) if (i.ruleIds?.includes(ruleId)) i.ruleIds = i.ruleIds.filter((x) => x !== ruleId);
+}
+
+/** A new business rule with the default bands. */
+export function newBusinessRule(m: ModelState): DQRule {
+  return { id: newRuleId("rule"), kind: "business", name: "New business rule", dimension: "Completeness", check: "Describe in business language what good data means here.", threshold: DEFAULT_BANDS.minimum, target: DEFAULT_BANDS.target, acceptable: DEFAULT_BANDS.acceptable, passRate: 100, links: [], remediation: "Describe the remediation.", ownerRoleId: m.cdes[0]?.ownerRoleId ?? null };
+}
+
+/** A new technical rule implementing a business rule (the first one when none is given), with its bands. */
+export function newTechnicalRule(m: ModelState, implementsRuleId?: string): DQRule {
+  const biz = m.dqRules.find((r) => r.id === implementsRuleId) ?? businessRules(m)[0];
+  return {
+    id: newRuleId("trule"), kind: "technical", name: "New technical rule", dimension: biz?.dimension ?? "Completeness", check: biz ? `Implements "${biz.name}".` : "",
+    threshold: biz?.threshold ?? DEFAULT_BANDS.minimum, target: biz?.target ?? DEFAULT_BANDS.target, acceptable: biz?.acceptable ?? DEFAULT_BANDS.acceptable,
+    passRate: 100, links: [], remediation: "Describe the technical fix.", expression: "", field: "",
+    ...(biz ? { implementsRuleId: biz.id } : {}), ...(m.systems[0] ? { systemId: m.systems[0].id } : {}), technicalOwnerRoleId: m.systems[0]?.custodianRoleId ?? null,
+  };
+}
+
+export const RULE_SPLIT_TEXT: Record<RuleSplitFinding["problem"], string> = {
+  "no-owner": "no business owner",
+  "no-implements": "does not say which business rule it implements",
+  "implements-missing": "implements a business rule that no longer exists",
+  "implements-technical": "points to another technical rule instead of a business rule",
+  "no-expression": "no rule expression",
+  "no-system": "no system",
+  "no-tech-owner": "no technical owner",
+  "has-links": "technical rules take their CDEs from the business rule; remove the direct links",
+  "bands-order": "levels out of order (minimum ≤ acceptable ≤ target)",
+  "cde-bands-order": "CDE levels out of order (minimum ≤ acceptable ≤ target)",
+};
 
 /* ---------- DQ scorecard ---------- */
 
 export interface DimensionScore { dimension: DQDimension; rules: number; passRate: number; threshold: number; breaches: number }
 
-/** Average pass rate and library threshold per DQ dimension, with the number of CDE-level breaches. */
+/** Average pass rate (business rules, technical results rolled up) and minimum per DQ dimension, with the number of CDE-level breaches. */
 export function dimensionScorecard(m: ModelState): DimensionScore[] {
   const br = ruleBreaches(m);
-  const dims = Array.from(new Set(m.dqRules.map((r) => r.dimension)));
+  const biz = businessRules(m);
+  const dims = Array.from(new Set(biz.map((r) => r.dimension)));
   return dims.map((dimension) => {
-    const rs = m.dqRules.filter((r) => r.dimension === dimension);
+    const rs = biz.filter((r) => r.dimension === dimension);
     const avg = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / (xs.length || 1)) * 10) / 10;
-    return { dimension, rules: rs.length, passRate: avg(rs.map((r) => r.passRate)), threshold: avg(rs.map((r) => r.threshold)), breaches: br.filter((b) => b.rule.dimension === dimension).length };
+    return { dimension, rules: rs.length, passRate: avg(rs.map((r) => effectivePassRate(m, r))), threshold: avg(rs.map((r) => r.threshold)), breaches: br.filter((b) => b.rule.dimension === dimension).length };
   });
 }
 
@@ -37,14 +213,17 @@ export const cdesWithoutRule = (m: ModelState): DataElement[] => m.cdes.filter((
 
 export const ruleCoveragePct = (m: ModelState): number => Math.round(((m.cdes.length - cdesWithoutRule(m).length) / (m.cdes.length || 1)) * 100);
 
-export interface RuleBreach { rule: DQRule; cde: DataElement; tolerance: number }
+export interface RuleBreach { rule: DQRule; cde: DataElement; tolerance: number; passRate: number }
 
-/** Rule/CDE links whose latest pass rate is below the tolerance agreed for that CDE. */
+/** Business rule/CDE links whose latest (rolled-up) pass rate is below the minimum agreed for that CDE: the red band. */
 export function ruleBreaches(m: ModelState): RuleBreach[] {
   const out: RuleBreach[] = [];
-  for (const rule of m.dqRules) for (const l of rule.links) {
-    const cde = m.cdes.find((c) => c.id === l.cdeId);
-    if (cde && rule.passRate < l.tolerance) out.push({ rule, cde, tolerance: l.tolerance });
+  for (const rule of businessRules(m)) {
+    const passRate = effectivePassRate(m, rule);
+    for (const l of rule.links) {
+      const cde = m.cdes.find((c) => c.id === l.cdeId);
+      if (cde && passRate < l.tolerance) out.push({ rule, cde, tolerance: l.tolerance, passRate });
+    }
   }
   return out;
 }
@@ -82,8 +261,9 @@ export function suggestedRemediation(m: ModelState, cdeId: string): { text: stri
   const rules = rulesForCde(m, cdeId);
   if (!rules.length) return { text: "", ruleIds: [] };
   const tol = (r: DQRule) => r.links.find((l) => l.cdeId === cdeId)!.tolerance;
-  const sorted = [...rules].sort((a, b) => Number(a.passRate >= tol(a)) - Number(b.passRate >= tol(b)));
-  const text = sorted.map((r) => `${r.name} (${r.dimension}, pass ${r.passRate}% vs tolerance ${tol(r)}%): ${r.remediation}`).join("\n");
+  const p = (r: DQRule) => effectivePassRate(m, r);
+  const sorted = [...rules].sort((a, b) => Number(p(a) >= tol(a)) - Number(p(b) >= tol(b)));
+  const text = sorted.map((r) => `${r.name} (${r.dimension}, pass ${p(r)}% vs minimum ${tol(r)}%): ${r.remediation}`).join("\n");
   return { text, ruleIds: sorted.map((r) => r.id) };
 }
 
