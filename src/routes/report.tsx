@@ -33,10 +33,12 @@ function Section({ n, title, children, note }: { n: number; title: string; child
 function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <table className="w-full border-collapse text-left text-sm">
+    <div className="overflow-x-auto print:overflow-visible">
+    <table className="w-full min-w-[520px] border-collapse text-left text-sm print:min-w-0">
       <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid align-top">{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
     </table>
+    </div>
   );
 }
 

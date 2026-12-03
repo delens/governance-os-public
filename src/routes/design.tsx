@@ -197,7 +197,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
                     <TableCell><RoleSelect m={m} value={c.ownerRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.ownerRoleId = v ?? null; })} /></TableCell>
                     <TableCell><RoleSelect m={m} value={c.stewardRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.stewardRoleId = v ?? null; })} /></TableCell>
                     <TableCell className={cn("font-mono text-xs", c.lineageCoverage < 60 && "text-destructive")}>{c.lineageCoverage}%</TableCell>
-                    <TableCell><Switch checked={c.certified} onCheckedChange={(v) => edit((x) => { x.cdes.find((y) => y.id === c.id)!.certified = v; })} /></TableCell>
+                    <TableCell><Switch aria-label={`Certified: ${c.name}`} checked={c.certified} onCheckedChange={(v) => edit((x) => { x.cdes.find((y) => y.id === c.id)!.certified = v; })} /></TableCell>
                   </TableRow>
                 );
               })}

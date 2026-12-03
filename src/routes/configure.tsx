@@ -93,7 +93,7 @@ function WorkflowsTab() {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
       <div className="self-start rounded-lg border bg-card">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workflows</h2>
@@ -126,7 +126,7 @@ function WorkflowsTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {attention.length > 0 && (
           <div className="rounded-lg border bg-card px-4 py-3">
             <div className="text-sm font-medium">Needs attention ({attention.length})</div>
