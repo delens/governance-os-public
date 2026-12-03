@@ -81,7 +81,7 @@ function ExportPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Import</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">Keep a copy or move it to another computer, no account needed. Opening a file (or a blueprint JSON from Implement) replaces the current model.</p>
+            <p className="text-sm text-muted-foreground">Keep a copy or move it to another computer, no account needed. Opening a file (or a blueprint JSON from the Blueprint page) replaces the current model.</p>
             <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
             <Button variant="outline" className="w-full" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose JSON file</Button>
             {error && <p className="text-xs text-destructive">{error}</p>}

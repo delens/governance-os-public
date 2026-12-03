@@ -29,6 +29,8 @@ export interface PageGuide {
   phase: JourneyPhase | "home" | "help";
   /** What this page is for (shown first; keep to one or two lines). */
   purpose: string;
+  /** Purpose shown instead when the person works in their own model (not the demo). */
+  ownPurpose?: string;
   /** What to do here. */
   todo: string;
   /** What you get out of it. */
@@ -42,6 +44,7 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   "/overview": {
     phase: "home",
     purpose: "You are in the Halvard Group demo — a made-up manufacturer with a filled-in model. See how the company is doing, then pick a next step. Assessing your own company is optional.",
+    ownPurpose: "This is your own model. It starts empty: answer the diagnostic, name your roles and add the data that matters most, and this page fills in as you go.",
     todo: "Read the snapshot, follow the biggest gap, or open a page from the left menu. When you want a picture of your own company, use Assess your own company (three short situations).",
     get: "A clear starting point, without a questionnaire in the way.",
     refs: ['iso-38505']

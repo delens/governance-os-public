@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { glossaryById, PAGE_GUIDE } from "@/domain/guide";
 import { DISCLAIMER, refsFor } from "@/domain/frameworks";
 import { readSet, VISITED_KEY, writeSet } from "@/hooks/use-visited";
+import { useIsOwn } from "@/store/model";
 
 /** A word with a dotted underline that explains itself on hover or focus. */
 export function Term({ id, children }: { id: string; children?: ReactNode }) {
@@ -51,6 +52,7 @@ export function RichText({ text }: { text: string }) {
 export function PageIntro() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const guide = PAGE_GUIDE[path];
+  const own = useIsOwn();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export function PageIntro() {
   const hasMore = Boolean(guide.todo || guide.get);
   return (
     <section aria-label="About this page" className="mb-5 print:hidden">
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground"><RichText text={guide.purpose} /></p>
+      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground"><RichText text={own && guide.ownPurpose ? guide.ownPurpose : guide.purpose} /></p>
       {hasMore && (
         <Button variant="link" size="sm" className="mt-1 h-auto gap-1 px-0 text-xs" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "Show less" : "Learn more"}
