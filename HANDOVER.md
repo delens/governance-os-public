@@ -120,6 +120,30 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Overnight round 2: master and reference data, processing records, live KPIs (4 December, 00:53 CET)
+1. **New page "Master & reference"** (`routes/registers.tsx`, nav group Data): three tabs. Master data entities have a system of record, an optional matching hub, consumers, owner, steward, CDEs, a match rule, a survivorship rule, and duplicates against the owner's tolerance. Code lists have a standard (ISO 4217, ISO 3166-1, UN/ECE Rec 20, Incoterms 2020 or Internal), owner, system, change process and review dates. Processing records follow GDPR Art. 30(1) and add the lawful basis (Art. 6) and the DPIA decision (Art. 35). Types: `MasterEntity`, `CodeList` and `ProcessingActivity` (optional on `ModelState`). Engine: `engine/registers.ts`. Demo data: `seed-registers.ts`.
+2. **Halvard manufacturing data**: new role "Operations Data Owner" (Lukas Weber) and five CDEs: material/SKU, BOM version, plant and work centre, batch/lot, and yield/scrap. The Head of Data Governance no longer owns business CDEs; the Operations Data Owner covers purchase order value, safety stock and contract end date while the Supply Chain owner post is vacant. Deliberate gaps:
+   - the supplier owner is vacant;
+   - material has no survivorship rule;
+   - the unit-of-measure list is overdue (behind DQ-1050);
+   - the analytics lake holds personal data but has no processing record;
+   - the marketing record has no retention.
+3. **Checks** (Review):
+   - register gaps;
+   - personal-data systems with no processing record (high);
+   - systems that may be in NIS2 scope without a custodian or a tested recovery are raised to high whatever their classification, citing Art. 21.
+4. **KPIs from the issue log**: "closed within SLA" and "average resolution time" are now live metrics (`dq_sla_closure` and `dq_avg_resolution` in `engine/metrics.ts`). Closed demo issues use an SLA by severity (critical 5, high 10, medium 15, low 20 days). Every live KPI trend ends at today's value (`alignKpiHistory`).
+5. **Rules behind the open critical issues**: `price_populated` (DQ-1041) and `leadtime_unit_valid` (DQ-1050), each with a technical rule. The demo now has 16 business rules and 12 technical rules.
+6. **Empty model**: the empty model carries no demo processes. The Nordvik example adds the standard processes before its RACI and has complete registers.
+7. **Saving and versions**:
+   - a cloud save waiting for the debounce is now sent on pagehide, beforeunload, a hidden tab or a workspace switch (`CloudSync` in `lib/cloud/session.tsx`);
+   - saving a Stress-test run bumps the version;
+   - a legacy file with a blank company name opens as the demo only when its content is the demo's.
+8. **Migration**:
+   - a saved demo on the current schema gets the registers, the new role, CDEs and rules, and live k3/k5 when their names are unchanged (`withDemoAdditions`);
+   - own models get nothing new.
+9. **Tests**: `overnight-r2.test.ts` and `overnight-r2-ui.test.tsx`; 333 in total.
+
 ### Overnight round 1: data quality levels, business vs technical rules, completed example (4 December, 00:30 CET)
 1. **Levels per rule and per CDE**: each quality rule has a target, an acceptable level and a minimum (default 99 / 97.5 / 95). Green at or above acceptable ("On target" at or above target), amber below acceptable, red below the minimum. A CDE link can carry its own target and acceptable level; its minimum is the existing tolerance. Engine: `bandStatus`, `linkBands`, `bandSummary` in `engine/dq.ts`.
 2. **Business vs technical rules**: `DQRule.kind`. Business rules are in business language with a business owner. Technical rules name the business rule they implement, the system, the field, the expression and a technical owner. The business result is the weakest technical result (`rollup`, `effectivePassRate`); breaches, the scorecard and the report use it.
