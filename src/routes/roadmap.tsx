@@ -27,7 +27,7 @@ export const Route = createFileRoute("/roadmap")({
   component: Roadmap,
 });
 
-const KIND: Record<RoadmapItem["kind"], string> = { maturity: "Maturity", artefact: "Artefact", accountability: "Accountability" };
+const KIND: Record<RoadmapItem["kind"], string> = { maturity: "Maturity", artefact: "Output", accountability: "Accountability" };
 
 function roadmapMarkdown(items: RoadmapItem[], label: (id: string) => string, company: string) {
   return [`# ${company} · Data management roadmap`, ...PHASES.map((p) => [`## ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- **${i.area}** — ${i.title} (owner: ${label(i.ownerRoleId)}, effort ${i.effort}). ${i.why}`)].join("\n"))].join("\n\n");
