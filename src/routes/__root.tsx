@@ -88,12 +88,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Governance OS" },
-      { name: "description", content: "Design, simulate and validate a data governance operating model." },
+      { name: "description", content: "Design, stress-test and review a data governance operating model: owners, decisions, controls and a 90-day plan." },
       { property: "og:title", content: "Governance OS" },
-      { property: "og:description", content: "Design, simulate and validate a data governance operating model." },
+      { property: "og:description", content: "Design, stress-test and review a data governance operating model: owners, decisions, controls and a 90-day plan." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-          ],
+      { name: "twitter:card", content: "summary" },
+      { name: "theme-color", content: "#0f1b2d" },
+    ],
     links: [
       {
         rel: "stylesheet",
@@ -101,7 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
     ],
   }),
   shellComponent: RootShell,
@@ -127,8 +128,22 @@ function RootShell({ children }: { children: ReactNode }) {
 // Baked in only for the static SPA build (Render). Default / Lovable SSR builds stay false.
 const spaStatic = import.meta.env["GOVOS_STATIC"] === "1";
 
+const FONT_CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap";
+
+/** Loads the web font after first paint, so text shows at once in the system font. */
+function useDeferredFont() {
+  useEffect(() => {
+    if (document.querySelector(`link[href="${FONT_CSS}"]`)) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = FONT_CSS;
+    document.head.appendChild(link);
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useDeferredFont();
   useEffect(() => { void useGov.persist.rehydrate(); }, []);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const publicPage = isPublicPath(path);

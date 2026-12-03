@@ -3,10 +3,12 @@ import { shouldRedirectHomeToOverview } from "@/lib/cloud/auth-callback";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
-    { title: "Governance OS" },
-    { name: "description", content: "Open the Halvard Group demo — a pre-filled operating model for a made-up manufacturer. No account needed." },
-    { property: "og:title", content: "Governance OS" },
-    { property: "og:description", content: "Open the Halvard Group demo — a pre-filled operating model for a made-up manufacturer. No account needed." },
+    { title: "Governance OS · Your data governance operating model, designed and tested" },
+    { name: "description", content: "Decide who owns your data, check that it works and show the board where things stand. Open a filled-in demo, or assess your own company. No account needed." },
+    { property: "og:title", content: "Governance OS · Your data governance operating model, designed and tested" },
+    { property: "og:site_name", content: "Governance OS" },
+    { property: "og:url", content: "https://governance-os.onrender.com/" },
+    { property: "og:description", content: "Decide who owns your data, check that it works and show the board where things stand. Open a filled-in demo, or assess your own company. No account needed." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

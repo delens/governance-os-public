@@ -28,7 +28,7 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
         t += 24; clarity -= 25;
         bottlenecks.push(`${cde.name} has no accountable owner`);
         push({ t, actor: officeLabel(m), action: `No owner for "${cde.name}" — searching for accountable party (+24h).`, kind: "bottleneck" });
-        weak({ category: "CDE ownership", severity: "critical", title: `Unowned CDE: ${cde.name}`, evidence: `Simulation ${sc.code}: no owner could act.`, impact: "Nobody can take or defend decisions on the data element; fixes and sign-offs stall.", fix: "Assign a named data owner.", link: { to: "/design", tab: "model" } });
+        weak({ category: "CDE ownership", severity: "critical", title: `Unowned CDE: ${cde.name}`, evidence: `Stress-test ${sc.code}: no owner could act.`, impact: "Nobody can take or defend decisions on the data element; fixes and sign-offs stall.", fix: "Assign a named data owner.", link: { to: "/design", tab: "model" } });
       } else push({ t, actor: label(cde.ownerRoleId), action: `Owner of "${cde.name}" notified.`, kind: "info" });
       if (sc.requireLineage && cde.lineageCoverage < sc.requireLineage) {
         t += 48; clarity -= 10;
@@ -46,12 +46,12 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
       t += 48; clarity -= 25;
       bottlenecks.push(`Multiple accountable roles on "${proc.name}"`);
       push({ t, actor: rc.aRoles.map((a) => label(a)).join(" vs "), action: "Decision conflict: multiple A roles contest the decision (+48h).", kind: "delay" });
-      weak({ category: "RACI", severity: "high", title: `Multiple A on ${proc.name}`, evidence: `Simulation ${sc.code}: decision conflict added 48h.`, impact: "Unclear accountability: decisions are contested and delayed.", fix: "Keep a single Accountable role.", link: { to: "/design", tab: "raci" } });
+      weak({ category: "RACI", severity: "high", title: `Multiple A on ${proc.name}`, evidence: `Stress-test ${sc.code}: decision conflict added 48h.`, impact: "Unclear accountability: decisions are contested and delayed.", fix: "Keep a single Accountable role.", link: { to: "/design", tab: "raci" } });
     } else {
       t += 72; clarity -= 40;
       bottlenecks.push(`No accountable role on "${proc.name}"`);
       push({ t, actor: "Data Governance Council", action: "No A defined — escalated to Council, waiting for next sitting (+72h).", kind: "escalation" });
-      weak({ category: "RACI", severity: "critical", title: `No A on ${proc.name}`, evidence: `Simulation ${sc.code}: escalation to Council added 72h.`, impact: "No one is accountable for the outcome; decisions default to the council and wait.", fix: "Assign one Accountable role.", link: { to: "/design", tab: "raci" } });
+      weak({ category: "RACI", severity: "critical", title: `No A on ${proc.name}`, evidence: `Stress-test ${sc.code}: escalation to Council added 72h.`, impact: "No one is accountable for the outcome; decisions default to the council and wait.", fix: "Assign one Accountable role.", link: { to: "/design", tab: "raci" } });
     }
     if (rc.rRoles.length && rc.rRoles.every((r) => vacant(r))) {
       const withBackup = rc.rRoles.map((r) => getRole(m, r)?.backupRoleId).find((b) => b && !vacant(b));
@@ -67,7 +67,7 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
     unresolved = true; clarity -= 30;
     bottlenecks.push(`No workflow defined for "${proc?.name ?? sc.processId}"`);
     push({ t, actor: proc?.name ?? "Process", action: "No workflow defined for this process — the scenario cannot progress.", kind: "failure" });
-    weak({ category: "Workflow", severity: "critical", title: `No workflow for ${proc?.name ?? "this process"}`, evidence: `Simulation ${sc.code}: outcome Unresolved.`, impact: "Nobody knows which steps to follow, so the issue stays open.", fix: "Create a workflow for the process with an owner and a deadline for each step.", link: { to: "/configure", tab: "workflows" } });
+    weak({ category: "Workflow", severity: "critical", title: `No workflow for ${proc?.name ?? "this process"}`, evidence: `Stress-test ${sc.code}: outcome Unresolved.`, impact: "Nobody knows which steps to follow, so the issue stays open.", fix: "Create a workflow for the process with an owner and a deadline for each step.", link: { to: "/configure", tab: "workflows" } });
   }
 
   for (let i = 0; i < steps.length && !unresolved; i++) {
@@ -86,13 +86,13 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
         bottlenecks.push(`"${s.name}" stalled: ${getRole(m, s.roleId)?.name} vacant without backup`);
         push({ t, actor: label(s.escalationRoleId), action: `"${s.name}" stalled ${Math.round(wait)}h (vacant, no backup) — escalated.`, kind: "escalation" });
         actorId = s.escalationRoleId; clarity -= 10;
-        weak({ category: "Vacancy", severity: "high", title: `${getRole(m, s.roleId)?.name} vacant without backup`, evidence: `Simulation ${sc.code}: step stalled ${Math.round(wait)}h.`, impact: "Single point of failure: work stops when one person is unavailable.", fix: "Fill the role or assign a backup.", link: { to: "/design", tab: "roles" } });
+        weak({ category: "Vacancy", severity: "high", title: `${getRole(m, s.roleId)?.name} vacant without backup`, evidence: `Stress-test ${sc.code}: step stalled ${Math.round(wait)}h.`, impact: "Single point of failure: work stops when one person is unavailable.", fix: "Fill the role or assign a backup.", link: { to: "/design", tab: "roles" } });
       } else {
         t += s.slaHours;
         unresolved = true; clarity -= 30;
         bottlenecks.push(`Dead end at "${s.name}"`);
         push({ t, actor: label(s.roleId), action: `"${s.name}": owner vacant, no backup, no escalation path — process dead-ends.`, kind: "failure" });
-        weak({ category: "Workflow", severity: "critical", title: `Dead end in ${wf?.name}: ${s.name}`, evidence: `Simulation ${sc.code}: outcome Unresolved.`, impact: "The process cannot complete; the issue stays open with no owner.", fix: "Fill the role, add a backup or add an escalation path.", link: { to: "/configure", tab: "workflows" } });
+        weak({ category: "Workflow", severity: "critical", title: `Dead end in ${wf?.name}: ${s.name}`, evidence: `Stress-test ${sc.code}: outcome Unresolved.`, impact: "The process cannot complete; the issue stays open with no owner.", fix: "Fill the role, add a backup or add an escalation path.", link: { to: "/configure", tab: "workflows" } });
         break;
       }
     }
