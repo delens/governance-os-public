@@ -1,6 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { captureInboundAuthUrl } from "./auth-callback";
 import { supabaseAnonKey, supabaseUrl } from "./config";
 import type { Database } from "./database.types";
+
+// Snapshot the inbound URL before the static home route can replace /auth/callback?code=...
+captureInboundAuthUrl();
 
 let client: SupabaseClient<Database> | null | undefined;
 

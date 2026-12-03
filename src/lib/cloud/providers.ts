@@ -1,4 +1,5 @@
 import type { Provider } from "@supabase/supabase-js";
+import { SAME_BROWSER_MESSAGE } from "./auth-callback";
 import { supabaseAnonKey, supabaseUrl } from "./config";
 
 export type SocialProvider = Extract<Provider, "google" | "github" | "azure">;
@@ -51,6 +52,12 @@ export function friendlyAuthError(error: { message?: string | undefined; status?
   const msg = error.message ?? "";
   if (code === "over_email_send_rate_limit" || error.status === 429 || /rate limit/i.test(msg)) {
     return "Too many sign-in emails were sent in a short time. Please wait about an hour, or use Google, GitHub or Microsoft instead.";
+  }
+  if (code === "otp_expired" || /invalid or has expired|one-time token not found/i.test(msg)) {
+    return "This sign-in link has expired or was already used. Request a new one and open it in the same browser where you asked for it.";
+  }
+  if (/code verifier|flow state/i.test(msg)) {
+    return SAME_BROWSER_MESSAGE;
   }
   if (code === "validation_failed" || /provider is not enabled|unsupported provider/i.test(msg)) {
     return "This sign-in method is not switched on yet. Please use another method.";
