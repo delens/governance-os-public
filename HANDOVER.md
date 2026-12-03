@@ -110,12 +110,19 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `review-round4.test.ts` (quick-diagnostic maturity over answered missions, Next situation, value line and meta, contrast tokens, skip link, labelled selects, stress-test wording)
 - `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
 - `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
+- `e2e-findings.test.ts` (end-to-end walk findings: fresh own model, Start here text, report review claims)
 
-277 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+280 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Baseline 4 December: end-to-end walk findings (4 December, 00:30 CET)
+This snapshot is the frozen "before" point for the overnight improvement rounds (branch `baseline-2026-12-04`).
+1. **Fresh own model**: an own model counts as fresh until a person, data or a system is added (`engine/fresh.ts`, `isFreshOwnModel`). Once it is no longer empty, Start here shows a "started" text (`ownStartedPurpose` in `guide.ts`).
+2. **Report**: the report no longer claims evidence reviews when nothing has been delivered.
+3. **Tests**: `e2e-findings.test.ts`.
 
 ### Review round 4: first-time buyer path, meta and accessibility (3 December, night)
 1. **Quick diagnostic result**: overall maturity now averages only the missions that have questions in play (`assessedMissionIds` in `maturity.ts`). Three "Emerging" answers give 2 / 5, not 1 / 5. The results page, Start here and the report say "n of 6 missions assessed". The full demo is unchanged (2.2).
