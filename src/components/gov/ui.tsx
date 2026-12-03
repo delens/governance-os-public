@@ -95,10 +95,10 @@ export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: bool
       </div>
       {showFix && (
         <div className="flex gap-1.5 print:hidden">
-          <Button asChild size="sm" variant="outline" className="h-7 text-xs">
-            <Link to={w.link.to} search={w.link.tab ? { tab: w.link.tab } : {}}>Fix</Link>
+          <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
+            <Link to={w.link.to} search={w.link.tab ? { tab: w.link.tab } : {}} aria-label={`Open the page to fix: ${w.title}`}>Open</Link>
           </Button>
-          {w.autoFix && <Button size="sm" className="h-7 text-xs" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
+          {w.autoFix && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
         </div>
       )}
     </div>

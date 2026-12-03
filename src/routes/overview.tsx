@@ -64,6 +64,7 @@ function Overview() {
     : m.runs.length === 0
       ? { to: "/simulate" as const, label: "Stress-test the model", why: "Run the five scenarios to see how the model behaves under pressure." }
       : { to: "/implement" as const, label: "Produce the blueprint", why: "The model is in good shape — circulate the operating model document." };
+  const [showAll, setShowAll] = useState(false);
   const { plan } = useAuth();
   const nextFeature = featureForPath(best.to);
   const next = nextFeature && !canUse(plan, nextFeature)
@@ -109,6 +110,18 @@ function Overview() {
 
       <StartHereBottom />
 
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <p className="text-sm text-muted-foreground">
+          {showAll ? "Full dashboard: mission coverage, weaknesses, measures, stress-test runs and AI data rules." : "Mission coverage, weaknesses, measures, stress-test runs and AI data rules are one click away."}
+        </p>
+        <Button type="button" variant="outline" size="sm" aria-expanded={showAll} aria-controls="full-dashboard" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show less" : "Show the full dashboard"}
+          <ChevronDown className={cn("h-4 w-4 transition-transform", showAll && "rotate-180")} />
+        </Button>
+      </div>
+
+      {showAll && (
+      <div id="full-dashboard" data-testid="full-dashboard" className="space-y-5">
       {!own && <StarterDiagnostic />}
 
       <MissionCoverage />
@@ -178,6 +191,8 @@ function Overview() {
         </Card>
         </div>
       </div>
+      </div>
+      )}
       </>
       )}
     </div>

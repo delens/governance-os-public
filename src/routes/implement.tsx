@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
-import { FileDown, FileJson, Printer } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, FileDown, FileJson, Printer } from "lucide-react";
 import { PageHeader } from "@/components/gov/ui";
 import { download } from "@/lib/gov-utils";
 import { Markdown } from "@/components/gov/Markdown";
@@ -28,18 +28,28 @@ function Implement() {
   const maturity = useMemo(() => overallMaturity(m), [m]);
   const health = useMemo(() => healthScore(findWeaknesses(m)), [m]);
   const stamp = `${fileSlug(m)}-governance-blueprint-v${m.version}`;
+  const [open, setOpen] = useState<Set<string>>(() => new Set(bp.sections.slice(0, 1).map((s) => s.id)));
+  const allOpen = bp.sections.every((s) => open.has(s.id));
+  const toggle = (id: string, force?: boolean) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (force ?? !next.has(id)) next.add(id); else next.delete(id);
+    return next;
+  });
   return (
     <div className="space-y-4">
-      <div className="print:hidden"><PageHeader title="Blueprint" desc="A ready-to-circulate blueprint generated from the live model: structure, RACI, decision rights, procedures, controls, KPIs, DQ rule inventory, AI data governance, artefact register, a 30/60/90-day roadmap, mission coverage, glossary and lineage status, a twelve-month roadmap, adoption and ethics, the policy library and open risks."
+      <div className="print:hidden"><PageHeader title="Blueprint" desc="The full operating model document, written from the model as it is now. Open a section to read it; printing always includes every section."
         actions={<>
-          <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Print / PDF</Button>
+          <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print / PDF</Button>
           <Button variant="outline" onClick={() => download(`${stamp}.md`, blueprintMarkdown(bp), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button>
-          <Button onClick={() => download(`${stamp}.json`, JSON.stringify({ blueprint: bp, model: m }, null, 2))}><FileJson className="h-4 w-4" />JSON</Button>
+          <Button variant="outline" onClick={() => download(`${stamp}.json`, JSON.stringify({ blueprint: bp, model: m }, null, 2))}><FileJson className="h-4 w-4" />JSON</Button>
         </>} /></div>
       <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] print:block">
         <nav className="space-y-0.5 self-start text-sm lg:sticky lg:top-16 print:hidden">
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Contents</div>
-          {bp.sections.map((s) => <a key={s.id} href={`#bp-${s.id}`} className="block rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{s.title}</a>)}
+          {bp.sections.map((s) => <a key={s.id} href={`#bp-${s.id}`} onClick={() => toggle(s.id, true)} className="block rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{s.title}</a>)}
+          <Button type="button" variant="link" size="sm" className="h-auto px-2 pt-2" onClick={() => setOpen(allOpen ? new Set() : new Set(bp.sections.map((s) => s.id)))}>
+            {allOpen ? "Collapse all sections" : "Open all sections"}
+          </Button>
         </nav>
         <Card className="print:border-0 print:shadow-none">
           <CardContent className="mx-auto max-w-4xl p-6 md:p-10 print:max-w-none print:p-0">
@@ -61,9 +71,16 @@ function Implement() {
               <div className="text-sm text-muted-foreground">{bp.subtitle}</div>
             </div>
             {bp.sections.map((s, i) => (
-              <section key={s.id} id={`bp-${s.id}`} className={`mb-8 scroll-mt-16 ${i > 0 ? "print:break-before-page" : ""}`}>
-                <h2 className="mb-2 border-b pb-1 text-lg font-semibold print:break-after-avoid">{s.title}</h2>
-                <Markdown md={s.md} />
+              <section key={s.id} id={`bp-${s.id}`} data-testid="bp-section" className={`mb-4 scroll-mt-16 print:mb-8 ${i > 0 ? "print:break-before-page" : ""}`}>
+                <h3 className="border-b pb-1 text-lg font-semibold print:break-after-avoid">
+                  <button type="button" className="flex w-full items-center justify-between gap-2 text-left print:pointer-events-none" aria-expanded={open.has(s.id)} aria-controls={`bp-body-${s.id}`} onClick={() => toggle(s.id)}>
+                    <span>{s.title}</span>
+                    <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform print:hidden ${open.has(s.id) ? "rotate-180" : ""}`} />
+                  </button>
+                </h3>
+                <div id={`bp-body-${s.id}`} className={open.has(s.id) ? "mt-2" : "hidden print:mt-2 print:block"}>
+                  <Markdown md={s.md} />
+                </div>
               </section>
             ))}
           </CardContent>

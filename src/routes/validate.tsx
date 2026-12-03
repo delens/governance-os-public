@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Wand2 } from "lucide-react";
 import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
 import { Badge } from "@/components/ui/badge";
+import type { Weakness } from "@/domain/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -47,7 +48,7 @@ function Validate() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Review" desc="Automated checks across RACI, vacancies, workflows, CDE ownership and stewardship, lineage, DQ rules and tolerances, ownership consistency, AI data, DQ SLAs and maturity gaps — each with its governance impact and a fix."
+      <PageHeader title="Review" desc="Automatic checks on owners, workflows, critical data, lineage, quality rules and AI data. Each weakness says why it matters and how to fix it."
         actions={fixable.length > 0 && <Button onClick={applyAll}><Wand2 className="h-4 w-4" />Apply all simple fixes ({fixable.length})</Button>} />
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -87,20 +88,15 @@ function Validate() {
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center gap-1.5 pb-2">
             <CardTitle className="mr-2 text-sm">Weaknesses ({shown.length})</CardTitle>
-            <Badge variant={cat === null ? "default" : "outline"} className="cursor-pointer" onClick={() => setCat(null)}>All</Badge>
-            {cats.map((c) => <Badge key={c} variant={cat === c ? "default" : "outline"} className="cursor-pointer" onClick={() => setCat(cat === c ? null : c)}>{c}</Badge>)}
+            <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
+            {cats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
           </CardHeader>
           <CardContent>
             {shown.length === 0 ? <p className="text-sm text-muted-foreground">No weaknesses. The model passes all checks.</p>
               : SEV_ORDER.map((s) => {
                 const list = shown.filter((w) => w.severity === s);
                 if (!list.length) return null;
-                return (
-                  <div key={s} className="mb-3">
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{s} ({list.length})</div>
-                    {list.map((w) => <WeaknessRow key={w.id} w={w} />)}
-                  </div>
-                );
+                return <SeverityGroup key={`${s}-${cat ?? "all"}`} severity={s} list={list} />;
               })}
           </CardContent>
         </Card>
@@ -114,10 +110,40 @@ function Validate() {
                 {r ? <span className={cn("font-mono text-xs font-semibold", r.result.score >= 70 ? "text-success" : r.result.score >= 45 ? "text-warning-foreground" : "text-destructive")}>{r.result.score}{r.modelVersion !== m.version && <span className="ml-1 font-normal text-muted-foreground">(v{r.modelVersion})</span>}</span> : <span className="text-xs text-muted-foreground">not run</span>}
               </div>
             ))}
-            <p className="pt-1 text-[11px] text-muted-foreground">Scores marked with an older model version are stale — re-run in Simulate after applying fixes.</p>
+            <p className="pt-1 text-[11px] text-muted-foreground">Scores marked with an older model version are stale — run the stress-test again after applying fixes.</p>
           </CardContent>
         </Card>
       </div>
     </div>
+  );
+}
+
+/** Rows shown per severity before "Show all"; keeps the page scannable. */
+const REVIEW_GROUP_PREVIEW = 5;
+
+function SeverityGroup({ severity, list }: { severity: Severity; list: Weakness[] }) {
+  const [open, setOpen] = useState(false);
+  const visible = open ? list : list.slice(0, REVIEW_GROUP_PREVIEW);
+  const hidden = list.length - visible.length;
+  return (
+    <div className="mb-3">
+      <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{severity} ({list.length})</div>
+      {visible.map((w) => <WeaknessRow key={w.id} w={w} />)}
+      {(hidden > 0 || open) && list.length > REVIEW_GROUP_PREVIEW && (
+        <Button type="button" variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? "Show fewer" : `Show all ${list.length} ${severity}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick}
+      className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active ? "border-transparent bg-primary text-primary-foreground" : "hover:bg-muted")}>
+      {children}
+    </button>
   );
 }
