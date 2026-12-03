@@ -7,6 +7,7 @@ import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engi
 import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
+import { alignKpiHistory } from "./engine/metrics";
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
@@ -94,7 +95,8 @@ export function normalizeDqRules(m: ModelState): ModelState {
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
-import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Role, Workflow } from "./types";
+import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, Workflow } from "./types";
+import { seedCodeLists, seedMasterEntities, seedProcessingActivities } from "./seed-registers";
 
 export const SCHEMA_VERSION = "govos/3.0";
 /** Demo dates are relative to today (09:00 UTC) so SLA status stays meaningful whenever the demo is opened or reset. The newest logged issue is dated today so the 6-month issue trend always has activity in the current month, including on the 1st. */
@@ -110,6 +112,7 @@ const ROLES: Role[] = [
   { id: "r-fin-owner", name: "Finance Data Owner", bodyId: "b-owners", holder: "Priya Raman", domain: "Finance", capacity: 55, backupRoleId: "r-hodg" },
   { id: "r-sales-owner", name: "Sales Data Owner", bodyId: "b-owners", holder: "Marco Bellini", domain: "Sales", capacity: 60, backupRoleId: "r-coo" },
   { id: "r-sc-owner", name: "Supply Chain Data Owner", bodyId: "b-owners", holder: null, domain: "Supply Chain", capacity: 0 },
+  { id: "r-ops-owner", name: "Operations Data Owner", bodyId: "b-owners", holder: "Lukas Weber", domain: "Operations", capacity: 55, backupRoleId: "r-coo" },
   { id: "r-cust-owner", name: "Customer Data Owner", bodyId: "b-owners", holder: "Hannah Lee", domain: "Customer", capacity: 65, backupRoleId: "r-hodg" },
   { id: "r-fin-steward", name: "Finance Data Steward", bodyId: "b-stewards", holder: "Tom Hale", domain: "Finance", capacity: 40, backupRoleId: "r-sales-steward" },
   { id: "r-sales-steward", name: "Sales Data Steward", bodyId: "b-stewards", holder: "Aisha Khan", domain: "Sales", capacity: 75, backupRoleId: "r-fin-steward" },
@@ -180,14 +183,19 @@ const CDES: DataElement[] = [
   C("cde-entity", "Legal Entity", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements", "Statutory accounts"], 88, true),
   C("cde-discount", "Discount Rate", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts"], 74, true),
   C("cde-returns", "Return Rate", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts"], 60, false),
-  C("cde-po", "Purchase Order Value", "Supply Chain", "r-hodg", "r-sc-steward", ["Inventory report"], 52, false),
-  C("cde-safety", "Safety Stock Level", "Supply Chain", "r-hodg", "r-sc-steward", ["Supplier scorecard"], 58, false),
+  C("cde-po", "Purchase Order Value", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Inventory report"], 52, false),
+  C("cde-safety", "Safety Stock Level", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Supplier scorecard"], 58, false),
   C("cde-overdue", "Overdue Invoice Flag", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 83, true),
   C("cde-provision", "Bad Debt Provision", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 79, true),
   C("cde-opex", "Operating Expenses", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements", "Board KPI pack"], 90, true),
   C("cde-ctry", "Ship-to Country", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Board KPI pack"], 86, true),
   C("cde-cust-id", "Customer Identifier", "Customer", "r-cust-owner", "r-fin-steward", ["Annual financial statements"], 72, false),
-  C("cde-contract-end", "Supplier Contract End Date", "Supply Chain", "r-hodg", "r-sc-steward", ["Inventory report", "Supplier scorecard"], 66, false),
+  C("cde-contract-end", "Supplier Contract End Date", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Inventory report", "Supplier scorecard"], 66, false),
+  C("cde-material", "Material Number (SKU)", "Operations", "r-ops-owner", "r-sc-steward", ["Inventory report", "Production yield report"], 74, true),
+  C("cde-bom", "Bill of Materials Version", "Operations", "r-ops-owner", "r-sc-steward", ["Production cost report"], 62, false),
+  C("cde-plant", "Plant and Work Centre Code", "Operations", "r-ops-owner", "r-sc-steward", ["Inventory report", "Production yield report"], 82, true),
+  C("cde-batch", "Batch / Lot Number", "Operations", "r-ops-owner", "r-sc-steward", ["Traceability report"], 64, false),
+  C("cde-yield", "Production Yield and Scrap Rate", "Operations", "r-ops-owner", "r-sc-steward", ["Production yield report", "Management dashboard"], 40, false),
   C("cde-order", "Order Identifier", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Annual financial statements"], 84, true),
   C("cde-ccy", "Order Currency", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Annual financial statements"], 80, true),
   C("cde-tier", "Customer Tier", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Board KPI pack"], 76, false),
@@ -227,9 +235,13 @@ const DQ_RULES: DQRule[] = [
   RULE("party_on_master", "Party on master data", "Integrity", "Party identifier (customer, supplier or business partner) exists on the master data list. A blank is a fail.", 99.0, 97.8, [["cde-cust-acct"]], "Onboard missing parties to the master and align identifiers to the golden source."),
   RULE("data_on_time", "Data available by agreed cut-off", "Timeliness", "Lag from the as-of date to availability is within the agreed service level (an internal target, not an external deadline).", 98.0, 96.8, [["cde-period-end"]], "Fix the late feeds and add job monitoring so data lands by the cut-off."),
   RULE("as_of_date_populated", "As-of date populated", "Completeness", "As-of date is present.", 100, 100, [["cde-period-end"]], "Stamp the as-of date at extraction."),
+  RULE("price_populated", "Unit price populated", "Completeness", "Every order line carries a unit price valid on the order date.", 99.5, 96.0, [["cde-price"]], "Reject order lines without a valid price at the pricing interface and backfill from the price list."),
+  RULE("leadtime_unit_valid", "Lead time recorded in days", "Validity", "Supplier lead time is stored in days, using the UN/ECE Recommendation 20 code DAY.", 99.0, 91.0, [["cde-leadtime"]], "Convert week-based values, then restrict the unit field to the approved unit-of-measure list."),
 ];
 // Net Revenue feeds the board KPI pack: its owner agreed a tighter target and acceptable level for this CDE.
 Object.assign(DQ_RULES.find((r) => r.id === "amount_populated")!.links[0]!, { target: 99.9, acceptable: 99.5 });
+// Lead time has no data owner yet; the Operations Data Owner, who owns the unit-of-measure standard, owns the rule.
+DQ_RULES.find((r) => r.id === "leadtime_unit_valid")!.ownerRoleId = "r-ops-owner";
 
 /* Technical rules: where each business rule runs. A business result is the weakest of its technical results. */
 export const DQ_TECH_RULES: DQRule[] = [
@@ -243,6 +255,8 @@ export const DQ_TECH_RULES: DQRule[] = [
   TECH("t_crm_tier_scale", "grade_domain", "CRM tier on approved scale", "s-crm", "account.customer_tier", "account.customer_tier IN ('A','B','C','Not graded')", 96.1, "r-custodian", "Re-map legacy tiers in CRM to the approved scale."),
   TECH("t_etl_sales_load_on_time", "data_on_time", "Sales load finished by cut-off", "s-etl", "job_run.finished_at", "job_run.finished_at <= as_of_date + 1 working day 06:00", 96.8, "r-architect", "Add alerting on late sales loads and move the job earlier."),
   TECH("t_dwh_freshness", "data_on_time", "Warehouse sales table fresh", "s-dwh", "fact_sales.loaded_at", "MAX(fact_sales.loaded_at) >= today 07:00", 99.0, "r-architect", "Rerun the load and check upstream dependencies."),
+  TECH("t_erp_unit_price_notnull", "price_populated", "ERP unit price not null", "s-erp", "sales_order_item.unit_price", "sales_order_item.unit_price IS NOT NULL", 96.0, "r-custodian", "Stop the pricing feed from dropping lines without an effective date."),
+  TECH("t_dwh_leadtime_uom_day", "leadtime_unit_valid", "Warehouse lead time unit is DAY", "s-dwh", "dim_supplier_item.lead_time_uom", "dim_supplier_item.lead_time_uom = 'DAY'", 91.0, "r-architect", "Convert week values in the load job and reject unknown units."),
 ];
 
 const AI_DATASETS: AiDataset[] = [
@@ -256,9 +270,12 @@ const DQ = (id: string, title: string, cdeId: string, report: string, severity: 
   history: [{ at: d(openedDays), stage: "Logged", note: "Issue logged by DQ monitoring" }, ...(stage !== "Logged" ? [{ at: d(openedDays + 0.5), stage, note: `Moved to ${stage}` }] : [])],
 });
 
+/** Resolution SLA by severity, in days. */
+export const SLA_DAYS: Record<DQIssue["severity"], number> = { critical: 5, high: 10, medium: 15, low: 20 };
+
 /** Historical closed issue: walks the lifecycle and closes `closeAfter` days after opening. */
 const CL = (id: string, title: string, cdeId: string, report: string, severity: DQIssue["severity"], owner: string, openedDays: number, closeAfter: number, rootCause: string, remediation: string): DQIssue => ({
-  ...DQ(id, title, cdeId, report, severity, "Closed", owner, openedDays, Math.max(5, closeAfter), rootCause, remediation),
+  ...DQ(id, title, cdeId, report, severity, "Closed", owner, openedDays, SLA_DAYS[severity], rootCause, remediation),
   history: [
     { at: d(openedDays), stage: "Logged", note: "Issue logged by DQ monitoring" },
     { at: d(openedDays + 1), stage: "Assigned", note: "Assigned to data owner" },
@@ -285,7 +302,7 @@ const HISTORICAL_ISSUES: DQIssue[] = [
 ];
 
 const DQ_ISSUES: DQIssue[] = [
-  DQ("DQ-1041", "Null unit prices on 4% of order lines", "cde-price", "Statutory accounts", "critical", "Remediation", "r-sales-owner", -4, 3, "Upstream pricing feed drops records with a missing effective date", "Backfill effective dates; add completeness rule at ingestion"),
+  { ...DQ("DQ-1041", "Null unit prices on 4% of order lines", "cde-price", "Statutory accounts", "critical", "Remediation", "r-sales-owner", -4, 3, "Upstream pricing feed drops records with a missing effective date", "Backfill effective dates; add completeness rule at ingestion"), ruleIds: ["price_populated"] },
   DQ("DQ-1042", "Inventory on hand double-counts goods in transit", "cde-stock", "Inventory report", "high", "Triage", null, -2, 5, "Warehouse mapping table not updated after a policy change", "Update reference table; recheck the last 3 stock counts"),
   { ...DQ("DQ-1043", "Duplicate customer account numbers across order systems", "cde-cust-acct", "Statutory accounts", "medium", "Assigned", "r-sales-owner", -6, 10, "No golden source for customer accounts", "Implement match & merge in MDM"), ruleIds: ["party_on_master"] },
   DQ("DQ-1044", "Net revenue differs between Finance and Sales extracts", "cde-rev", "Management dashboard", "high", "Validation", "r-sales-owner", -12, 10, "Divergent definitions of returns netting", "Agree single definition; certify CDE"),
@@ -294,7 +311,7 @@ const DQ_ISSUES: DQIssue[] = [
   DQ("DQ-1047", "Demand forecast values outside model range", "cde-forecast", "Statutory accounts", "medium", "Remediation", "r-sales-owner", -8, 10, "Model recalibration not propagated", "Deploy recalibrated parameters"),
   DQ("DQ-1048", "Purchase order values stale", "cde-po", "Inventory report", "high", "Assigned", "r-hodg", -5, 5, "Parameter refresh job failed silently", "Add job monitoring and alerting"),
   DQ("DQ-1049", "Legal entity mapping incorrect for branch", "cde-entity", "Annual financial statements", "low", "Closed", "r-fin-owner", -25, 15, "Branch code reused", "Mapping table corrected"),
-  DQ("DQ-1050", "Supplier lead time recorded in the wrong unit", "cde-leadtime", "Supplier scorecard", "critical", "Triage", null, -3, 3, "Unit of measure ambiguous (days vs weeks)", "Clarify the unit standard"),
+  { ...DQ("DQ-1050", "Supplier lead time recorded in the wrong unit", "cde-leadtime", "Supplier scorecard", "critical", "Triage", null, -3, 3, "Unit of measure ambiguous (days vs weeks)", "Clarify the unit standard"), ruleIds: ["leadtime_unit_valid"] },
   DQ("DQ-1051", "Ship-to country defaults to billing country", "cde-ctry", "Board KPI pack", "medium", "Validation", "r-sales-owner", -9, 10, "Fallback logic in ETL", "Source ship-to country from the order system"),
   DQ("DQ-1052", "Bad debt provision categories inconsistent", "cde-provision", "Annual financial statements", "high", "Remediation", "r-fin-owner", -7, 7, "Ageing logic differs across business units", "Harmonise ageing rules"),
 ];
@@ -323,9 +340,9 @@ const CONTROLS: Control[] = [
 const KPIS: Kpi[] = [
   { id: "k1", name: "% CDEs with named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_owned", history: [70, 75, 78, 80, 82, 85] },
   { id: "k2", name: "% CDEs certified", formula: "Certified CDEs / total CDEs", target: 80, current: 0, unit: "%", direction: "higher", metric: "cde_certified", history: [35, 40, 45, 48, 52, 55] },
-  { id: "k3", name: "DQ issues closed within SLA", formula: "Issues closed on time / closed issues", target: 90, current: 72, unit: "%", direction: "higher", history: [60, 64, 70, 68, 71, 72] },
+  { id: "k3", name: "DQ issues closed within SLA", formula: "Issues closed on time / closed issues", target: 90, current: 72, unit: "%", direction: "higher", metric: "dq_sla_closure", history: [60, 64, 70, 68, 71, 72] },
   { id: "k4", name: "Lineage coverage of critical CDEs", formula: "Average lineage coverage", target: 85, current: 0, unit: "%", direction: "higher", metric: "lineage", history: [58, 62, 65, 68, 70, 72] },
-  { id: "k5", name: "Avg issue resolution time", formula: "Mean days from Logged to Closed", target: 10, current: 14.5, unit: "days", direction: "lower", history: [21, 19, 18, 16, 15, 14.5] },
+  { id: "k5", name: "Avg issue resolution time", formula: "Mean days from Logged to Closed", target: 10, current: 14.5, unit: "days", direction: "lower", metric: "dq_avg_resolution", history: [21, 19, 18, 16, 15, 14.5] },
   { id: "k6", name: "Approved glossary terms", formula: "Count of glossary terms in Approved status", target: 20, current: 0, unit: "terms", direction: "higher", metric: "terms_approved", history: [4, 5, 6, 8, 9, 10] },
   { id: "k7", name: "Open critical DQ issues", formula: "Count of open issues with critical severity", target: 0, current: 0, unit: "issues", direction: "lower", metric: "open_critical_dq", history: [5, 4, 4, 3, 3, 2] },
   { id: "k8", name: "Steward capacity utilisation", formula: "Average steward load (100 - availability)", target: 60, current: 0, unit: "%", direction: "lower", metric: "steward_util", history: [55, 58, 60, 62, 65, 68] },
@@ -375,6 +392,32 @@ function withAiRules(old: ModelState): ModelState {
   return normalizeModel(next);
 }
 
+/**
+ * Saved demos on the current schema pick up content added later: the master and reference
+ * data registers with the roles and CDEs they use, and live metrics for KPIs that had none.
+ * A person's own model is never touched.
+ */
+export function withDemoAdditions(old: ModelState): ModelState {
+  if (old.kind === "own") return old;
+  const seed = createSeed();
+  let next = old;
+  if (old.masterEntities === undefined && old.codeLists === undefined && old.processingActivities === undefined) {
+    const have = (list: { id: string }[] | undefined, id: string) => (list ?? []).some((x) => x.id === id);
+    next = {
+      ...next,
+      masterEntities: seed.masterEntities ?? [],
+      codeLists: seed.codeLists ?? [],
+      processingActivities: seed.processingActivities ?? [],
+      roles: [...(next.roles ?? []), ...seed.roles.filter((r) => !have(next.roles, r.id))],
+      cdes: [...(next.cdes ?? []), ...seed.cdes.filter((c) => !have(next.cdes, c.id))],
+      dqRules: [...(next.dqRules ?? []), ...seed.dqRules.filter((r) => !have(next.dqRules, r.id))],
+    };
+  }
+  if ((next.kpis ?? []).some((k) => !k.metric && seed.kpis.some((s) => s.id === k.id && s.metric && s.name === k.name)))
+    next = { ...next, kpis: next.kpis.map((k) => (!k.metric ? (seed.kpis.find((s) => s.id === k.id && s.metric && s.name === k.name) ?? k) : k)) };
+  return next;
+}
+
 const LEGACY_KPI_NAMES: Record<string, { name: string; formula: string }> = {
   "% knowledge-area artefacts approved": { name: "% mission outputs approved", formula: "Approved outputs / outputs in the register" },
 };
@@ -387,7 +430,7 @@ export function renameLegacyKpis(m: ModelState): ModelState {
 
 export function upgradeModel(old: ModelState): ModelState {
   old = renameLegacyKpis(old);
-  if (old.schemaVersion === SCHEMA_VERSION) return withAiRules(old);
+  if (old.schemaVersion === SCHEMA_VERSION) return withAiRules(withDemoAdditions(old));
   // A person's own model never receives demo records: keep everything they have and fill only
   // missing fields from the empty model.
   if (old.kind === "own") {
@@ -438,6 +481,21 @@ export function upgradeModel(old: ModelState): ModelState {
   });
 }
 
+/** The demo processes; the empty model starts without them, the Nordvik example adds them. */
+export const SEED_PROCESSES: Process[] = [
+  { id: "p-glossary", name: "Glossary term approval", description: "Define, review and approve business terms.", regulatory: false },
+  { id: "p-dq", name: "DQ issue resolution", description: "Triage, remediate and close data quality issues.", regulatory: true },
+  { id: "p-cde-cert", name: "CDE certification", description: "Certify definition, quality and lineage of critical data elements.", regulatory: true },
+  { id: "p-lineage", name: "Lineage attestation", description: "Owners attest end-to-end lineage of critical CDEs.", regulatory: true },
+  { id: "p-policy", name: "Policy exception", description: "Request and approve deviations from data policy.", regulatory: false },
+  { id: "p-onboard", name: "New source onboarding", description: "Govern onboarding of new source systems.", regulatory: true },
+  { id: "p-access", name: "Access recertification", description: "Owners review and recertify who can access Confidential and Restricted data.", regulatory: true },
+  { id: "p-mdm", name: "Master data change request", description: "Create, merge or retire golden records and reference code values.", regulatory: false },
+  { id: "p-report-cert", name: "Dataset & report certification", description: "Certify warehouse datasets and the reports built on them for decision-making.", regulatory: true },
+  { id: "p-retention", name: "Retention & disposal", description: "Apply the retention schedule and evidence disposal or legal hold.", regulatory: true },
+  { id: "p-ai-data", name: "AI dataset approval", description: "Approve datasets for training and use by AI systems after documentation and bias examination.", regulatory: true },
+];
+
 export function createSeed(): ModelState {
   const answers: Record<string, number> = {
     "d-dispute": 3, "d-owner": 2, "d-rights": 2,
@@ -449,7 +507,7 @@ export function createSeed(): ModelState {
   };
   const targets: Record<string, number> = Object.fromEntries(MISSIONS.map((x) => [x.id, 4]));
   // Deep copy so callers can mutate a seed without touching the shared demo constants.
-  return structuredClone({
+  const seed: ModelState = structuredClone({
     schemaVersion: SCHEMA_VERSION,
     version: 1,
     orgName: "Halvard Group",
@@ -463,19 +521,7 @@ export function createSeed(): ModelState {
       { id: "b-dq", name: "DQ Centre of Excellence", type: "dq_team", description: "DQ rule library, profiling, monitoring and issue management.", parentId: "b-cdo", members: 4, cadence: "Weekly" },
     ],
     roles: ROLES,
-    processes: [
-      { id: "p-glossary", name: "Glossary term approval", description: "Define, review and approve business terms.", regulatory: false },
-      { id: "p-dq", name: "DQ issue resolution", description: "Triage, remediate and close data quality issues.", regulatory: true },
-      { id: "p-cde-cert", name: "CDE certification", description: "Certify definition, quality and lineage of critical data elements.", regulatory: true },
-      { id: "p-lineage", name: "Lineage attestation", description: "Owners attest end-to-end lineage of critical CDEs.", regulatory: true },
-      { id: "p-policy", name: "Policy exception", description: "Request and approve deviations from data policy.", regulatory: false },
-      { id: "p-onboard", name: "New source onboarding", description: "Govern onboarding of new source systems.", regulatory: true },
-      { id: "p-access", name: "Access recertification", description: "Owners review and recertify who can access Confidential and Restricted data.", regulatory: true },
-      { id: "p-mdm", name: "Master data change request", description: "Create, merge or retire golden records and reference code values.", regulatory: false },
-      { id: "p-report-cert", name: "Dataset & report certification", description: "Certify warehouse datasets and the reports built on them for decision-making.", regulatory: true },
-      { id: "p-retention", name: "Retention & disposal", description: "Apply the retention schedule and evidence disposal or legal hold.", regulatory: true },
-      { id: "p-ai-data", name: "AI dataset approval", description: "Approve datasets for training and use by AI systems after documentation and bias examination.", regulatory: true },
-    ],
+    processes: SEED_PROCESSES,
     raci: {
       "p-glossary": { "r-hodg": "A", "r-fin-steward": "R", "r-sales-steward": "C", "r-architect": "C", "r-cdo": "I" },
       "p-dq": { "r-dq-lead": "A", "r-fin-steward": "R", "r-custodian": "R", "r-compliance-lead": "C", "r-fin-owner": "I" },
@@ -517,6 +563,9 @@ export function createSeed(): ModelState {
     terms: structuredClone(TERMS),
     systems: structuredClone(SYSTEMS),
     flows: structuredClone(FLOWS),
+    masterEntities: seedMasterEntities(),
+    codeLists: seedCodeLists(),
+    processingActivities: seedProcessingActivities(),
     artefacts: { ...ARTEFACTS, ...EXTRA_ARTEFACTS },
     orgModel: "federated",
     activityStatus: { ...ACTIVITY_STATUS },
@@ -529,6 +578,8 @@ export function createSeed(): ModelState {
     diagnosticConfidence: { "d-dispute": "high", "d-quality": "medium", "d-ethics": "medium", "d-measure": "low" },
     diagnosticMode: "full",
   });
+  alignKpiHistory(seed);
+  return seed;
 }
 
 /** A valid empty operating model: structure without the Halvard demo content. */
@@ -536,6 +587,7 @@ export function createBlankModel(): ModelState {
   const m = createSeed();
   m.bodies = structuredClone(STARTER_BODIES);
   m.roles = structuredClone(STARTER_ROLES);
+  m.processes = [];
   m.raci = {};
   m.decisionRights = [];
   m.workflows = [];
@@ -551,6 +603,9 @@ export function createBlankModel(): ModelState {
   m.terms = [];
   m.systems = [];
   m.flows = [];
+  m.masterEntities = [];
+  m.codeLists = [];
+  m.processingActivities = [];
   m.artefacts = {};
   m.activityStatus = {};
   m.delivery = {};

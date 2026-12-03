@@ -91,7 +91,7 @@ export type ControlFrequency = (typeof CONTROL_FREQUENCIES)[number];
 export const MEETING_CADENCES = ["Weekly", "Bi-weekly", "Monthly", "Quarterly", "Ad hoc"] as const;
 export type MeetingCadence = (typeof MEETING_CADENCES)[number];
 
-export type KpiMetric = "ai_rules_covered" | "cde_owned" | "cde_certified" | "lineage" | "open_critical_dq" | "steward_util" | "cde_rule_coverage" | "terms_approved" | "cde_term_linked" | "flows_controlled" | "artefacts_approved";
+export type KpiMetric = "ai_rules_covered" | "cde_owned" | "cde_certified" | "lineage" | "open_critical_dq" | "steward_util" | "cde_rule_coverage" | "terms_approved" | "cde_term_linked" | "flows_controlled" | "artefacts_approved" | "dq_sla_closure" | "dq_avg_resolution";
 
 export interface Kpi {
   id: string;
@@ -321,7 +321,7 @@ export interface DQIssue {
   history: { at: string; stage: DQStage; note: string }[];
 }
 
-export type FixRoute = "/ai-rules" | "/design" | "/configure" | "/assess" | "/simulate" | "/dq-issues" | "/catalog" | "/missions" | "/change" | "/protect";
+export type FixRoute = "/ai-rules" | "/design" | "/configure" | "/assess" | "/simulate" | "/dq-issues" | "/catalog" | "/missions" | "/change" | "/protect" | "/registers";
 
 export type AutoFix =
   | { kind: "setSingleA"; processId: string; roleId: string }
@@ -528,6 +528,79 @@ export interface ItemReview {
   at: string;
 }
 
+/** A master data entity: one golden version of a business object shared by many systems. */
+export interface MasterEntity {
+  id: string;
+  name: string;
+  domain: Domain;
+  /** System whose version wins (system of record). */
+  systemOfRecordId: string | null;
+  /** Hub or tool where matching and merging happen, if any. */
+  hubSystemId?: string | null;
+  /** Systems that consume the golden record. */
+  consumerSystemIds: string[];
+  ownerRoleId: string | null;
+  stewardRoleId: string | null;
+  cdeIds: string[];
+  /** How two records are recognised as the same, e.g. "VAT number, or name + postcode". */
+  matchRule: string;
+  /** Which value wins when sources disagree. */
+  survivorship: string;
+  /** Golden records and the latest measured share of duplicates (%). */
+  records: number;
+  duplicatePct: number;
+  /** Highest duplicate share (%) the owner accepts. */
+  duplicateTolerancePct: number;
+}
+
+/** A reference data code list maintained in one place and used across systems. */
+export interface CodeList {
+  id: string;
+  name: string;
+  /** External standard it follows, or "Internal". */
+  standard: string;
+  ownerRoleId: string | null;
+  /** System where the list is maintained. */
+  systemId: string | null;
+  values: number;
+  cdeIds: string[];
+  /** How a value is added or retired. */
+  changeProcess: string;
+  lastReviewed: string;
+  reviewDue: string;
+}
+
+export type LawfulBasis = "consent" | "contract" | "legal-obligation" | "vital-interests" | "public-task" | "legitimate-interests" | "not-set";
+export const LAWFUL_BASES: { id: LawfulBasis; label: string }[] = [
+  { id: "contract", label: "Contract (Art. 6(1)(b))" },
+  { id: "legal-obligation", label: "Legal obligation (Art. 6(1)(c))" },
+  { id: "legitimate-interests", label: "Legitimate interests (Art. 6(1)(f))" },
+  { id: "consent", label: "Consent (Art. 6(1)(a))" },
+  { id: "vital-interests", label: "Vital interests (Art. 6(1)(d))" },
+  { id: "public-task", label: "Public task (Art. 6(1)(e))" },
+  { id: "not-set", label: "Not set" },
+];
+
+/** A record of a processing activity (GDPR Art. 30(1)), with the systems that carry it. */
+export interface ProcessingActivity {
+  id: string;
+  name: string;
+  purpose: string;
+  lawfulBasis: LawfulBasis;
+  dataSubjects: string;
+  dataCategories: string;
+  recipients: string;
+  /** Transfers outside the EEA and their safeguard, or "None". */
+  transfers: string;
+  /** Envisaged time limit for erasure. */
+  retention: string;
+  /** General description of technical and organisational security measures. */
+  security: string;
+  systemIds: string[];
+  ownerRoleId: string | null;
+  dpia: "done" | "needed" | "not-needed" | "not-assessed";
+}
+
 export interface ModelState {
   schemaVersion: string;
   /** "own" for a model the person started blank; missing or "demo" for the Halvard Group demo. */
@@ -562,6 +635,12 @@ export interface ModelState {
   aiRules: AiRule[];
   /** Managed list of approved AI tools that rules can reference. */
   aiTools?: AiTool[];
+  /** Master data entities (customer, supplier, material...) with system of record, owner and match / survivorship rules. */
+  masterEntities?: MasterEntity[];
+  /** Reference data code lists (currencies, units of measure, reason codes...). */
+  codeLists?: CodeList[];
+  /** GDPR Article 30 records of processing activities, linked to systems. */
+  processingActivities?: ProcessingActivity[];
   terms: GlossaryTerm[];
   systems: DataSystem[];
   flows: DataFlow[];

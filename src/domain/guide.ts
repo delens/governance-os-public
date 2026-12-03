@@ -86,6 +86,13 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
     get: "One shared meaning for each key term and a map of how figures travel.",
     refs: ['gdpr', 'iso-25012', 'iso-8000', 'nis2']
   },
+  "/registers": {
+    phase: "design",
+    purpose: "Keep one version of shared business objects, one list of allowed codes and a record of what you do with personal data.",
+    todo: "Name the system of record, owner and match rules for each master entity, give every code list an owner and review date, then list the systems behind each processing activity.",
+    get: "Fewer duplicates, codes that mean the same everywhere, and a GDPR Article 30 record linked to real systems.",
+    refs: ['gdpr', 'iso-8000']
+  },
   "/dq-issues": {
     phase: "design",
     purpose: "A single list of data problems, each with an owner and a deadline.",
