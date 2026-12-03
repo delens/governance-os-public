@@ -102,13 +102,24 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 
-204 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+206 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
 
 This snapshot simplifies four dense areas (Start here gap list, organisation-model cards, RACI matrix, catalogue tables) and completes the magic-link sign-in fix. It sits on top of the plain guide and evidence check on every mission item (GO-13), the earlier unlock of every page (Pro is hidden while a flag is off), a cloud-workspace save fix, and the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
+
+### Reviewer round on the AI data rules and layout (GO-7)
+An outside review of an older snapshot was checked point by point against the current code. Only what was still true was applied. No schema bump.
+1. **Sidebar colours** — `--sidebar-primary` and `--sidebar-ring` (light and dark) now use the same teal hue as the main palette.
+2. **AI data rules page** — "Gaps to close" descriptions keep a readable minimum width and wrap to a new line on phones instead of squeezing between the badge and the button. The empty state offers "Import a list" next to "Add the first source". The "Last reviewed" field cannot pick a future date and says so instead of "-5 days ago". Linking a catalogue system to a new rule suggests the sensitivity from the system's classification (Restricted becomes Confidential; Personal data is never guessed; an owner is not guessed either).
+3. **RACI matrix** — the grid sits in a keyboard-focusable scroll region on narrow screens.
+4. **Controls & KPIs** — a mission picker with no mission (and no automatic one) gets a warning border.
+5. **Blueprint** — line breaks inside any table cell (for example multi-line conditions on an AI rule) become spaces, so a row never splits.
+6. **Export** — "AI data rules" is in the platform mapping and the summary badges.
+7. **Already fixed before the review** (no change): the header title no longer wraps; the decision toast already covers Personal data with "Internal AI tools only"; the diagnostic result page already lets people start a model in the browser without signing in.
+8. **Tests** — 206 in total (two new: blueprint rows stay on one line; classification-to-sensitivity suggestion).
 
 ### Four dense areas made quicker to read (GO-14)
 A first-time buyer should understand each area in seconds, with detail one click away. No schema bump, no domain or seed change.
@@ -117,7 +128,7 @@ A first-time buyer should understand each area in seconds, with detail one click
 3. **RACI matrix** — titled "Who does what", with a one-line legend (R does the work, A answers for it, C is consulted, I is told). A banner says how many processes need attention, with a switch to show only those. The Status column shows the specific short reason inline (for example "Multiple A", "No A", "No R", "R is vacant") next to "Why?", which opens a plain-language explanation. Cell clicking is unchanged.
 4. **Catalogue tables** — the glossary table has three columns (Term with a one-line definition, Status with a small "Review overdue" flag, Owner). Domain, steward, linked-CDE count and review date moved into the term's side panel; the lifecycle line sits behind "How a term gets approved". The systems table shows System, Layer, Owner and a Check chip (for example "No owner", "Recovery not tested"), with a search box; type, product, classification, NIS2 and the switches open under each row.
 5. **Sign-in callback typing** — `src/routes/auth.callback.tsx` now narrows the result before reading `message` (a type error only; sign-in behaviour is unchanged).
-6. **Tooling** — `@lovable.dev/vite-tanstack-config` stays at 2.27.2. `tsc`, lint, 204 tests and `build:static` are green.
+6. **Tooling** — `@lovable.dev/vite-tanstack-config` stays at 2.27.2. `tsc`, lint, 206 tests and `build:static` are green.
 
 ### Mission items now explain themselves and need evidence (GO-13)
 1. **Content** — every checklist item (practice), output, method, measure, policy statement, accountability and capability chip across all six missions has a short guide: a plain definition, 3 to 5 steps, what must exist (deliverables), "done when" points, a typical owner role and optional references. The text is our own, static, and sits in `src/domain/guides/` (one file per mission, tuple rows) with the registry and id helpers in `src/domain/item-guides.ts`. Owner keys map to the starter roles (the model's own role name is shown when it differs). References use only cross-industry sources listed in `frameworks.ts` (GDPR, EU AI Act, NIS2, ISO/IEC 25012, ISO 8000 including parts 8 and 61, ISO/IEC 38505, ISO/IEC 42001). Nothing is organised around a textbook.
@@ -209,7 +220,7 @@ A generic module any company can use to decide which of its data AI tools may us
 8. **Still open from round 2, now done**: Pro tags on an empty own model (links under the empty dashboard), and the favicon (now `public/favicon.svg`, so no binary file is needed).
 
 ### Still open
-- Rules are not linked to catalogue CDEs or to data classification on the linked system; sensitivity is chosen by hand.
+- Rules are not linked to catalogue CDEs. Linking a system suggests a sensitivity once, when a new rule is created; after that it is chosen by hand and never follows the system.
 - Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones still default to Decide). They are now listed by name on Controls & KPIs with an in-place mission picker.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
