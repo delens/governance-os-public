@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, MoreHorizontal, Presentation, Info } from "lucide-react";
+import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, MoreHorizontal, Presentation, Info, Layers } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ const DESIGN = [
 ] as const;
 const DATA = [
   { to: "/catalog", title: "Catalogue", icon: BookOpen },
+  { to: "/registers", title: "Master & reference", icon: Layers },
   { to: "/dq-issues", title: "Quality", icon: AlertTriangle },
 ] as const;
 const USAGE = [

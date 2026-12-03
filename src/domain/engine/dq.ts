@@ -1,5 +1,6 @@
 import type { AiDataset, DataElement, DQBands, DQDimension, DQIssue, DQRule, DQRuleLink, ModelState, Severity } from "../types";
 import { getRole, isVacant } from "./helpers";
+import { newId } from "./ids";
 
 /* ---------- Threshold bands and business / technical rules ---------- */
 
@@ -130,12 +131,8 @@ export function ruleSplitFindings(m: ModelState): RuleSplitFinding[] {
   return out;
 }
 
-let ruleSeq = 0;
-/** Collision-free id for a new rule, even when two are created in the same millisecond. */
-export function newRuleId(prefix: string): string {
-  const rnd = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
-  return `${prefix}-${Date.now().toString(36)}-${(ruleSeq++).toString(36)}-${rnd}`;
-}
+/** Collision-free id for a new rule. */
+export const newRuleId = (prefix: string): string => newId(prefix);
 
 /** Removes a rule, unlinks technical rules that implemented it and drops it from DQ issues that cited it. */
 export function deleteDqRule(m: ModelState, ruleId: string): void {

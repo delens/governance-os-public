@@ -1,5 +1,6 @@
 import type { DataFlow, DataSystem, ModelState } from "../types";
 import type { RoleReference } from "./roles";
+import { dropFromRegisters } from "./registers";
 
 /** Lineage hops that start or end at a system. A system with hops cannot be deleted. */
 export function systemReferences(m: ModelState, id: string): RoleReference[] {
@@ -15,6 +16,7 @@ export function newSystem(): DataSystem {
 export function removeSystemFrom(m: ModelState, id: string): void {
   m.systems = m.systems.filter((s) => s.id !== id);
   (m.aiRules ?? []).forEach((a) => { if (a.systemId === id) a.systemId = null; });
+  dropFromRegisters(m, { systemId: id });
 }
 
 /** Why a hop cannot be added, or null. */
