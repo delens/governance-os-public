@@ -107,7 +107,7 @@ describe("blueprint", () => {
     const md = blueprintMarkdown(buildBlueprint(m));
     expect(md).toContain("## 7. Data quality rule inventory");
     expect(md).toContain("## 8. AI data governance");
-    expect(md).toContain("## 9. Governance artefact register");
+    expect(md).toContain("## 9. Governance output register");
     expect(md).toContain("Heuristic screen only");
     expect(md).toContain("Governance impact");
     expect(md).not.toMatch(/mapping|Reconciliation and timeliness/);

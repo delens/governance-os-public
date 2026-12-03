@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { PageHeader, SevBadge } from "@/components/gov/ui";
 import { MaturityRadar } from "@/components/gov/charts";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +47,12 @@ function Assess() {
   const shown = mission === "all" ? qs : qs.filter((q) => q.missionId === mission);
   const answered = qs.filter((q) => m.answers[q.id] != null).length;
   const current = diagnosticById(openId) ?? shown[0];
+  // Group by mission. On phones a group starts open only if it holds the open question; tapping its header flips that.
+  const groups = mission === "all"
+    ? MISSIONS.map((ms) => ({ id: ms.id, name: ms.name, qs: shown.filter((q) => q.missionId === ms.id) })).filter((g) => g.qs.length > 0)
+    : [{ id: mission, name: MISSIONS.find((x) => x.id === mission)?.name ?? "", qs: shown }];
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (id: string) => setOpenGroups((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const setMode = (mode: "quick" | "full") => {
     if (mode === "full" && !canFull) { setWantFull(true); return; }
@@ -79,8 +85,20 @@ function Assess() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-3">
-          <ol className="grid gap-2">
-            {shown.map((q, i) => {
+          {groups.map((g) => {
+            const done = g.qs.filter((q) => m.answers[q.id] != null).length;
+            const isOpen = g.qs.some((q) => q.id === current?.id) !== openGroups.has(g.id);
+            return (
+              <section key={g.id} aria-label={g.name} data-testid="diag-group">
+                {groups.length > 1 && (
+                  <button type="button" className="flex w-full items-center justify-between gap-2 py-1 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:pointer-events-none"
+                    aria-expanded={isOpen} onClick={() => toggleGroup(g.id)}>
+                    <span>{g.name} <span className="font-mono font-normal normal-case">· {done} of {g.qs.length} answered</span></span>
+                    <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform sm:hidden", isOpen && "rotate-180")} />
+                  </button>
+                )}
+                <ol className={cn("grid gap-2", !isOpen && "hidden sm:grid")}>
+                  {g.qs.map((q) => { const i = shown.indexOf(q);
               const val = m.answers[q.id];
               const active = current?.id === q.id;
               return (
@@ -133,8 +151,11 @@ function Assess() {
                   )}
                 </li>
               );
-            })}
-          </ol>
+                  })}
+                </ol>
+              </section>
+            );
+          })}
         </div>
 
         <div className="space-y-4 xl:sticky xl:top-16 xl:self-start">

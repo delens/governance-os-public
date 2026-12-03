@@ -61,7 +61,7 @@ describe("round 1 review fixes", () => {
     expect(src("routes/configure.tsx")).toContain(
       "grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)]",
     );
-    expect(src("routes/report.tsx")).toContain("overflow-x-auto print:overflow-visible");
+    expect(src("routes/report.tsx")).toContain("overflow-x-auto sm:block print:block print:overflow-visible");
   });
 
   it("labels the certified switch for screen readers", () => {

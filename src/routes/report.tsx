@@ -33,12 +33,30 @@ function Section({ n, title, children, note }: { n: number; title: string; child
 function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
-    <div className="overflow-x-auto print:overflow-visible">
-    <table className="w-full min-w-[520px] border-collapse text-left text-sm print:min-w-0">
-      <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid align-top">{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
-    </table>
-    </div>
+    <>
+      <div className="hidden overflow-x-auto sm:block print:block print:overflow-visible">
+        <table className="w-full border-collapse text-left text-sm">
+          <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid align-top">{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+      {/* Phones: one card per row, first column as the title, the others as labelled lines. */}
+      <ul className="space-y-2 sm:hidden print:hidden" data-testid="report-cards">
+        {rows.map((r, i) => (
+          <li key={i} className="rounded-md border p-3 text-sm">
+            <div className="font-medium">{r[0]}</div>
+            <dl className="mt-1 space-y-0.5">
+              {r.slice(1).map((c, j) => (
+                <div key={j} className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-2">
+                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">{head[j + 1]}</dt>
+                  <dd className="min-w-0 break-words">{c}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
