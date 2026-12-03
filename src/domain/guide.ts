@@ -55,8 +55,8 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   "/missions": {
     phase: "design",
     purpose: "Six outcomes a good setup must deliver, and how far this model has got on each.",
-    todo: "Open a mission and open an item to see what it means and what proves it. Tick the done-when points and link evidence; only then can it be Done. Weak missions are red.",
-    get: "A progress view per mission, with a plain guide and an evidence check for every item.",
+    todo: "Open a mission and open an item to see what it means and what proves it. Tick the done-when points and link evidence; then it waits for a second person to approve it or send it back. Weak missions are red.",
+    get: "A progress view per mission, with a plain guide, an evidence check and a review for every item.",
     refs: ['iso-38505']
   },
   "/design": {
@@ -135,9 +135,16 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   },
   "/export": {
     phase: "plan",
-    purpose: "Move your model in or out as a file.",
-    todo: "Download the JSON file, or import one you saved earlier.",
+    purpose: "Move your model in or out as a file. Keep a copy or move it to another computer, no account needed.",
+    todo: "Download the file, or open one you saved earlier. The same actions are in the ⋯ menu at the top: Save to file and Open from file.",
     get: "A backup file you can restore later.",
+  },
+  "/report": {
+    phase: "plan",
+    purpose: "One printable document for the steering committee: where governance stands, the top gaps, owners, issues, AI usage rules, open decisions and the next 90 days.",
+    todo: "Check the figures, then use Print or save as PDF and send the file.",
+    get: "A report you can circulate before the council meets.",
+    refs: ["ai-act", "gdpr"],
   },
   "/glossary": {
     phase: "help",

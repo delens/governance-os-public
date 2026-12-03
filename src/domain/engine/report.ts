@@ -1,0 +1,98 @@
+/**
+ * Steering committee report: one deterministic summary of the model for a governance council or executive sponsor.
+ * Built only from the model; no AI, no external services. The page prints it (browser "Save as PDF").
+ */
+import type { ModelState, Severity } from "../types";
+import { AI_ACT_RISKS } from "../types";
+import { missionCoverage, buildRoadmap } from "./knowledge";
+import { overallMaturity } from "./maturity";
+import { maturityLevel } from "../practice";
+import { findWeaknesses, healthScore } from "./validation";
+import { pctOwned } from "./metrics";
+import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./helpers";
+import { reviewCounts, reviewQueue } from "./delivery";
+import { horizonLabel, ninetyDayPlan } from "./diagnostic";
+import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
+
+const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
+
+export interface ReportData {
+  company: string;
+  office: string;
+  kind: "demo" | "own";
+  date: string;
+  modelVersion: number;
+  summary: { maturity: number; maturityName: string; health: number; coverage: number; owned: number; openIssues: number; criticalIssues: number; awaitingReview: number };
+  missions: { name: string; coverage: number; status: string; maturity: number; target: number }[];
+  gaps: { severity: Severity; title: string; fix: string }[];
+  people: { roles: number; named: number; vacant: { role: string; area: string }[]; unnamed: number; cdesWithoutOwner: string[] };
+  issues: { title: string; severity: Severity; stage: string; owner: string; due: string }[];
+  aiRules: { source: string; permission: string; risk: string; logged: boolean; tools: string; owner: string; review: string }[];
+  decisions: { what: string; who: string }[];
+  next90: { when: string; title: string; why: string }[];
+}
+
+export function buildReport(m: ModelState, now = Date.now()): ReportData {
+  const ws = findWeaknesses(m, now);
+  const cov = missionCoverage(m);
+  const maturity = overallMaturity(m);
+  const avgCov = cov.length ? Math.round(cov.reduce((a, b) => a + b.coverage, 0) / cov.length) : 0;
+  const open = m.dqIssues.filter((i) => i.stage !== "Closed");
+  const roleName = (id: string | null | undefined) => {
+    const r = getRole(m, id);
+    if (!r) return "No owner";
+    return r.holder ? `${r.holder} (${r.name})` : `${r.name}, vacant`;
+  };
+  const counts = reviewCounts(m);
+
+  const gaps = [...ws].sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity)).slice(0, 8)
+    .map((w) => ({ severity: w.severity, title: w.title, fix: w.fix }));
+
+  const vacant = m.roles.filter((r) => isVacant(r)).map((r) => ({ role: r.name, area: r.domain ?? "" }));
+  const unnamed = m.roles.filter((r) => needsPerson(r) && !isVacant(r)).length;
+  const cdesWithoutOwner = m.cdes.filter((c) => !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId))).map((c) => c.name);
+
+  const issues = [...open].sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity) || a.slaDue.localeCompare(b.slaDue)).slice(0, 10)
+    .map((i) => ({ title: i.title, severity: i.severity, stage: i.stage, owner: roleName(i.ownerRoleId), due: i.slaDue.slice(0, 10) }));
+
+  const aiRules = (m.aiRules ?? []).map((r) => {
+    const days = daysSinceReview(r, now);
+    return {
+      source: r.source || "Unnamed source",
+      permission: r.permission ?? "No decision yet",
+      risk: AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.label ?? "Not assessed",
+      logged: r.logged,
+      tools: toolNamesFor(m, r) || "—",
+      owner: roleName(r.ownerRoleId),
+      review: days === null ? "Never reviewed" : reviewOverdue(r, now) ? `Overdue (${days} days)` : `${days} days ago`,
+    };
+  });
+
+  const decisions: { what: string; who: string }[] = [];
+  for (const q of reviewQueue(m)) decisions.push({ what: `Approve or send back: ${q.name}`, who: "A reviewer other than the owner" });
+  for (const d of m.decisionRights) if (isVacant(getRole(m, d.ownerRoleId))) decisions.push({ what: `Name an owner for the decision “${d.decision}”`, who: roleName(d.escalationRoleId) });
+  for (const r of m.aiRules ?? []) {
+    if (!r.permission) decisions.push({ what: `Decide whether AI tools may use “${r.source}”`, who: roleName(r.ownerRoleId) });
+    else if (!r.aiActRisk) decisions.push({ what: `Assess the EU AI Act risk band for “${r.source}”`, who: roleName(r.ownerRoleId) });
+  }
+  for (const e of m.ethicsReviews ?? []) if (e.status === "Draft" || e.status === "In review") decisions.push({ what: `Conclude the ethics review “${e.title}”`, who: roleName(e.ownerRoleId) });
+
+  let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: p.item.title, why: p.item.situation }));
+  if (!next90.length) next90 = buildRoadmap(m).filter((i) => i.phase.startsWith("Phase 1")).slice(0, 8).map((i) => ({ when: "Next 90 days", title: i.title, why: i.why }));
+
+  return {
+    company: companyLabel(m),
+    office: officeLabel(m),
+    kind: m.kind === "own" ? "own" : "demo",
+    date: new Date(now).toISOString().slice(0, 10),
+    modelVersion: m.version,
+    summary: { maturity, maturityName: maturityLevel(maturity).name, health: healthScore(ws), coverage: avgCov, owned: pctOwned(m), openIssues: open.length, criticalIssues: open.filter((i) => i.severity === "critical").length, awaitingReview: counts.awaiting },
+    missions: cov.map((s) => ({ name: s.mission.name, coverage: s.coverage, status: s.status, maturity: s.maturity, target: s.target })),
+    gaps,
+    people: { roles: m.roles.length, named: m.roles.filter((r) => r.holder).length, vacant, unnamed, cdesWithoutOwner },
+    issues,
+    aiRules,
+    decisions: decisions.slice(0, 12),
+    next90,
+  };
+}

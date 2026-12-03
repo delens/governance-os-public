@@ -5,7 +5,9 @@ import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
 import { AI_RULES, AI_TOOLS } from "./seed-ai-rules";
 import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engine/ai-rules";
 import { normalizeStructuredModel } from "./engine/structured";
-import { seedDelivery } from "./seed-delivery";
+import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
+import { isDelivered } from "./engine/delivery";
+import type { ItemReview } from "./types";
 
 /**
  * Delivery evidence was added without a schema bump. A saved model without it keeps every status as it is:
@@ -19,8 +21,51 @@ function normalizeDelivery(m: ModelState): ModelState {
   return { ...m, delivery: Object.fromEntries(Object.entries(seedDelivery()).filter(([id]) => started(id))) };
 }
 
+const REVIEW_STATES = new Set(["awaiting", "approved", "sent_back"]);
+
+/**
+ * Evidence review arrived without a schema bump. Every load keeps review records well-formed, and items saved
+ * before review existed are sorted out once: Done/Approved without full evidence stay "evidence missing";
+ * with full evidence they wait for review. In the demo, items the demo itself shows as delivered keep their
+ * approval, so returning visitors see the same coverage as before.
+ */
+function normalizeReviews(m: ModelState): ModelState {
+  const delivery = m.delivery ?? {};
+  let changed = false;
+  const next: NonNullable<ModelState["delivery"]> = {};
+  for (const [id, d] of Object.entries(delivery)) {
+    if (!d || typeof d !== "object") { changed = true; continue; }
+    let review: ItemReview | undefined;
+    const raw = (d as { review?: unknown }).review as Partial<ItemReview> | undefined;
+    if (raw && typeof raw === "object" && typeof raw.state === "string" && REVIEW_STATES.has(raw.state)) {
+      review = { state: raw.state, at: typeof raw.at === "string" ? raw.at.slice(0, 10) : "" };
+      if (typeof raw.reviewerRoleId === "string") review.reviewerRoleId = raw.reviewerRoleId;
+      if (typeof raw.note === "string" && raw.note.trim()) review.note = raw.note.trim().slice(0, 200);
+    } else if (raw !== undefined) changed = true;
+    const entry = { criteria: Array.isArray(d.criteria) ? d.criteria : [], evidence: d.evidence && typeof d.evidence === "object" ? d.evidence : {} };
+    next[id] = review ? { ...entry, review } : entry;
+    const same = !review ? raw === undefined
+      : raw?.state === review.state && raw?.at === review.at && raw?.reviewerRoleId === review.reviewerRoleId && raw?.note === review.note
+        && Object.keys(raw ?? {}).every((k) => k in review);
+    if (!same) changed = true;
+  }
+  let out: ModelState = changed ? { ...m, delivery: next } : m;
+  // Legacy items: submitted and fully evidenced, but saved before review existed.
+  const submitted = (id: string) => (out.activityStatus ?? {})[id] === "done" || (out.artefacts ?? {})[id] === "Approved";
+  const legacy = Object.keys(out.delivery ?? {}).filter((id) => !out.delivery![id]!.review && submitted(id) && isDelivered(out, id));
+  if (legacy.length) {
+    const del = { ...(out.delivery ?? {}) };
+    for (const id of legacy) {
+      const keepApproval = out.kind !== "own" && isDemoDelivered(id) && !DEMO_AWAITING_REVIEW.has(id);
+      del[id] = { ...del[id]!, review: keepApproval ? { state: "approved", reviewerRoleId: demoReviewer(id), at: "2026-11-20" } : { state: "awaiting", at: new Date().toISOString().slice(0, 10) } };
+    }
+    out = { ...out, delivery: del };
+  }
+  return out;
+}
+
 function normalizeModel(m: ModelState): ModelState {
-  return normalizeDelivery(normalizeStructuredModel(normalizeAiModel(m)));
+  return normalizeReviews(normalizeDelivery(normalizeStructuredModel(normalizeAiModel(m))));
 }
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";

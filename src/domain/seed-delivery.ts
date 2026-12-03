@@ -4,6 +4,7 @@
  */
 import type { EvidenceLink, ItemDelivery } from "./types";
 import { guideFor } from "./item-guides";
+import { itemOwnerRoleId } from "./engine/delivery";
 
 const n = (ref: string): EvidenceLink => ({ kind: "note", ref });
 const u = (path: string): EvidenceLink => ({ kind: "url", ref: `https://intranet.halvard.example/data-office/${path}` });
@@ -84,11 +85,24 @@ const PARTIAL: Record<string, { criteria: number[]; evidence: (EvidenceLink | nu
   "chg-comms": { criteria: [], evidence: [n("Plan entered in the adoption module with audiences and owners; messages still to be written.")] },
 };
 
+/** Delivered demo items a reviewer has not looked at yet, so the review queue has something to show. */
+export const DEMO_AWAITING_REVIEW = new Set(["dq-a6", "dq-scorecard"]);
+
+/** Reviewer for a delivered demo item: the CDO, or the Head of Data Governance when the CDO owns the item. */
+export const demoReviewer = (id: string) => (itemOwnerRoleId(id) === "r-cdo" ? "r-hodg" : "r-cdo");
+const DEMO_REVIEW_DAY = "2026-11-20";
+
+export const isDemoDelivered = (id: string) => id in DELIVERED;
+
 export function seedDelivery(): Record<string, ItemDelivery> {
   const out: Record<string, ItemDelivery> = {};
   for (const [id, links] of Object.entries(DELIVERED)) {
     const g = guideFor(id);
-    out[id] = { criteria: (g?.done ?? []).map((_, i) => i), evidence: Object.fromEntries(links.map((l, i) => [String(i), { ...l }])) };
+    out[id] = {
+      criteria: (g?.done ?? []).map((_, i) => i),
+      evidence: Object.fromEntries(links.map((l, i) => [String(i), { ...l }])),
+      review: DEMO_AWAITING_REVIEW.has(id) ? { state: "awaiting", at: DEMO_REVIEW_DAY } : { state: "approved", reviewerRoleId: demoReviewer(id), at: DEMO_REVIEW_DAY },
+    };
   }
   for (const [id, p] of Object.entries(PARTIAL)) {
     out[id] = { criteria: [...p.criteria], evidence: Object.fromEntries(p.evidence.flatMap((l, i) => (l ? [[String(i), { ...l }]] : []))) };
