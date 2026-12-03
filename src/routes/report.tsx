@@ -109,7 +109,14 @@ function ReportPage() {
           <div className="mt-3"><T head={["Vacant role", "Area"]} empty="No vacant roles." rows={r.people.vacant.map((v) => [v.role, v.area || "—"])} /></div>
         </Section>
 
-        <Section n={4} title="Data quality issues" note="Open issues, most severe first.">
+        <Section n={4} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
+          {r.dq.total > 0 ? (
+            <>
+              <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{r.dq.technical ? ` (measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"})` : ""}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
+              {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
+            </>
+          ) : <p className="text-sm text-muted-foreground">No business quality rules are linked to critical data yet.</p>}
+          <div className="mt-3" />
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
         </Section>
 

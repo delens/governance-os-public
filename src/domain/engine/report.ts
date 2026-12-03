@@ -13,6 +13,7 @@ import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./hel
 import { reviewCounts, reviewQueue } from "./delivery";
 import { horizonLabel, ninetyDayPlan } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
+import { bandStatus, bandSummary, businessRules, effectivePassRate, linkBands, technicalRules } from "./dq";
 
 const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
 
@@ -27,6 +28,8 @@ export interface ReportData {
   gaps: { severity: Severity; title: string; fix: string }[];
   people: { roles: number; named: number; vacant: { role: string; area: string }[]; unnamed: number; cdesWithoutOwner: string[] };
   issues: { title: string; severity: Severity; stage: string; owner: string; due: string }[];
+  /** Business rule results against their target / acceptable / minimum levels, per CDE; amber and red first. */
+  dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
   aiRules: { source: string; permission: string; risk: string; logged: boolean; tools: string; owner: string; review: string }[];
   decisions: { what: string; who: string }[];
   next90: { when: string; title: string; why: string }[];
@@ -82,6 +85,21 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
   let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: p.item.title, why: p.item.situation }));
   if (!next90.length) next90 = buildRoadmap(m).filter((i) => i.phase.startsWith("Phase 1")).slice(0, 8).map((i) => ({ when: "Next 90 days", title: i.title, why: i.why }));
 
+  const dqBands = bandSummary(m);
+  const belowAcceptable: ReportData["dq"]["belowAcceptable"] = [];
+  for (const r of businessRules(m)) {
+    const p = effectivePassRate(m, r);
+    for (const l of r.links) {
+      const cde = m.cdes.find((c) => c.id === l.cdeId);
+      if (!cde) continue;
+      const b = linkBands(r, l);
+      const st = bandStatus(p, b);
+      if (st !== "green") belowAcceptable.push({ rule: r.name, cde: cde.name, result: p, acceptable: b.acceptable, minimum: b.minimum, status: st, owner: roleName(r.ownerRoleId) });
+    }
+  }
+  belowAcceptable.sort((a, b) => (a.status === b.status ? a.result - b.result : a.status === "red" ? -1 : 1));
+  const dq = { ...dqBands, business: businessRules(m).length, technical: technicalRules(m).length, belowAcceptable: belowAcceptable.slice(0, 8) };
+
   return {
     company: companyLabel(m),
     office: officeLabel(m),
@@ -93,6 +111,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     gaps,
     people: { roles: m.roles.length, named: m.roles.filter((r) => r.holder).length, vacant, unnamed, cdesWithoutOwner },
     issues,
+    dq,
     aiRules,
     decisions: decisions.slice(0, 12),
     next90,

@@ -4,6 +4,7 @@ import { findWeaknesses, healthScore } from "./validation";
 import { checkRaciRow } from "./raci";
 import { kpiCurrent, kpiRag, pctOwned } from "./metrics";
 import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
+import { bandStatus, biasScreen, BIAS_DISCLAIMER, businessRules, cdesWithoutRule, linkBands, rollup, ruleBands, ruleCoveragePct, technicalRules } from "./dq";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
@@ -11,7 +12,6 @@ import { effectiveArtefact } from "./delivery";
 import { aiRulesCoverage, toolNamesFor } from "./ai-rules";
 import { KNOWLEDGE_AREAS } from "../knowledge";
 import { outcomeLabel } from "./simulation";
-import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
 
 export interface BlueprintSection { id: string; title: string; md: string }
 export interface Blueprint { title: string; subtitle: string; sections: BlueprintSection[] }
@@ -50,13 +50,23 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       table(["KPI", "Current", "Target", "RAG"], m.kpis.map((k) => [k.name, `${kpiCurrent(m, k)} ${k.unit}`, `${k.target} ${k.unit}`, kpiRag(m, k).toUpperCase()])),
     ].join("\n\n") },
     { id: "dq-rules", title: "7. Data quality rule inventory", md: [
-      `Inventory of data quality rules applied to critical data elements, each with the tolerance agreed for the CDE. ${m.dqRules.length} rules; ${ruleCoveragePct(m)}% of CDEs are covered by at least one rule.`,
-      table(["Rule", "Dimension", "CDE (tolerance)", "Library threshold", "Latest pass", "Status"], m.dqRules.map((r) => [
-        r.name, r.dimension,
-        r.links.map((l) => `${m.cdes.find((c) => c.id === l.cdeId)?.name ?? l.cdeId} (${l.tolerance}%)`).join(", ") || "not linked",
-        `${r.threshold}%`, `${r.passRate}%`,
-        (r.links.length ? r.links.every((l) => r.passRate >= l.tolerance) : r.passRate >= r.threshold) ? "PASS" : "FAIL",
-      ])),
+      `Business rules say what good data means and have a business owner; technical rules implement them at field and system level, and the business result is the weakest technical result. Levels are target / acceptable / minimum: green at or above acceptable, amber below it, red below the minimum (ISO 8000-8: state the scale and how each measure is calculated). ${businessRules(m).length} business rules, ${technicalRules(m).length} technical rules; ${ruleCoveragePct(m)}% of CDEs are covered by at least one rule.`,
+      table(["Business rule", "Dimension", "Business owner", "Levels (T / A / M)", "CDE (levels)", "Result", "Status"], businessRules(m).map((r) => {
+        const ru = rollup(m, r);
+        const st = r.links.length ? r.links.map((l) => bandStatus(ru.passRate, linkBands(r, l))) : [bandStatus(ru.passRate, ruleBands(r))];
+        const worst = st.includes("red") ? "RED" : st.includes("amber") ? "AMBER" : "GREEN";
+        return [
+          r.name, r.dimension, roleLabel(m, r.ownerRoleId ?? null),
+          `${r.target} / ${r.acceptable} / ${r.threshold}%`,
+          r.links.map((l) => { const b = linkBands(r, l); return `${m.cdes.find((c) => c.id === l.cdeId)?.name ?? l.cdeId} (${b.target} / ${b.acceptable} / ${b.minimum}%)`; }).join(", ") || "not linked",
+          `${ru.passRate}%${ru.rolledUp ? ` (from ${ru.from.length} technical)` : ""}`,
+          worst,
+        ];
+      })),
+      technicalRules(m).length ? table(["Technical rule", "Implements", "System", "Field", "Expression", "Technical owner", "Pass"], technicalRules(m).map((r) => [
+        r.name, m.dqRules.find((x) => x.id === r.implementsRuleId)?.name ?? "not linked", m.systems.find((s) => s.id === r.systemId)?.name ?? "no system",
+        r.field || "—", r.expression || "—", roleLabel(m, r.technicalOwnerRoleId ?? null), `${r.passRate}%`,
+      ])) : "No technical rules yet: each business rule is measured directly.",
       cdesWithoutRule(m).length ? `CDEs without a rule: ${cdesWithoutRule(m).map((c) => c.name).join(", ")}.` : "Every CDE has at least one rule.",
     ].join("\n\n") },
     { id: "ai", title: "8. AI data governance", md: [
@@ -70,7 +80,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       ["Decision rights register", `${m.decisionRights.length} decisions with escalation`],
       ["CDE inventory with owners and stewards", `${m.cdes.length} CDEs; ${pctOwned(m)}% owned; ${m.cdes.filter((c) => c.stewardRoleId).length} with a steward`],
       ["Business glossary", `${glossaryStats(m).approved} of ${glossaryStats(m).total} terms approved`],
-      ["DQ rule inventory", `${m.dqRules.length} rules; ${ruleCoveragePct(m)}% CDE coverage`],
+      ["DQ rule inventory", `${businessRules(m).length} business and ${technicalRules(m).length} technical rules; ${ruleCoveragePct(m)}% CDE coverage`],
       ["DQ issue log", `${m.dqIssues.filter((i) => i.stage !== "Closed").length} open of ${m.dqIssues.length}`],
       ["Lineage documentation", `${m.cdes.filter((c) => c.lineageCoverage >= 80).length} of ${m.cdes.length} CDEs at ≥ 80% coverage`],
       ["Control framework", `${m.controls.length} controls (${m.controls.filter((c) => c.type === "preventive").length} preventive, ${m.controls.filter((c) => c.type === "detective").length} detective, ${m.controls.filter((c) => c.type === "corrective").length} corrective)`],
