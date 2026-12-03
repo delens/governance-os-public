@@ -314,7 +314,7 @@ function Systems() {
           )}
           </Fragment>);
         })}</TableBody></Table>)}
-        <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 may apply to some manufacturers and distributors — this is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
+        <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 applies to organisations, not single systems: mark the systems that support the services that bring you into scope. This is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
       </CardContent>
       <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>
         <DialogContent>

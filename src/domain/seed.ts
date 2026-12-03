@@ -168,7 +168,7 @@ const CDES: DataElement[] = [
   C("cde-ccy", "Order Currency", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Annual financial statements"], 80, true),
   C("cde-tier", "Customer Tier", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Board KPI pack"], 76, false),
   C("cde-prod", "Product Family", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 82, true),
-  C("cde-period-end", "Period-End Date", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Annual financial statements"], 90, true),
+  C("cde-period-end", "Period-End Date", "Finance", "r-fin-owner", "r-fin-steward", ["Statutory accounts", "Annual financial statements"], 90, true),
 ];
 
 /* DQ rule library: 14 industry-neutral rules across the standard dimensions, linked to CDEs. Threshold = minimum pass %. Pass rates are the latest demo run. */
@@ -220,7 +220,7 @@ const HISTORICAL_ISSUES: DQIssue[] = [
   CL("DQ-1022", "Price list effective dates overlapping", "cde-price", "Statutory accounts", "high", "r-sales-owner", -148, 12, "Manual price uploads without validity check", "Added overlap check to price upload"),
   CL("DQ-1023", "Purchase orders missing delivery dates", "cde-po", "Inventory report", "medium", "r-hodg", -137, 7, "Optional field in procurement portal", "Made delivery date mandatory"),
   CL("DQ-1024", "Customer accounts without payment terms", "cde-cust-acct", "Statutory accounts", "medium", "r-sales-owner", -126, 10, "Bulk import skipped terms column", "Backfilled terms; import template fixed"),
-  CL("DQ-1025", "Stock counts not posted for regional warehouse", "cde-stock", "Inventory report", "critical", "r-sales-owner", -116, 6, "Handheld scanner sync failed", "Restored sync; added daily completeness alert"),
+  CL("DQ-1025", "Stock counts not posted for regional warehouse", "cde-stock", "Inventory report", "critical", "r-hodg", -116, 6, "Handheld scanner sync failed", "Restored sync; added daily completeness alert"),
   CL("DQ-1026", "Lead times stale for top suppliers", "cde-leadtime", "Supplier scorecard", "medium", "r-hodg", -105, 15, "No periodic supplier data review", "Quarterly supplier data attestation introduced"),
   CL("DQ-1027", "Revenue booked to wrong legal entity", "cde-entity", "Annual financial statements", "high", "r-fin-owner", -94, 11, "Intercompany mapping outdated after reorganisation", "Mapping table updated and certified"),
   CL("DQ-1028", "Forecast loaded twice for one product family", "cde-forecast", "Statutory accounts", "low", "r-sales-owner", -83, 5, "Batch job rerun without idempotency", "Made load idempotent"),
@@ -279,7 +279,7 @@ const KPIS: Kpi[] = [
   { id: "k9", name: "% CDEs covered by a DQ rule", formula: "CDEs linked to at least one DQ rule / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_rule_coverage", history: [12, 16, 20, 24, 28, 30] },
   { id: "k10", name: "% CDEs linked to an approved term", formula: "CDEs implementing an approved glossary term / total CDEs", target: 90, current: 0, unit: "%", direction: "higher", metric: "cde_term_linked", history: [20, 24, 28, 32, 36, 40] },
   { id: "k11", name: "% data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 0, unit: "%", direction: "higher", metric: "flows_controlled", history: [25, 30, 33, 38, 42, 42] },
-  { id: "k12", name: "% knowledge-area artefacts approved", formula: "Approved artefacts / artefacts in the register", target: 80, current: 0, unit: "%", direction: "higher", metric: "artefacts_approved", history: [18, 22, 26, 29, 32, 34] },
+  { id: "k12", name: "% mission outputs approved", formula: "Approved outputs / outputs in the register", target: 80, current: 0, unit: "%", direction: "higher", metric: "artefacts_approved", history: [18, 22, 26, 29, 32, 34] },
   structuredClone(AI_KPI),
 ];
 
@@ -322,7 +322,18 @@ function withAiRules(old: ModelState): ModelState {
   return normalizeModel(next);
 }
 
+const LEGACY_KPI_NAMES: Record<string, { name: string; formula: string }> = {
+  "% knowledge-area artefacts approved": { name: "% mission outputs approved", formula: "Approved outputs / outputs in the register" },
+};
+
+/** Renames KPIs whose default wording changed; a name the person edited is left alone. */
+export function renameLegacyKpis(m: ModelState): ModelState {
+  if (!Array.isArray(m.kpis) || !m.kpis.some((k) => k.name in LEGACY_KPI_NAMES)) return m;
+  return { ...m, kpis: m.kpis.map((k) => (k.name in LEGACY_KPI_NAMES ? { ...k, ...LEGACY_KPI_NAMES[k.name]! } : k)) };
+}
+
 export function upgradeModel(old: ModelState): ModelState {
+  old = renameLegacyKpis(old);
   if (old.schemaVersion === SCHEMA_VERSION) return withAiRules(old);
   // A person's own model never receives demo records: keep everything they have and fill only
   // missing fields from the empty model.

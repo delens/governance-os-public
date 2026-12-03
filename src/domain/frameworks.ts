@@ -62,7 +62,7 @@ export const FRAMEWORKS: Record<string, FrameworkRef> = {
   nis2: {
     id: "nis2",
     name: "NIS2",
-    blurb: "Directive (EU) 2022/2555 on cybersecurity of network and information systems. Rules apply from 18 October 2024 through national law. Some manufacturers and distributors of a certain size may be in scope. Significant incidents need an early warning, a notification and a final report. Check your national transposition.",
+    blurb: "Directive (EU) 2022/2555 on cybersecurity of network and information systems. Rules apply from 18 October 2024 through national law. Medium and large organisations in listed sectors are essential or important entities; Annex II covers manufacturers of certain products (for example machinery, electrical equipment, motor vehicles, electronics, medical devices) and the distribution of chemicals and food, usually as important entities. Article 21 sets risk-management measures; under Article 23 significant incidents need an early warning within 24 hours, a notification within 72 hours and a final report within one month. Check your national transposition.",
     href: "https://digital-strategy.ec.europa.eu/en/policies/nis2-directive",
   },
 };
