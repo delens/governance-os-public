@@ -14,9 +14,9 @@ import { findWeaknesses, healthScore } from "@/domain/engine/validation";
 
 export const Route = createFileRoute("/implement")({
   head: () => ({ meta: [
-    { title: "Implement · Governance OS" },
+    { title: "Blueprint · Governance OS" },
     { name: "description", content: "Generate the Halvard Group governance operating model blueprint and roadmap." },
-    { property: "og:title", content: "Implement · Governance OS" },
+    { property: "og:title", content: "Blueprint · Governance OS" },
     { property: "og:description", content: "Generate the Halvard Group governance operating model blueprint and roadmap." },
   ] }),
   component: Implement,
@@ -45,7 +45,7 @@ function Implement() {
           <CardContent className="mx-auto max-w-4xl p-6 md:p-10 print:max-w-none print:p-0">
             <div className="hidden print:flex print:min-h-[230mm] print:flex-col print:justify-center print:break-after-page">
               <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{companyLabel(m)} · Confidential</div>
-              <h1 className="mt-3 text-4xl font-semibold tracking-tight">{bp.title}</h1>
+              <h2 className="mt-3 text-4xl font-semibold tracking-tight">{bp.title}</h2>
               <div className="mt-2 text-lg text-muted-foreground">{bp.subtitle}</div>
               <div className="mt-10 text-sm">Prepared by {officeLabel(m)}</div>
               <dl className="mt-6 grid max-w-md grid-cols-2 gap-y-1 text-sm">
@@ -57,7 +57,7 @@ function Implement() {
             </div>
             <div className="mb-6 border-b pb-4 print:hidden">
               <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{companyLabel(m)} · Confidential</div>
-              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{bp.title}</h1>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight">{bp.title}</h2>
               <div className="text-sm text-muted-foreground">{bp.subtitle}</div>
             </div>
             {bp.sections.map((s, i) => (

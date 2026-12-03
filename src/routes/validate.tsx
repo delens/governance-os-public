@@ -15,9 +15,9 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/validate")({
   head: () => ({ meta: [
-    { title: "Validate · Governance OS" },
+    { title: "Review · Governance OS" },
     { name: "description", content: "Validate the Halvard Group governance model: weaknesses, health score and fixes." },
-    { property: "og:title", content: "Validate · Governance OS" },
+    { property: "og:title", content: "Review · Governance OS" },
     { property: "og:description", content: "Validate the Halvard Group governance model: weaknesses, health score and fixes." },
   ] }),
   component: Validate,

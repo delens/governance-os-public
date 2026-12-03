@@ -27,9 +27,9 @@ import { DqScorecard } from "@/components/gov/DqScorecard";
 export const Route = createFileRoute("/dq-issues")({
   validateSearch: tabSearch,
   head: () => ({ meta: [
-    { title: "Data Quality Issues · Governance OS" },
+    { title: "Quality · Governance OS" },
     { name: "description", content: "Track data quality issues on critical data elements through their lifecycle and SLAs." },
-    { property: "og:title", content: "Data Quality Issues · Governance OS" },
+    { property: "og:title", content: "Quality · Governance OS" },
     { property: "og:description", content: "Track data quality issues on critical data elements through their lifecycle and SLAs." },
   ] }),
   component: DqIssues,
