@@ -3,6 +3,7 @@ export const PUBLIC_PATHS = new Set([
   "/signin",
   "/privacy",
   "/terms",
+  "/about",
   "/auth/callback",
 ]);
 

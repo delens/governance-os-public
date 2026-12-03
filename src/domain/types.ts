@@ -472,6 +472,21 @@ export interface ItemDelivery {
   criteria: number[];
   /** Evidence per deliverable, keyed by the deliverable's position. */
   evidence: Record<string, EvidenceLink>;
+  /** Second pair of eyes on a Done/Approved item. Missing on items that were never submitted. */
+  review?: ItemReview;
+}
+
+export type ReviewState = "awaiting" | "approved" | "sent_back";
+
+/** A reviewer's decision on delivered evidence. Only role ids and a short note are stored. */
+export interface ItemReview {
+  state: ReviewState;
+  /** Role that approved or sent the item back. */
+  reviewerRoleId?: string;
+  /** Short reason when sent back (or an optional remark on approval). */
+  note?: string;
+  /** ISO date (yyyy-mm-dd) of the last change. */
+  at: string;
 }
 
 export interface ModelState {

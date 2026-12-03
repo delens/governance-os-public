@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AiRulesRouteImport } from './routes/ai-rules'
 import { Route as AssessRouteImport } from './routes/assess'
 import { Route as CatalogRouteImport } from './routes/catalog'
@@ -25,6 +26,7 @@ import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProtectRouteImport } from './routes/protect'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as SimulateRouteImport } from './routes/simulate'
@@ -37,6 +39,11 @@ import { Route as ResultsShareIdRouteImport } from './routes/results.$shareId'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiRulesRoute = AiRulesRouteImport.update({
@@ -114,6 +121,11 @@ const ProtectRoute = ProtectRouteImport.update({
   path: '/protect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RoadmapRoute = RoadmapRouteImport.update({
   id: '/roadmap',
   path: '/roadmap',
@@ -157,6 +169,7 @@ const ResultsShareIdRoute = ResultsShareIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
@@ -172,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
   '/simulate': typeof SimulateRoute
@@ -183,6 +197,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
@@ -198,6 +213,7 @@ export interface FileRoutesByTo {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
   '/simulate': typeof SimulateRoute
@@ -210,6 +226,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/ai-rules': typeof AiRulesRoute
   '/assess': typeof AssessRoute
   '/catalog': typeof CatalogRoute
@@ -225,6 +242,7 @@ export interface FileRoutesById {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
   '/simulate': typeof SimulateRoute
@@ -238,6 +256,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/ai-rules'
     | '/assess'
     | '/catalog'
@@ -253,6 +272,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/report'
     | '/roadmap'
     | '/signin'
     | '/simulate'
@@ -264,6 +284,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/ai-rules'
     | '/assess'
     | '/catalog'
@@ -279,6 +300,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/report'
     | '/roadmap'
     | '/signin'
     | '/simulate'
@@ -290,6 +312,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/ai-rules'
     | '/assess'
     | '/catalog'
@@ -305,6 +328,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/report'
     | '/roadmap'
     | '/signin'
     | '/simulate'
@@ -317,6 +341,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AiRulesRoute: typeof AiRulesRoute
   AssessRoute: typeof AssessRoute
   CatalogRoute: typeof CatalogRoute
@@ -332,6 +357,7 @@ export interface RootRouteChildren {
   OverviewRoute: typeof OverviewRoute
   PrivacyRoute: typeof PrivacyRoute
   ProtectRoute: typeof ProtectRoute
+  ReportRoute: typeof ReportRoute
   RoadmapRoute: typeof RoadmapRoute
   SigninRoute: typeof SigninRoute
   SimulateRoute: typeof SimulateRoute
@@ -349,6 +375,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai-rules': {
@@ -456,6 +489,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/roadmap': {
       id: '/roadmap'
       path: '/roadmap'
@@ -517,6 +557,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AiRulesRoute: AiRulesRoute,
   AssessRoute: AssessRoute,
   CatalogRoute: CatalogRoute,
@@ -532,6 +573,7 @@ const rootRouteChildren: RootRouteChildren = {
   OverviewRoute: OverviewRoute,
   PrivacyRoute: PrivacyRoute,
   ProtectRoute: ProtectRoute,
+  ReportRoute: ReportRoute,
   RoadmapRoute: RoadmapRoute,
   SigninRoute: SigninRoute,
   SimulateRoute: SimulateRoute,
