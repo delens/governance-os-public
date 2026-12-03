@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { hasLocalEdits } from "@/domain/engine/from-answers";
 import type { ModelState } from "@/domain/types";
 import { useGov } from "@/store/model";
+import { completeInboundAuthOnce } from "./auth-callback";
 import { getSupabase, isCloudConfigured } from "./client";
 import {
   createWorkspace,
@@ -105,11 +106,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const sb = getSupabase();
     if (!sb) { setReady(true); return; }
     let cancelled = false;
-    void sb.auth.getSession().then(async ({ data }) => {
-      try { if (!cancelled) await hydrateUser(data.session); }
-      catch (err) { console.error(err); }
+    void (async () => {
+      try {
+        await completeInboundAuthOnce(sb.auth);
+        if (cancelled) return;
+        const { data } = await sb.auth.getSession();
+        if (!cancelled) await hydrateUser(data.session);
+      } catch (err) { console.error(err); }
       finally { if (!cancelled) setReady(true); }
-    });
+    })();
     const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
       if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
       void (async () => {

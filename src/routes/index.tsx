@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { shouldRedirectHomeToOverview } from "@/lib/cloud/auth-callback";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -10,6 +11,10 @@ export const Route = createFileRoute("/")({
     { name: "twitter:card", content: "summary" },
   ] }),
   component: function Home() {
+    const browserPath = typeof window !== "undefined" ? window.location.pathname : "/";
+    // The static host serves this page's HTML for every path. Do not replace
+    // /auth/callback?code=... (or any other route) with the demo overview.
+    if (!shouldRedirectHomeToOverview(browserPath)) return null;
     return <Navigate to="/overview" replace />;
   },
 });

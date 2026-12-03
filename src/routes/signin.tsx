@@ -101,7 +101,7 @@ function SignIn() {
             {providers.email ? (
               sent ? (
                 <p className="rounded-lg border bg-muted/40 p-4 text-sm">
-                  Check {email} for a sign-in link and open it in this same browser. You can close this tab after you open it.
+                  Check {email} for a sign-in link. Open it in this same browser — not in a phone mail app or on a different device. You can close this tab after you open it.
                 </p>
               ) : (
                 <form className="space-y-3" onSubmit={(e) => void onMagic(e)}>
