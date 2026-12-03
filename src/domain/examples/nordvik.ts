@@ -17,6 +17,7 @@ import {
   approveItem, deliverFully, recordOptions, requestActivityStatus, requestArtefactStatus, reviewerOptions, setEvidence, validateEvidence,
 } from "../engine/delivery";
 import { liveMetricValue } from "../engine/practice";
+import { SEED_PROCESSES } from "../seed";
 
 const DAY = 86400000;
 const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
@@ -75,6 +76,9 @@ export function buildNordvik(base: ModelState): ModelState {
   }
   for (const b of m.bodies) b.members = m.roles.filter((r) => r.bodyId === b.id && r.holder).length;
 
+  // ---- processes: the empty model starts without any, so the example brings the standard set
+  if (!m.processes.length) m.processes = structuredClone(SEED_PROCESSES);
+
   // ---- RACI
   m.raci = {};
   for (const p of m.processes) {
@@ -131,6 +135,29 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "f5", from: "s-mdm", to: "s-dwh", cdeIds: ["cde-supplier", "cde-cust-id"], mode: "Automated", controlled: true },
     { id: "f6", from: "s-etl", to: "s-dwh", cdeIds: ["cde-rev", "cde-stock", "cde-leadtime", "cde-employee"], mode: "Automated", controlled: true },
     { id: "f7", from: "s-dwh", to: "s-bi", cdeIds: ["cde-rev", "cde-margin", "cde-stock", "cde-leadtime"], mode: "Automated", controlled: true },
+  ];
+
+  // ---- master data, code lists and processing records, all owned and complete
+  m.masterEntities = [
+    { id: "me-customer", name: "Customer", domain: "Sales", systemOfRecordId: "s-crm", hubSystemId: "s-mdm", consumerSystemIds: ["s-erp", "s-dwh", "s-bi"], ownerRoleId: "r-sales-owner", stewardRoleId: "r-sales-steward", cdeIds: ["cde-cust-id"],
+      matchRule: "Same organisation number; otherwise same name and postcode", survivorship: "CRM wins for contacts; ERP wins for credit limit and payment terms", records: 6200, duplicatePct: 0.3, duplicateTolerancePct: 0.5 },
+    { id: "me-supplier", name: "Supplier", domain: "Supply Chain", systemOfRecordId: "s-mdm", hubSystemId: "s-mdm", consumerSystemIds: ["s-erp", "s-dwh"], ownerRoleId: "r-sc-owner", stewardRoleId: "r-sc-steward", cdeIds: ["cde-supplier"],
+      matchRule: "Same VAT number, or same IBAN", survivorship: "Master hub wins for name and address; ERP wins for payment account details", records: 940, duplicatePct: 0.4, duplicateTolerancePct: 0.5 },
+    { id: "me-material", name: "Material / SKU", domain: "Supply Chain", systemOfRecordId: "s-mdm", hubSystemId: "s-mdm", consumerSystemIds: ["s-erp", "s-wms", "s-dwh"], ownerRoleId: "r-sc-owner", stewardRoleId: "r-sc-steward", cdeIds: ["cde-stock", "cde-safety"],
+      matchRule: "Same manufacturer part number and unit of measure", survivorship: "Master hub wins for descriptions and units; ERP wins for standard cost", records: 18300, duplicatePct: 0.2, duplicateTolerancePct: 0.5 },
+  ];
+  m.codeLists = [
+    { id: "cl-currency", name: "Currencies", standard: "ISO 4217", ownerRoleId: "r-fin-owner", systemId: "s-erp", values: 12, cdeIds: ["cde-rev", "cde-price"], changeProcess: "Finance Data Owner approves new currencies", lastReviewed: day(-30), reviewDue: day(335) },
+    { id: "cl-uom", name: "Units of measure", standard: "UN/ECE Recommendation 20", ownerRoleId: "r-ops-owner", systemId: "s-mdm", values: 31, cdeIds: ["cde-leadtime", "cde-stock"], changeProcess: "Request to the Operations Data Owner; steward maps local units", lastReviewed: day(-45), reviewDue: day(320) },
+    { id: "cl-country", name: "Countries", standard: "ISO 3166-1 alpha-2", ownerRoleId: "r-sales-owner", systemId: "s-mdm", values: 249, cdeIds: ["cde-cust-id"], changeProcess: "Follows ISO 3166 updates", lastReviewed: day(-60), reviewDue: day(305) },
+  ];
+  m.processingActivities = [
+    { id: "pa-customers", name: "Customer accounts and orders", purpose: "Run customer accounts, deliver orders and invoice", lawfulBasis: "contract", dataSubjects: "Contact persons at business customers", dataCategories: "Name, work email, phone, delivery address",
+      recipients: "Carriers, auditors", transfers: "None", retention: "Contract term plus 10 years for accounting records", security: "Role-based access, encryption at rest, quarterly access review", systemIds: ["s-crm", "s-erp", "s-etl", "s-dwh"], ownerRoleId: "r-sales-owner", dpia: "not-needed" },
+    { id: "pa-employees", name: "Employee administration and payroll", purpose: "Employ staff, pay salaries and meet employer duties", lawfulBasis: "legal-obligation", dataSubjects: "Employees", dataCategories: "Identity, contract, salary, payment account details, absence",
+      recipients: "Payroll provider, tax authority, pension fund", transfers: "None", retention: "Employment plus 5 years; payroll records as required by law", security: "Restricted access, encryption, logging of all reads", systemIds: ["s-hr", "s-etl", "s-dwh"], ownerRoleId: "r-hr-owner", dpia: "done" },
+    { id: "pa-suppliers", name: "Supplier contracts", purpose: "Qualify suppliers and manage contracts", lawfulBasis: "contract", dataSubjects: "Contact persons at suppliers", dataCategories: "Name, work email, phone",
+      recipients: "Auditors", transfers: "None", retention: "Contract term plus 10 years", security: "Library access limited to procurement and legal", systemIds: ["s-files", "s-erp"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
   ];
 
   // ---- glossary
