@@ -113,6 +113,9 @@ describe("AI data rules: demo data and measures", () => {
   });
   it("adds the measure and control once", () => {
     const m = createBlankModel();
+    // The empty model has no processes, so the control needs one to attach to.
+    expect(addAiRulesTracking(clone(m))).toEqual({ kpi: true, control: false });
+    m.processes = createSeed().processes;
     expect(addAiRulesTracking(m)).toEqual({ kpi: true, control: true });
     expect(m.kpis.filter((k) => k.metric === "ai_rules_covered")).toHaveLength(1);
     expect(addAiRulesTracking(m)).toEqual({ kpi: false, control: false });

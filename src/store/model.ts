@@ -52,7 +52,9 @@ export const useGov = create<Store>()(
         addRun: (run) => {
           const m = structuredClone(get().model);
           const id = `run-${Date.now()}-${m.runs.length}`;
+          // The run records the version it tested; saving the run is itself a change.
           m.runs.push({ ...run, id, date: new Date().toISOString(), modelVersion: m.version });
+          m.version += 1;
           set({ model: m });
           return id;
         },

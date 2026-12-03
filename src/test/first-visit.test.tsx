@@ -132,6 +132,8 @@ describe("unlinked mission lists", () => {
   it("lists only unlinked measures and links a chosen measure without changing the others", async () => {
     page.tab = "kpis";
     const model = createSeed();
+    // Every demo KPI is live now, so add a manual one.
+    model.kpis.push({ id: "k-manual", name: "Stewards trained this quarter", formula: "Count of stewards who completed training", target: 10, current: 4, unit: "people", direction: "higher", history: [] });
     const measure = model.kpis.find((k) => !k.metric);
     if (!measure) throw new Error("Manual seed measure missing");
     delete measure.missionId;
