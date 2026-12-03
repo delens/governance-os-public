@@ -66,9 +66,9 @@ describe("round 3: demo data consistency", () => {
     const edited = { ...m, kpis: m.kpis.map((k) => (k.id === "k12" ? { ...k, name: "Our own KPI" } : k)) };
     expect(renameLegacyKpis(edited)).toBe(edited);
   });
-  it("the demo's 88% owned figure matches 22 of 25 CDEs with an owner", () => {
+  it("the demo's 90% owned figure matches 27 of 30 CDEs with an owner", () => {
     const owned = m.cdes.filter((c) => c.ownerRoleId).length;
-    expect(Math.round((owned / m.cdes.length) * 100)).toBe(88);
+    expect(Math.round((owned / m.cdes.length) * 100)).toBe(90);
   });
 });
 

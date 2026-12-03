@@ -22,6 +22,7 @@ describe("round 3: explicit mission links", () => {
   });
   it("links a manual KPI that has no live metric, and ignores an unknown mission id", () => {
     const m = createSeed();
+    m.kpis.push({ id: "k-manual", name: "Stewards trained this quarter", formula: "Count of stewards who completed training", target: 10, current: 4, unit: "people", direction: "higher", history: [] });
     const manual = m.kpis.find((k) => !k.metric)!;
     expect(missionForKpi(manual)).toBeUndefined();
     manual.missionId = "know";
