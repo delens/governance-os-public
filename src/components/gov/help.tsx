@@ -6,7 +6,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { glossaryById, PAGE_GUIDE } from "@/domain/guide";
 import { DISCLAIMER, refsFor } from "@/domain/frameworks";
 import { readSet, VISITED_KEY, writeSet } from "@/hooks/use-visited";
-import { useIsOwn } from "@/store/model";
+import { useGov, useIsOwn } from "@/store/model";
+import { isFreshOwnModel } from "@/domain/engine/fresh";
 
 /** A word with a dotted underline that explains itself on hover or focus. */
 export function Term({ id, children }: { id: string; children?: ReactNode }) {
@@ -51,8 +52,11 @@ export function RichText({ text }: { text: string }) {
 /** One or two lines at the top of a page, with optional extra detail behind Learn more. */
 export function PageIntro() {
   const path = useRouterState({ select: (r) => r.location.pathname });
-  const guide = PAGE_GUIDE[path];
+  const baseGuide = PAGE_GUIDE[path];
   const own = useIsOwn();
+  const fresh = useGov((s) => isFreshOwnModel(s.model));
+  // Once the person has added things, the intro stops saying the model starts empty.
+  const guide = baseGuide && own && !fresh && baseGuide.ownStartedPurpose ? { ...baseGuide, ownPurpose: baseGuide.ownStartedPurpose } : baseGuide;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

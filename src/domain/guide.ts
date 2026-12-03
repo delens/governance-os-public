@@ -31,6 +31,8 @@ export interface PageGuide {
   purpose: string;
   /** Purpose shown instead when the person works in their own model (not the demo). */
   ownPurpose?: string;
+  /** Shown instead of ownPurpose once the own model has people, data or systems in it. */
+  ownStartedPurpose?: string;
   /** What to do here. */
   todo: string;
   /** What you get out of it. */
@@ -45,6 +47,7 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
     phase: "home",
     purpose: "Governance OS helps a data leader decide who owns what, check that it works and show the board where things stand. You are in the Halvard Group demo, a made-up manufacturer already filled in, so you can see the result before assessing your own company.",
     ownPurpose: "This is your own model. It starts empty: answer the diagnostic, name your roles and add the data that matters most, and this page fills in as you go.",
+    ownStartedPurpose: "This is your own model, saved in this browser. Follow the biggest gap below or open a page from the left menu; the figures update as you add to the model.",
     todo: "Read the snapshot, follow the biggest gap, or open a page from the left menu. When you want a picture of your own company, use Assess your own company (three short situations).",
     get: "A clear starting point, without a questionnaire in the way.",
     refs: ['iso-38505']
