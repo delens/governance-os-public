@@ -33,6 +33,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         <div className="mx-auto grid max-w-5xl gap-3 px-4 py-8 text-xs leading-relaxed text-muted-foreground sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6">
           <p>Governance OS — a working prototype. Not a public launch.</p>
           <div className="flex shrink-0 gap-5">
+            <Link to="/about" className="py-2 transition-colors hover:text-foreground underline-offset-2 hover:underline">About</Link>
             <Link to="/privacy" className="py-2 transition-colors hover:text-foreground underline-offset-2 hover:underline">Privacy (draft)</Link>
             <Link to="/terms" className="py-2 transition-colors hover:text-foreground underline-offset-2 hover:underline">Terms (draft)</Link>
           </div>
