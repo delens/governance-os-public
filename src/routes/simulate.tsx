@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { useGov, useModel } from "@/store/model";
+import { useGov, useIsOwn, useModel } from "@/store/model";
 import { SCENARIOS } from "@/domain/scenarios";
-import { comparisonBaseline, defaultChoices, simulate } from "@/domain/engine/simulation";
+import { comparisonBaseline, defaultChoices, outcomeLabel, outcomeVariant, simulate } from "@/domain/engine/simulation";
 import type { RiskLevel, SimEventKind, SimulationRun } from "@/domain/types";
 import { toast } from "sonner";
 
@@ -42,6 +42,7 @@ const DIFF_CLS = { Medium: "secondary", Hard: "outline", Severe: "destructive" }
 function Simulate() {
   const m = useModel();
   const addRun = useGov((s) => s.addRun);
+  const own = useIsOwn();
   const [scId, setScId] = useState(SCENARIOS[0]!.id);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState(0);
@@ -78,7 +79,7 @@ function Simulate() {
   const choose = (dpId: string, optId: string) => { setChoices((c) => ({ ...c, [dpId]: optId })); setPlaying(true); };
   const runAll = () => {
     for (const s of SCENARIOS) { const ch = defaultChoices(s); addRun({ scenarioId: s.id, choices: ch, result: simulate(m, s, ch) }); }
-    toast.success("All 5 scenarios run with default decisions", { description: "See run history below and weaknesses in Validate." });
+    toast.success("All 5 scenarios run with default decisions", { description: "See run history below and weaknesses in Review." });
   };
 
   // Compare only the run just saved with an earlier run that took the same decisions.
@@ -89,7 +90,9 @@ function Simulate() {
     <div className="space-y-5">
       <PageHeader title="Stress-test" desc="A run plays a pressure situation against your current roles, workflows and decision rights, then scores where the model holds and where it breaks."
         actions={<Button variant="outline" onClick={runAll}><FastForward className="h-4 w-4" />Run all scenarios</Button>} />
-      <p className="text-sm leading-relaxed text-muted-foreground">A run plays a pressure situation against your current roles, workflows and decision rights, then scores where the model holds and where it breaks. Results are saved in history so you can open them again.</p>
+      <p className="text-sm leading-relaxed text-muted-foreground" data-testid="simulate-note">{own
+        ? "The scenarios use example data from a typical manufacturer, such as Net Revenue or Unit Price. In your own model they test your roles, workflows and decision rights; a run is scored late when it closes after the deadline. Results are saved in history."
+        : "A run is scored late when it closes after the scenario deadline. Results are saved in history so you can open them again."}</p>
 
       <div ref={scenariosRef} className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {SCENARIOS.map((s) => {
@@ -163,10 +166,10 @@ function Simulate() {
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm">Outcome</CardTitle></CardHeader>
             <CardContent>
-              {!complete ? <p className="text-sm text-muted-foreground">{started ? "Simulation in progress…" : "Run the scenario to see the outcome."}</p> : (
+              {!complete ? <p className="text-sm text-muted-foreground">{started ? "Stress-test in progress…" : "Run the scenario to see the outcome."}</p> : (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Badge variant={result.outcome === "Resolved" ? "secondary" : "destructive"}>{result.outcome}</Badge>
+                    <Badge variant={outcomeVariant(result)}>{outcomeLabel(result)}</Badge>
                     <div className="text-right"><div className="text-xs text-muted-foreground">Score</div><div className={cn("font-mono text-3xl font-semibold", result.score >= 70 ? "text-success" : result.score >= 45 ? "text-warning-foreground" : "text-destructive")}>{result.score}</div></div>
                   </div>
                   <div>
@@ -217,7 +220,7 @@ function Simulate() {
                       <TableCell className="max-w-64 truncate text-xs text-muted-foreground" title={labels}>{labels}</TableCell>
                       <TableCell className={cn("font-mono text-xs", r.result.totalHours > r.result.deadlineHours && "text-destructive")}>{r.result.totalHours}/{r.result.deadlineHours}h</TableCell>
                       <TableCell><span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", RISK_CLS[r.result.regulatoryRisk])}>{r.result.regulatoryRisk}</span></TableCell>
-                      <TableCell><Badge variant={r.result.outcome === "Resolved" ? "secondary" : "destructive"} className="text-[10px]">{r.result.outcome}</Badge></TableCell>
+                      <TableCell><Badge variant={outcomeVariant(r.result)} className="text-[10px]">{outcomeLabel(r.result)}</Badge></TableCell>
                       <TableCell className="text-right font-mono font-semibold">{r.result.score}</TableCell>
                     </TableRow>
                   );
@@ -240,7 +243,7 @@ function RunReplay({ run, onClose }: { run: SimulationRun; onClose: () => void }
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
         <div>
           <CardTitle className="text-sm">Replay: {s?.code} {s?.title}</CardTitle>
-          <div className="text-xs text-muted-foreground">{new Date(run.date).toLocaleString()} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={r.outcome === "Resolved" ? "secondary" : "destructive"} className="text-[10px]">{r.outcome}</Badge></div>
+          <div className="text-xs text-muted-foreground">{new Date(run.date).toLocaleString()} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-[10px]">{outcomeLabel(r)}</Badge></div>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
       </CardHeader>

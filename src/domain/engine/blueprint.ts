@@ -10,6 +10,7 @@ import { activityPct } from "./practice";
 import { effectiveArtefact } from "./delivery";
 import { aiRulesCoverage, toolNamesFor } from "./ai-rules";
 import { KNOWLEDGE_AREAS } from "../knowledge";
+import { outcomeLabel } from "./simulation";
 import { biasScreen, BIAS_DISCLAIMER, cdesWithoutRule, ruleCoveragePct } from "./dq";
 
 export interface BlueprintSection { id: string; title: string; md: string }
@@ -29,7 +30,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     { id: "exec", title: "1. Executive summary", md: [
       `${companyLabel(m)}'s governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
       `${pctOwned(m)}% of the ${m.cdes.length} critical data elements have a named owner. ${crit.length} critical and ${high.length} high weaknesses remain open.`,
-      last ? `The most recent simulation scored ${last.result.score}/100 (${last.result.outcome}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No simulation has been run yet.",
+      last ? `The most recent simulation scored ${last.result.score}/100 (${outcomeLabel(last.result).toLowerCase()}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No simulation has been run yet.",
       "Top priorities:", ...ws.slice(0, 5).map((w) => `- ${w.title} — ${w.fix}`),
     ].join("\n\n") },
     { id: "model", title: "2. Operating model", md: [
@@ -62,7 +63,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       table(["Dataset", "System", "Attribute", "Ratio", "Screen", "Documented"], m.aiDatasets.map((d) => { const b = biasScreen(d); return [d.name, d.system, d.protectedAttribute, b.ratio ?? "n/a", b.flagged ? "Examine" : "No flag", d.documented ? "Yes" : "No"]; })),
       `_${BIAS_DISCLAIMER}_`,
     ].join("\n\n") },
-    { id: "artefacts", title: "9. Governance artefact register", md: table(["Artefact", "Status in this model"], [
+    { id: "artefacts", title: "9. Governance output register", md: table(["Output", "Status in this model"], [
       ["Data governance policy and standards", `${effectiveArtefact(m, "gov-policy")} · decision practice ${missionScores(m).find((x) => x.missionId === "decide")?.score ?? 0} / 5`],
       ["Governance bodies and terms of reference", `${m.bodies.length} bodies with cadence and mandate`],
       ["Roles and responsibilities (RACI)", `${m.processes.filter((p) => checkRaciRow(m, p.id).status === "OK").length} of ${m.processes.length} processes clean`],
@@ -96,7 +97,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     })() },
     { id: "plan", title: "13. Twelve-month roadmap", md: (() => {
       const items = buildRoadmap(m);
-      return items.length ? PHASES.map((p) => [`### ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- ${i.area}: ${i.title} (owner: ${getRole(m, i.ownerRoleId)?.name ?? "—"})`)].join("\n")).join("\n\n") : "All targets met and artefacts approved.";
+      return items.length ? PHASES.map((p) => [`### ${p}`, ...items.filter((i) => i.phase === p).map((i) => `- ${i.area}: ${i.title} (owner: ${getRole(m, i.ownerRoleId)?.name ?? "—"})`)].join("\n")).join("\n\n") : "All targets met and outputs approved.";
     })() },
     { id: "policies", title: "14. Policy & standards library", md: table(["Policy / standard", "Area", "Key statement"], KNOWLEDGE_AREAS.map((a) => [a.policy.title, a.name, a.policy.statements[0] ?? ""])) },
     { id: "orgchange", title: "15. Organisation, change and ethics", md: (() => {

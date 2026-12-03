@@ -30,6 +30,7 @@ import type { Severity } from "@/domain/types";
 import { kpiCurrent, kpiRag, pctOwned } from "@/domain/engine/metrics";
 import { SCENARIOS } from "@/domain/scenarios";
 import { reviewCounts } from "@/domain/engine/delivery";
+import { outcomeLabel, outcomeVariant } from "@/domain/engine/simulation";
 
 export const Route = createFileRoute("/overview")({
   head: () => ({ meta: [
@@ -163,7 +164,7 @@ function Overview() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm">Recent simulation runs</CardTitle>
-            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Simulate →<ProBadge to="/simulate" /></Link></Button>
+            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Stress-test →<ProBadge to="/simulate" /></Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
             {m.runs.length === 0 && <p className="text-sm text-muted-foreground">No runs yet. Open Stress-test, pick a scenario, and the result is saved here.</p>}
@@ -173,7 +174,7 @@ function Overview() {
                 <div key={r.id} className="flex items-center gap-2 text-sm">
                   <Badge variant="outline" className="font-mono">{sc?.code}</Badge>
                   <span className="min-w-0 flex-1 truncate">{sc?.title}</span>
-                  <Badge variant={r.result.outcome === "Resolved" ? "secondary" : "destructive"} className="text-[10px]">{r.result.outcome}</Badge>
+                  <Badge variant={outcomeVariant(r.result)} className="text-[10px]">{outcomeLabel(r.result)}</Badge>
                   <span className="w-8 text-right font-mono text-xs">{r.result.score}</span>
                 </div>
               );

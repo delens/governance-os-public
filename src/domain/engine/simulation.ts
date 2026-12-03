@@ -57,7 +57,7 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
       const withBackup = rc.rRoles.map((r) => getRole(m, r)?.backupRoleId).find((b) => b && !vacant(b));
       if (withBackup) { t += 24; push({ t, actor: label(withBackup), action: "Responsible role vacant — backup takes over (+24h).", kind: "delay" }); }
       else { t += 48; clarity -= 15; bottlenecks.push(`Responsible role vacant on "${proc.name}"`); push({ t, actor: "—", action: "Responsible role vacant and no backup (+48h).", kind: "bottleneck" }); }
-    } else if (!rc.rRoles.length) { t += 24; clarity -= 10; bottlenecks.push(`No R on "${proc.name}"`); push({ t, actor: "—", action: "No Responsible role defined (+24h).", kind: "bottleneck" }); }
+    } else if (!rc.rRoles.length) { t += 24; clarity -= 10; bottlenecks.push(`No R on "${proc.name}"`); push({ t, actor: proc.name, action: "No Responsible role defined (+24h).", kind: "bottleneck" }); }
   }
 
   const steps = wf?.steps ?? [];
@@ -66,7 +66,7 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
   if (steps.length === 0 && !unresolved) {
     unresolved = true; clarity -= 30;
     bottlenecks.push(`No workflow defined for "${proc?.name ?? sc.processId}"`);
-    push({ t, actor: "—", action: "No workflow defined for this process — the scenario cannot progress.", kind: "failure" });
+    push({ t, actor: proc?.name ?? "Process", action: "No workflow defined for this process — the scenario cannot progress.", kind: "failure" });
     weak({ category: "Workflow", severity: "critical", title: `No workflow for ${proc?.name ?? "this process"}`, evidence: `Simulation ${sc.code}: outcome Unresolved.`, impact: "Nobody knows which steps to follow, so the issue stays open.", fix: "Create a workflow for the process with an owner and a deadline for each step.", link: { to: "/configure", tab: "workflows" } });
   }
 
@@ -160,4 +160,15 @@ export function comparisonBaseline(runs: SimulationRun[], currentId: string | nu
     if (r.scenarioId === cur.scenarioId && sameChoices(r.choices, cur.choices)) return r;
   }
   return undefined;
+}
+
+/** Plain outcome for people: an issue closed after the deadline is not a success. */
+export function outcomeLabel(r: Pick<SimulationResult, "outcome" | "totalHours" | "deadlineHours">): "Unresolved" | "Resolved late" | "Resolved on time" {
+  if (r.outcome !== "Resolved") return "Unresolved";
+  return r.totalHours > r.deadlineHours ? "Resolved late" : "Resolved on time";
+}
+
+export function outcomeVariant(r: Pick<SimulationResult, "outcome" | "totalHours" | "deadlineHours">): "secondary" | "outline" | "destructive" {
+  const l = outcomeLabel(r);
+  return l === "Unresolved" ? "destructive" : l === "Resolved late" ? "outline" : "secondary";
 }
