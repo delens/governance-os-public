@@ -96,7 +96,7 @@ function ReportPage() {
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
           </div>
-          <p className="mt-3 text-sm leading-relaxed">Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}. {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : "Every delivered item has been reviewed."}</p>
+          <p className="mt-3 text-sm leading-relaxed">Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}. {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : s.reviewedItems ? `All ${s.reviewedItems} delivered item${s.reviewedItems > 1 ? "s have" : " has"} been reviewed.` : "No mission item has been delivered yet, so nothing is waiting for review."}</p>
           <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
         </Section>
 
