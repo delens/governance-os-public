@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import type { Severity } from "@/domain/types";
 import { kpiCurrent, kpiRag, pctOwned } from "@/domain/engine/metrics";
 import { SCENARIOS } from "@/domain/scenarios";
+import { reviewCounts } from "@/domain/engine/delivery";
 
 export const Route = createFileRoute("/overview")({
   head: () => ({ meta: [
@@ -103,6 +104,8 @@ function Overview() {
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
         <Stat label="Last simulation" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
+
+      <NeedsAttention />
 
       <StartHereBottom />
 
@@ -323,5 +326,30 @@ function GapRow({ w }: { w: Weakness }) {
         </div>
       )}
     </li>
+  );
+}
+
+/** Work waiting on someone: reviews to give, items sent back, and items marked done without evidence. */
+function NeedsAttention() {
+  const m = useModel();
+  const c = useMemo(() => reviewCounts(m), [m]);
+  const items = [
+    c.awaiting ? { n: c.awaiting, text: `${c.awaiting === 1 ? "item is" : "items are"} awaiting review`, tone: "text-primary" } : null,
+    c.sentBack ? { n: c.sentBack, text: `${c.sentBack === 1 ? "item was" : "items were"} sent back by a reviewer`, tone: "text-destructive" } : null,
+    c.evidenceMissing ? { n: c.evidenceMissing, text: `${c.evidenceMissing === 1 ? "item is" : "items are"} marked done without evidence`, tone: "text-warning-foreground" } : null,
+  ].filter((x): x is { n: number; text: string; tone: string } => x !== null);
+  if (!items.length) return null;
+  return (
+    <Card data-testid="needs-attention">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <div className="text-sm font-semibold">Needs attention</div>
+          <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {items.map((i) => <li key={i.text}><span className={cn("font-mono font-semibold", i.tone)}>{i.n}</span> <span className="text-muted-foreground">{i.text}</span></li>)}
+          </ul>
+        </div>
+        <Button asChild size="sm" variant="outline"><Link to="/missions">Open Missions</Link></Button>
+      </CardContent>
+    </Card>
   );
 }

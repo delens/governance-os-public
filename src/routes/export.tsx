@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGov, useModel } from "@/store/model";
-import { SCHEMA_VERSION } from "@/domain/seed";
+import { parseModelFile } from "@/domain/engine/model-file";
 import { fileSlug } from "@/domain/engine/helpers";
 import type { ModelState } from "@/domain/types";
 import { toast } from "sonner";
@@ -39,15 +39,6 @@ const MAPPING: Row[] = [
   { entity: "Maturity assessment", count: (m) => m.questions.length, collibra: "Assessments module (custom template)", openmetadata: "Custom properties (no native module)", purview: "Not native — keep in Governance OS" },
 ];
 
-function isModel(x: unknown): x is ModelState {
-  if (!x || typeof x !== "object") return false;
-  const o = x as Record<string, unknown>;
-  const arrays = ["bodies", "roles", "processes", "decisionRights", "workflows", "controls", "kpis", "cdes", "questions", "runs", "dqIssues"];
-  const objects = ["raci", "answers", "targets"];
-  return typeof o["schemaVersion"] === "string" && (o["schemaVersion"] as string).startsWith("govos/") && typeof o["version"] === "number"
-    && arrays.every((k) => Array.isArray(o[k])) && objects.every((k) => o[k] !== null && typeof o[k] === "object");
-}
-
 function ExportPage() {
   const m = useModel();
   const importModel = useGov((s) => s.importModel);
@@ -59,11 +50,10 @@ function ExportPage() {
     if (!f) return;
     setError(null);
     try {
-      const parsed: unknown = JSON.parse(await f.text());
-      const candidate = parsed && typeof parsed === "object" && "model" in parsed ? (parsed as { model: unknown }).model : parsed;
-      if (!isModel(candidate)) throw new Error(`Not a Governance OS model (expected schemaVersion "${SCHEMA_VERSION}" and all model collections).`);
-      importModel(candidate);
-      toast.success("Model imported", { description: `${candidate.roles.length} roles, ${candidate.cdes.length} CDEs, model v${candidate.version}` });
+      const res = parseModelFile(await f.text());
+      if (!res.ok) throw new Error(res.error);
+      importModel(res.model);
+      toast.success("Model opened", { description: res.summary });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the file.");
     } finally {
@@ -91,7 +81,7 @@ function ExportPage() {
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Import</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground">Load a previously exported model (or a blueprint JSON from Implement). This replaces the current model in this browser.</p>
+            <p className="text-sm text-muted-foreground">Keep a copy or move it to another computer, no account needed. Opening a file (or a blueprint JSON from Implement) replaces the current model.</p>
             <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
             <Button variant="outline" className="w-full" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose JSON file</Button>
             {error && <p className="text-xs text-destructive">{error}</p>}

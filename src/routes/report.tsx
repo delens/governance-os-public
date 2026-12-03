@@ -1,0 +1,110 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, type ReactNode } from "react";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/gov/ui";
+import { cn } from "@/lib/utils";
+import { useModel } from "@/store/model";
+import { buildReport } from "@/domain/engine/report";
+import type { Severity } from "@/domain/types";
+
+export const Route = createFileRoute("/report")({
+  head: () => ({ meta: [
+    { title: "Steering committee report · Governance OS" },
+    { name: "description", content: "A printable one-document summary of the data governance operating model for the steering committee." },
+    { property: "og:title", content: "Steering committee report · Governance OS" },
+    { property: "og:description", content: "A printable summary of the data governance operating model." },
+  ] }),
+  component: ReportPage,
+});
+
+const SEV: Record<Severity, string> = { critical: "text-destructive", high: "text-destructive", medium: "text-warning-foreground", low: "text-muted-foreground" };
+
+function Section({ n, title, children, note }: { n: number; title: string; children: ReactNode; note?: string }) {
+  return (
+    <section className="report-section mt-8 break-inside-avoid-page">
+      <h2 className="border-b pb-1 text-base font-semibold">{n}. {title}</h2>
+      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
+  if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  return (
+    <table className="w-full border-collapse text-left text-sm">
+      <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid align-top">{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
+    </table>
+  );
+}
+
+function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+  return (
+    <div className="rounded-md border p-3">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 font-mono text-xl font-semibold">{value}</div>
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+function ReportPage() {
+  const m = useModel();
+  const r = useMemo(() => buildReport(m), [m]);
+  const s = r.summary;
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="print:hidden">
+        <PageHeader title="Steering committee report" desc="One document for the steering committee, built from the model as it is now. Use your browser’s “Save as PDF” to send it."
+          actions={<Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save as PDF</Button>} />
+      </div>
+      <article className="report rounded-lg border bg-background p-6 sm:p-10 print:border-0 print:p-0" data-testid="report">
+        <header>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Data governance · steering committee report</p>
+          <h1 className="mt-1 text-2xl font-semibold">{r.company}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{r.office} · {r.date} · model version {r.modelVersion}{r.kind === "demo" ? " · demo company, made up" : ""}</p>
+        </header>
+
+        <Section n={1} title="Summary">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.maturityName} />
+            <Fig label="Mission coverage" value={`${s.coverage}%`} sub="average of six missions" />
+            <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
+            <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
+          </div>
+          <p className="mt-3 text-sm leading-relaxed">Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}. {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : "Every delivered item has been reviewed."}</p>
+          <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
+        </Section>
+
+        <Section n={2} title="Top gaps" note="The most severe weaknesses the checks found, with the fix.">
+          <T head={["Severity", "Gap", "Fix"]} empty="No gaps found." rows={r.gaps.map((g) => [<span key="s" className={cn("font-medium capitalize", SEV[g.severity])}>{g.severity}</span>, g.title, <span key="f" className="text-muted-foreground">{g.fix}</span>])} />
+        </Section>
+
+        <Section n={3} title="Owners and vacancies">
+          <p className="text-sm">{r.people.named} of {r.people.roles} roles have a named person{r.people.unnamed ? `; ${r.people.unnamed} starter role${r.people.unnamed > 1 ? "s" : ""} still need${r.people.unnamed > 1 ? "" : "s"} one` : ""}. {r.people.cdesWithoutOwner.length ? `${r.people.cdesWithoutOwner.length} critical data element${r.people.cdesWithoutOwner.length > 1 ? "s have" : " has"} no named owner: ${r.people.cdesWithoutOwner.join(", ")}.` : "Every critical data element has a named owner."}</p>
+          <div className="mt-3"><T head={["Vacant role", "Area"]} empty="No vacant roles." rows={r.people.vacant.map((v) => [v.role, v.area || "—"])} /></div>
+        </Section>
+
+        <Section n={4} title="Data quality issues" note="Open issues, most severe first.">
+          <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
+        </Section>
+
+        <Section n={5} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
+          <T head={["Data source", "AI use", "Risk band", "Logged", "Tools", "Last review"]} empty="No AI usage rules recorded yet." rows={r.aiRules.map((a) => [a.source, a.permission, a.risk, a.logged ? "Yes" : "No", a.tools, a.review])} />
+        </Section>
+
+        <Section n={6} title="Open decisions" note="What the committee or a named owner needs to decide.">
+          <T head={["Decision", "Who"]} empty="Nothing waiting for a decision." rows={r.decisions.map((d) => [d.what, d.who])} />
+        </Section>
+
+        <Section n={7} title="Next 90 days">
+          <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={r.next90.map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
+        </Section>
+
+        <footer className="mt-10 border-t pt-3 text-[11px] text-muted-foreground">Prepared with Governance OS from the operating model on {r.date}. Figures come from fixed rules in the model, not from an AI. References to the EU AI Act, GDPR and ISO standards are guidance, not legal advice.</footer>
+      </article>
+    </div>
+  );
+}

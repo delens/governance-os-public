@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Calculator, FileDown, PencilLine, Printer } from "lucide-react";
 import { PageHeader, Stat } from "@/components/gov/ui";
 import { EvidenceBadge, GuideBody, GuideDisclosure, GuideMore, GuideToggle } from "@/components/gov/ItemGuide";
+import { ReviewBox, ReviewNote } from "@/components/gov/ReviewPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,10 +20,11 @@ import { useGov, useModel } from "@/store/model";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { activityPct, metricCurrent, metricRag } from "@/domain/engine/practice";
 import { getRole } from "@/domain/engine/helpers";
-import { areasForMission, type Mission } from "@/domain/missions";
+import { areasForMission, MISSIONS, type Mission } from "@/domain/missions";
 import { ACTIVITY_STATUSES, methodsForMission, measuresForMission, practicesForMission, type ActivityStatus } from "@/domain/practice";
 import type { ArtefactStatus } from "@/domain/types";
-import { artefactApprovedWithoutEvidence, deliveryState, effectiveActivity, effectiveArtefact, requestActivityStatus, requestArtefactStatus, type StatusResult } from "@/domain/engine/delivery";
+import { artefactApprovedWithoutEvidence, deliveryState, effectiveActivity, effectiveArtefact, isAwaitingReview, isReviewApproved, requestActivityStatus, requestArtefactStatus, reviewQueue, type StatusResult } from "@/domain/engine/delivery";
+import { KNOWLEDGE_AREAS } from "@/domain/knowledge";
 import { accountabilityGuideId, capabilityGuideId, policyGuideId } from "@/domain/item-guides";
 
 export const Route = createFileRoute("/missions")({
@@ -47,6 +49,7 @@ const ACT_TONE: Record<ActivityStatus, { dot: string; text: string; row: string 
   in_progress: { dot: "bg-warning", text: "text-warning-foreground", row: "" },
   not_started: { dot: "bg-muted-foreground/40", text: "text-muted-foreground", row: "" },
 };
+const AWAIT_TONE = { dot: "bg-primary", text: "text-primary", row: "bg-primary/5" };
 const covTone = (c: number) => (c >= 70 ? "text-success" : c >= 50 ? "text-warning-foreground" : "text-destructive");
 
 function Section({ title, desc, aside, children }: { title: string; desc?: string; aside?: ReactNode; children: ReactNode }) {
@@ -61,7 +64,7 @@ function Section({ title, desc, aside, children }: { title: string; desc?: strin
   );
 }
 
-function StatusRow({ id, dot, title, purpose, tone, label, control, open, onOpenChange, warn }: { id: string; dot: string; title: string; purpose: string; tone?: string | undefined; label: string; control: ReactNode; open: boolean; onOpenChange: (v: boolean) => void; warn?: string | undefined }) {
+function StatusRow({ id, dot, title, purpose, tone, label, control, open, onOpenChange, warn, review }: { id: string; dot: string; title: string; purpose: string; tone?: string | undefined; label: string; control: ReactNode; open: boolean; onOpenChange: (v: boolean) => void; warn?: string | undefined; review?: "awaiting" | "approved" | "other" }) {
   return (
     <li className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]", tone)} data-testid={`row-${id}`}>
       <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", dot)} aria-hidden />
@@ -70,7 +73,9 @@ function StatusRow({ id, dot, title, purpose, tone, label, control, open, onOpen
         <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{purpose}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1"><EvidenceBadge id={id} /><GuideToggle id={id} open={open} onToggle={() => onOpenChange(!open)} /></div>
         {warn && <p className="mt-1.5 text-xs text-warning-foreground" role="status">{warn}</p>}
+        {review !== "approved" || open ? <ReviewNote id={id} /> : null}
       </div>
+      {review === "awaiting" && <div className="col-span-full"><ReviewBox id={id} name={title} /></div>}
       <div className="col-start-2 shrink-0 sm:col-start-3 sm:row-start-1"><div className="print:hidden">{control}</div><span className="hidden text-xs font-medium print:inline">{label}</span></div>
       {open && <div className="col-span-full border-t pt-3"><GuideBody id={id} interactive /></div>}
     </li>
@@ -88,7 +93,7 @@ function MissionsPage() {
   const noEvidence = arts.filter((a) => artefactApprovedWithoutEvidence(m, a.id)).length;
   return (
     <div className="space-y-4">
-      <PageHeader title="Missions" desc="Six jobs the operating model has to get done. Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%). An item counts as done only when its evidence is linked. Open a mission to see what each item means and to work the checklist."
+      <PageHeader title="Missions" desc="Six jobs the operating model has to get done. Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%). An item counts as done only when its evidence is linked and a second person has approved it. Open a mission to see what each item means and to work the checklist."
         actions={<><Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Print</Button><Button asChild variant="outline"><Link to="/roadmap">Roadmap & policies</Link></Button></>} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Average coverage" value={`${avg}%`} tone={avg >= 70 ? "good" : avg >= 50 ? "warn" : "bad"} sub="across all missions" />
@@ -96,6 +101,7 @@ function MissionsPage() {
         <Stat label="Weak missions" value={scores.filter((s) => s.status === "Weak").length} sub="coverage < 50%" tone="bad" />
         <Stat label="Outputs approved" value={`${approved} / ${arts.length}`} sub={`${arts.filter((a) => (m.artefacts[a.id] ?? "Missing") === "Missing").length} missing${noEvidence ? ` · ${noEvidence} need evidence` : ""}`} />
       </div>
+      <ReviewQueue />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {scores.map((s) => (
           <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="print-keep-button break-inside-avoid text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg" aria-label={`Open ${s.mission.name}`}>
@@ -121,6 +127,39 @@ function MissionsPage() {
     </div>
   );
 }
+
+/** Everything marked done with full evidence that still needs a second person's approval. */
+function ReviewQueue() {
+  const m = useModel();
+  const queue = useMemo(() => reviewQueue(m), [m]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (!queue.length) return null;
+  const missionName = (areaId: string) => scoresMissionName(areaId);
+  return (
+    <section className="rounded-lg border border-primary/30 bg-card p-4" aria-label="Awaiting review" data-testid="review-queue">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold">Awaiting review ({queue.length})</h2>
+        <p className="text-xs text-muted-foreground">Marked done with evidence. They count as fully done once someone other than the owner approves them.</p>
+      </div>
+      <ul className="mt-3 divide-y">
+        {queue.map((q) => (
+          <li key={q.id} className="py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0"><div className="text-sm font-medium">{q.name}</div><div className="text-xs text-muted-foreground">{q.type === "practice" ? "Practice" : "Output"} · {missionName(q.areaId)}</div></div>
+              <Button size="sm" variant={openId === q.id ? "ghost" : "outline"} className="h-7 text-xs print:hidden" onClick={() => setOpenId(openId === q.id ? null : q.id)}>{openId === q.id ? "Close" : "Review"}</Button>
+            </div>
+            {openId === q.id && <div className="mt-2"><ReviewBox id={q.id} name={q.name} /></div>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const scoresMissionName = (areaId: string) => {
+  const area = KNOWLEDGE_AREAS.find((a) => a.id === areaId);
+  return MISSIONS.find((x) => x.id === area?.missionId)?.name ?? "";
+};
 
 function MissionDetail({ mission, coverage, maturity, target, onClose }: { mission: Mission; coverage: number; maturity: number; target: number; onClose: () => void }) {
   const m = useModel();
@@ -165,7 +204,7 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
           </TabsList>
           <TabsContent value="practices">
             {(() => { const list = practices; const unverified = list.filter((x) => effectiveActivity(m, x.id) === "done_unverified"); const done = list.filter((x) => effectiveActivity(m, x.id) === "done").length; const pct = activityPct(m, mission.id); return (
-              <Section title="Practice checklist" desc="Open an item to see what it means, how to do it and what proves it. Done needs every point ticked and evidence linked."
+              <Section title="Practice checklist" desc="Open an item to see what it means, how to do it and what proves it. Done needs every point ticked, evidence linked and a reviewer's approval."
                 aside={<div className="flex items-center gap-2 text-xs"><span className="text-muted-foreground">{done} of {list.length} delivered</span><Progress value={pct} className="h-1.5 w-20" aria-label="Practice progress" /><span className={cn("font-mono font-semibold", covTone(pct))}>{pct}%</span></div>}>
                 {unverified.length > 0 && (
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed" role="status">
@@ -173,29 +212,29 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
                     <Button size="sm" variant="outline" className="h-7 text-xs print:hidden" onClick={() => setOpenIds(new Set(unverified.map((x) => x.id)))}>Show {unverified.length > 1 ? "them" : "it"}</Button>
                   </div>)}
                 {capabilities.length > 0 && <div className="mb-3"><div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What good looks like</div><ul className="space-y-2">{capabilities.map((c) => <li key={c} className="rounded-lg border bg-muted/30 p-3 text-xs leading-relaxed"><GuideDisclosure id={capabilityGuideId(c)}><span className="font-medium text-foreground">{c}</span></GuideDisclosure></li>)}</ul></div>}
-                <ul className="space-y-2">{list.map((act) => { const eff = effectiveActivity(m, act.id); const v: ActivityStatus = (m.activityStatus ?? {})[act.id] ?? "not_started"; const unv = eff === "done_unverified"; const tone = unv ? { dot: "bg-warning", text: "text-warning-foreground", row: "bg-warning/10" } : ACT_TONE[v]; const label = unv ? "Done – evidence missing" : ACTIVITY_STATUSES.find((x) => x.id === v)?.label ?? v; const ds = deliveryState(m, act.id); return (
-                  <StatusRow key={act.id} id={act.id} dot={tone.dot} tone={tone.row} title={act.name} purpose={act.purpose} label={label} open={openIds.has(act.id)} onOpenChange={(o) => toggleOpen(act.id, o)}
+                <ul className="space-y-2">{list.map((act) => { const eff = effectiveActivity(m, act.id); const v: ActivityStatus = (m.activityStatus ?? {})[act.id] ?? "not_started"; const unv = eff === "done_unverified"; const waiting = eff === "awaiting_review"; const tone = unv ? { dot: "bg-warning", text: "text-warning-foreground", row: "bg-warning/10" } : waiting ? AWAIT_TONE : ACT_TONE[v]; const label = unv ? "Done – evidence missing" : waiting ? "Awaiting review" : ACTIVITY_STATUSES.find((x) => x.id === v)?.label ?? v; const ds = deliveryState(m, act.id); return (
+                  <StatusRow key={act.id} id={act.id} dot={tone.dot} tone={tone.row} title={act.name} purpose={act.purpose} label={label} open={openIds.has(act.id)} onOpenChange={(o) => toggleOpen(act.id, o)} review={waiting ? "awaiting" : isReviewApproved(m, act.id) ? "approved" : "other"}
                     warn={unv ? `Marked Done, but evidence is missing (points ${ds.criteriaDone}/${ds.criteriaTotal}, evidence ${ds.evidenceDone}/${ds.evidenceTotal}). It counts as in progress until you add it.` : undefined}
                     control={<Select value={v} onValueChange={(nv) => { let res: StatusResult = { ok: true }; edit((x) => { res = requestActivityStatus(x, act.id, nv as ActivityStatus); }); if (!res.ok) { toggleOpen(act.id, true); toast.warning("Can't mark this Done yet", { description: res.reason }); } }}>
-                      <SelectTrigger className={cn("h-8 text-xs font-medium", unv ? "w-48" : "w-32", tone.text)} aria-label={`Status of ${act.name}`}><SelectValue>{label}</SelectValue></SelectTrigger>
-                      <SelectContent>{ACTIVITY_STATUSES.map((o) => <SelectItem key={o.id} value={o.id}>{o.id === "done" && unv ? "Done – evidence missing" : o.label}</SelectItem>)}</SelectContent>
+                      <SelectTrigger className={cn("h-8 text-xs font-medium", unv ? "w-48" : waiting ? "w-40" : "w-32", tone.text)} aria-label={`Status of ${act.name}`}><SelectValue>{label}</SelectValue></SelectTrigger>
+                      <SelectContent>{ACTIVITY_STATUSES.map((o) => <SelectItem key={o.id} value={o.id}>{o.id === "done" && unv ? "Done – evidence missing" : o.id === "done" && waiting ? "Awaiting review" : o.label}</SelectItem>)}</SelectContent>
                     </Select>} />); })}</ul>
               </Section>); })()}
           </TabsContent>
           <TabsContent value="outputs">
             {(() => { const eff = (id: string) => effectiveArtefact(m, id); const ok = artefacts.filter((x) => eff(x.id) === "Approved").length; const unverified = artefacts.filter((x) => artefactApprovedWithoutEvidence(m, x.id)); return (
-              <Section title="Outputs" desc="Documents and other deliverables this mission needs. Approved needs every point ticked and evidence linked." aside={<span className="text-xs text-muted-foreground"><span className="font-mono font-semibold text-foreground">{ok}</span> of {artefacts.length} approved with evidence</span>}>
+              <Section title="Outputs" desc="Documents and other deliverables this mission needs. Approved needs every point ticked, evidence linked and a reviewer's approval." aside={<span className="text-xs text-muted-foreground"><span className="font-mono font-semibold text-foreground">{ok}</span> of {artefacts.length} approved with evidence</span>}>
                 {unverified.length > 0 && (
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed" role="status">
                     <span>{unverified.length} output{unverified.length > 1 ? "s are" : " is"} marked Approved without evidence, so {unverified.length > 1 ? "they count" : "it counts"} as a draft. Open {unverified.length > 1 ? "each" : "it"} and link the evidence.</span>
                     <Button size="sm" variant="outline" className="h-7 text-xs print:hidden" onClick={() => setOpenIds(new Set(unverified.map((x) => x.id)))}>Show {unverified.length > 1 ? "them" : "it"}</Button>
                   </div>)}
-                <ul className="space-y-2">{artefacts.map((art) => { const stored: ArtefactStatus = m.artefacts[art.id] ?? "Missing"; const unv = artefactApprovedWithoutEvidence(m, art.id); const shown = eff(art.id); const dot = unv ? "bg-warning" : ART_DOT[stored]; const label = unv ? "Approved – evidence missing" : stored; const ds = deliveryState(m, art.id); return (
-                  <StatusRow key={art.id} id={art.id} dot={dot} tone={unv ? "bg-warning/10" : undefined} title={art.name} purpose={art.purpose} label={label} open={openIds.has(art.id)} onOpenChange={(o) => toggleOpen(art.id, o)}
+                <ul className="space-y-2">{artefacts.map((art) => { const stored: ArtefactStatus = m.artefacts[art.id] ?? "Missing"; const unv = artefactApprovedWithoutEvidence(m, art.id); const waiting = isAwaitingReview(m, art.id); const shown = eff(art.id); const dot = unv ? "bg-warning" : waiting ? AWAIT_TONE.dot : ART_DOT[stored]; const label = unv ? "Approved – evidence missing" : waiting ? "Awaiting review" : stored; const ds = deliveryState(m, art.id); return (
+                  <StatusRow key={art.id} id={art.id} dot={dot} tone={unv ? "bg-warning/10" : waiting ? AWAIT_TONE.row : undefined} title={art.name} purpose={art.purpose} label={label} open={openIds.has(art.id)} onOpenChange={(o) => toggleOpen(art.id, o)} review={waiting ? "awaiting" : isReviewApproved(m, art.id) ? "approved" : "other"}
                     warn={unv ? `Marked Approved, but evidence is missing (points ${ds.criteriaDone}/${ds.criteriaTotal}, evidence ${ds.evidenceDone}/${ds.evidenceTotal}). It counts as a draft until you add it.` : undefined}
                     control={<Select value={stored} onValueChange={(nv) => { let res: StatusResult = { ok: true }; edit((x) => { res = requestArtefactStatus(x, art.id, nv as ArtefactStatus); }); if (!res.ok) { toggleOpen(art.id, true); toast.warning("Can't approve this yet", { description: res.reason }); } }}>
-                      <SelectTrigger className={cn("h-8 text-xs font-medium", unv ? "w-52" : "w-32", unv ? "text-warning-foreground" : ART_TONE[shown])} aria-label={`Status of ${art.name}`}><SelectValue>{label}</SelectValue></SelectTrigger>
-                      <SelectContent>{(["Missing", "Draft", "Approved"] as const).map((o) => <SelectItem key={o} value={o}>{o === "Approved" && unv ? "Approved – evidence missing" : o}</SelectItem>)}</SelectContent>
+                      <SelectTrigger className={cn("h-8 text-xs font-medium", unv ? "w-52" : waiting ? "w-40" : "w-32", unv ? "text-warning-foreground" : waiting ? AWAIT_TONE.text : ART_TONE[shown])} aria-label={`Status of ${art.name}`}><SelectValue>{label}</SelectValue></SelectTrigger>
+                      <SelectContent>{(["Missing", "Draft", "Approved"] as const).map((o) => <SelectItem key={o} value={o}>{o === "Approved" && unv ? "Approved – evidence missing" : o === "Approved" && waiting ? "Awaiting review" : o}</SelectItem>)}</SelectContent>
                     </Select>} />); })}</ul>
               </Section>); })()}
           </TabsContent>
