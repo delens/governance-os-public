@@ -75,7 +75,7 @@ function DqIssues() {
         <Badge variant="outline">{m.dqIssues.filter((i) => i.stage !== "Closed" && !ownerOf(m, i)).length} without owner</Badge>
         <div className="ml-auto flex items-center gap-2"><span className="text-xs text-muted-foreground">Severity</span>
           <Select value={sev} onValueChange={(v) => setSev(v as typeof sev)}>
-            <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-32 text-xs" aria-label="Filter by severity"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="all">All</SelectItem>{(["critical", "high", "medium", "low"] as const).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
           </Select>
         </div>
@@ -185,7 +185,7 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
               <LinkedRules cdeId={i.cdeId} ruleIds={i.ruleIds} onPrefill={(t) => upd((x) => { x.remediation = t; })} />
               <div className="space-y-1.5"><Label>Root cause</Label>
                 <Select value={i.rootCauseKind ?? "unknown"} onValueChange={(v) => upd((x) => { x.rootCauseKind = v as IssueRootCause; })}>
-                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 text-xs" aria-label="Root cause"><SelectValue /></SelectTrigger>
                   <SelectContent>{ISSUE_ROOT_CAUSES.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
                 </Select>
                 <FieldHelp>The class of cause. Add a short note below if it helps a colleague.</FieldHelp>
@@ -236,20 +236,20 @@ function LogIssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5"><Label>Critical data element</Label>
               <Select value={cdeId} onValueChange={(v) => { setCdeId(v); setReport(""); setRemediation(suggestedRemediation(m, v).text); }}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 text-xs" aria-label="Critical data element"><SelectValue /></SelectTrigger>
                 <SelectContent>{m.cdes.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5"><Label>Severity</Label>
               <Select value={severity} onValueChange={(v) => setSeverity(v as Severity)}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 text-xs" aria-label="Severity"><SelectValue /></SelectTrigger>
                 <SelectContent>{(["critical", "high", "medium", "low"] as const).map((s) => <SelectItem key={s} value={s}>{s} · SLA {SLA_DAYS[s]}d</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>
           <div className="space-y-1.5"><Label>Affected report</Label>
             <Select value={report || c?.regulatoryReports[0] || "Internal"} onValueChange={setReport}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 text-xs" aria-label="Affected report"><SelectValue /></SelectTrigger>
               <SelectContent>{(c?.regulatoryReports.length ? c.regulatoryReports : ["Internal"]).map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
             </Select>
           </div>

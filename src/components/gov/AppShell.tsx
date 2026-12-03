@@ -139,7 +139,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
       <OpenModelFileDialog open={openFile} onOpenChange={setOpenFile} workspaceName={workspaceName} />
       <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, simulation runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, stress-test runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { reset(); toast.success("Demo reset"); }}>Reset</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

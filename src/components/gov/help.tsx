@@ -16,7 +16,7 @@ export function Term({ id, children }: { id: string; children?: ReactNode }) {
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className="cursor-help border-b border-dotted border-muted-foreground/70 bg-transparent p-0 font-[inherit] text-inherit">
+          <button type="button" className="cursor-help border-b border-dotted border-muted-foreground/70 bg-transparent p-0 font-[inherit] text-inherit [letter-spacing:inherit] [text-transform:inherit]">
             {children ?? g.term}
           </button>
         </TooltipTrigger>

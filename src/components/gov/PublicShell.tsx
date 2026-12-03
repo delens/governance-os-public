@@ -8,6 +8,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   const signedIn = Boolean(auth?.user);
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <a href="#public-main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-background focus:px-3 focus:py-2 focus:shadow">Skip to content</a>
       <header className="border-b bg-background/95 backdrop-blur">
         <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex sm:min-h-16 sm:justify-between sm:px-6">
           <Link to="/" className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -32,7 +33,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <main>{children}</main>
+      <main id="public-main" tabIndex={-1} className="outline-none">{children}</main>
       <footer className="border-t">
         <div className="mx-auto grid max-w-5xl gap-3 px-4 py-8 text-xs leading-relaxed text-muted-foreground sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6">
           <p>Governance OS — a working prototype. Not a public launch.</p>
