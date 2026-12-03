@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { ArrowRight, Plus, Search, Trash2 } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { ArrowRight, ChevronDown, Plus, Search, Trash2 } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
@@ -85,7 +85,7 @@ function Glossary() {
   return (
     <Card><CardContent className="space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative"><Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search terms, definitions, synonyms" className="h-8 w-72 pl-8 text-sm" aria-label="Search glossary" /></div>
+        <div className="relative w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search terms" className="h-9 w-full pl-8 text-sm" aria-label="Search glossary" /></div>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
           <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">All statuses</SelectItem>{TERM_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -93,21 +93,17 @@ function Glossary() {
         <div className="flex-1" />
         <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">Lifecycle: {TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · approval requires owner, steward and a definition.</div>
+      <details className="text-xs text-muted-foreground"><summary className="w-fit cursor-pointer rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">How a term gets approved</summary><div className="mt-1.5 flex flex-wrap items-center gap-1">{TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · Approval needs an owner, a steward and a definition. Click a term for its details.</div></details>
       {m.terms.length === 0 ? (
         <EmptyState title="No glossary terms yet" body="Write down what your key business words mean, such as active customer or net sales, so everyone uses the same definition."
           action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add your first term</Button>} hint="Start with the words people argue about most." />
       ) : rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
-        <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Domain</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead><TableHead>Steward</TableHead><TableHead>CDEs</TableHead><TableHead>Review due</TableHead></TableRow></TableHeader>
+        <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead></TableRow></TableHeader>
           <TableBody>{rows.map((t) => (
             <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
               <TableCell><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
-              <TableCell className="text-xs">{t.domain}</TableCell>
-              <TableCell><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge></TableCell>
+              <TableCell><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-[10px] font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
               <TableCell className={cn("text-xs", !t.ownerRoleId && "text-destructive")}>{role(t.ownerRoleId) ?? "No owner"}</TableCell>
-              <TableCell className={cn("text-xs", !t.stewardRoleId && "text-destructive")}>{role(t.stewardRoleId) ?? "No steward"}</TableCell>
-              <TableCell className="font-mono text-xs">{t.cdeIds.length}</TableCell>
-              <TableCell className={cn("font-mono text-xs", termOverdue(t) && "text-warning-foreground font-semibold")}>{t.reviewDue}{termOverdue(t) && " (overdue)"}</TableCell>
             </TableRow>
           ))}</TableBody></Table>
       )}
@@ -117,7 +113,7 @@ function Glossary() {
             const next = nextTermStatus(sel.status); const blockers = termBlockers(sel);
             const set = (fn: (t: GlossaryTerm) => void) => edit((x) => { const y = x.terms.find((z) => z.id === sel.id)!; fn(y); y.updated = today(); });
             return (<>
-              <SheetHeader><SheetTitle>{sel.name}</SheetTitle><SheetDescription>{sel.domain} · {sel.classification} · updated {sel.updated}</SheetDescription></SheetHeader>
+              <SheetHeader><SheetTitle>{sel.name}</SheetTitle><SheetDescription>{sel.domain} · {sel.classification} · updated {sel.updated} · review due <span className={cn(termOverdue(sel) && "font-semibold text-warning-foreground")}>{sel.reviewDue}{termOverdue(sel) && " (overdue)"}</span></SheetDescription></SheetHeader>
               <div className="mt-4 space-y-3 text-sm">
                 <div><Label>Definition</Label><Textarea value={sel.definition} onChange={(e) => set((t) => { t.definition = e.target.value; })} rows={3} /></div>
                 <div className="grid grid-cols-2 gap-2">
@@ -260,12 +256,22 @@ function NewHop({ open, cdeId, onClose }: { open: boolean; cdeId: string; onClos
   );
 }
 
+function systemFlags(s: DataSystem): string[] {
+  const f: string[] = [];
+  if (!s.custodianRoleId) f.push("No owner");
+  if (!s.recoveryTested) f.push("Recovery not tested");
+  return f;
+}
+
 function Systems() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [blocked, setBlocked] = useState<{ name: string; refs: { kind: string; label: string }[] } | null>(null);
   const upd = (id: string, fn: (s: DataSystem) => void) => edit((x) => { const t = x.systems.find((y) => y.id === id); if (t) fn(t); });
   const add = () => edit((x) => { x.systems.push(newSystem()); });
+  const [q, setQ] = useState("");
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const rows = m.systems.filter((s) => (s.name + " " + s.tech + " " + s.layer).toLowerCase().includes(q.toLowerCase()));
   const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };
   if (m.systems.length === 0) return (
     <EmptyState title="No systems yet" body="List the applications, platforms and reports that hold your data. Then you can map how critical data moves between them and check that backups are tested."
@@ -275,21 +281,39 @@ function Systems() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
       <CardContent className="overflow-x-auto">
-      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Type</TableHead><TableHead>Product / technology</TableHead><TableHead>Classification</TableHead><TableHead>Personal data</TableHead><TableHead>NIS2</TableHead><TableHead>Custodian</TableHead><TableHead>Recovery tested</TableHead><TableHead /></TableRow></TableHeader>
-        <TableBody>{m.systems.map((s) => (
-          <TableRow key={s.id}>
+      <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
+      {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : (
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Owner</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+        <TableBody>{rows.map((s) => {
+          const flags = systemFlags(s);
+          const isOpen = openRow === s.id;
+          return (<Fragment key={s.id}>
+          <TableRow>
             <TableCell><CommitInput className="w-44 font-medium" value={s.name} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 w-40 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell><CommitInput className="w-36" value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></TableCell>
-            <TableCell><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} /></TableCell>
-            <TableCell><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 w-36 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
-            <TableCell><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} /></TableCell>
-            <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+            <TableCell>{flags.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-[10px] text-warning-foreground" title={flags.join("; ")}>{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}</TableCell>
+            <TableCell className="whitespace-nowrap text-right">
+              <Button size="sm" variant="ghost" className="h-7 text-xs print:hidden" aria-expanded={isOpen} aria-controls={`sys-${s.id}`} onClick={() => setOpenRow(isOpen ? null : s.id)}><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isOpen && "rotate-180")} />Details</Button>
+              <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </TableCell>
           </TableRow>
-        ))}</TableBody></Table>
+          {isOpen && (
+            <TableRow id={`sys-${s.id}`} className="bg-muted/30 hover:bg-muted/30">
+              <TableCell colSpan={5}>
+                <div className="grid gap-3 py-1 text-xs sm:grid-cols-3">
+                  <div className="space-y-1"><Label className="text-xs">Type</Label><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label className="text-xs">Product / technology</Label><CommitInput value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Classification</Label><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label className="text-xs">NIS2</Label><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
+                  <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
+                  <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
+          </Fragment>);
+        })}</TableBody></Table>)}
         <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 may apply to some manufacturers and distributors — this is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
       </CardContent>
       <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>

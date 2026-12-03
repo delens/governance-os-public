@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import type { Weakness } from "@/domain/types";
 import { Progress } from "@/components/ui/progress";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { cn } from "@/lib/utils";
 import { BookOpen, ClipboardCheck } from "lucide-react";
-import { PageHeader, RagDot, SevBadge, Stat, WeaknessRow } from "@/components/gov/ui";
+import { PageHeader, RagDot, SevBadge, Stat } from "@/components/gov/ui";
 import { EmptyState, Term } from "@/components/gov/help";
 import { StartHereBottom, StartHereTop } from "@/components/gov/StartHere";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
@@ -121,7 +123,7 @@ function Overview() {
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →<ProBadge to="/validate" /></Link></Button>
           </CardHeader>
           <CardContent>
-            {ws.length ? ws.slice(0, 5).map((w) => <WeaknessRow key={w.id} w={w} />) : <p className="text-sm text-muted-foreground">No weaknesses detected.</p>}
+            {ws.length ? <GapList ws={ws} /> : <p className="text-sm text-muted-foreground">No weaknesses detected.</p>}
           </CardContent>
         </Card>
       </div>
@@ -275,5 +277,51 @@ function StarterDiagnostic() {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+const SEV_DOT: Record<Severity, string> = { critical: "bg-destructive", high: "bg-warning", medium: "bg-chart-2", low: "bg-muted-foreground" };
+
+function GapList({ ws }: { ws: Weakness[] }) {
+  const [all, setAll] = useState(false);
+  const list = all ? ws : ws.slice(0, 3);
+  return (
+    <div>
+      <ul id="gap-list">{list.map((w) => <GapRow key={w.id} w={w} />)}</ul>
+      {ws.length > 3 && (
+        <button type="button" aria-expanded={all} aria-controls="gap-list" onClick={() => setAll((v) => !v)}
+          className="mt-2 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:hidden">
+          {all ? "Show top 3" : `Show all ${ws.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function GapRow({ w }: { w: Weakness }) {
+  const [open, setOpen] = useState(false);
+  const applyFix = useGov((s) => s.applyFix);
+  const id = `gap-${w.id}`;
+  return (
+    <li className="border-b py-2 last:border-0">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
+        <span className={cn("h-2 w-2 rounded-full", SEV_DOT[w.severity])} title={w.severity} aria-label={`${w.severity} severity`} role="img" />
+        <span className="truncate text-sm">{w.title}</span>
+        <span className="flex shrink-0 items-center gap-1 print:hidden">
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
+            Details<ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />
+          </Button>
+          <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs"><Link to={w.link.to} search={w.link.tab ? { tab: w.link.tab } : {}}>Fix</Link></Button>
+        </span>
+      </div>
+      {open && (
+        <div id={id} className="ml-[18px] mt-1.5 space-y-1 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2"><SevBadge s={w.severity} /><span>{w.evidence}</span></div>
+          <p><span className="font-medium text-foreground">Impact:</span> {w.impact}</p>
+          <p><span className="font-medium text-foreground">Fix:</span> {w.fix}</p>
+          {w.autoFix && <Button size="sm" variant="outline" className="h-7 text-xs print:hidden" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
+        </div>
+      )}
+    </li>
   );
 }

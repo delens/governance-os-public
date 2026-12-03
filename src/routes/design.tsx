@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus, Trash2, UserX } from "lucide-react";
+import { ChevronDown, Plus, Trash2, UserX } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { EmptyState } from "@/components/gov/help";
@@ -110,35 +111,52 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const unnamed = m.roles.filter((r) => needsPerson(r) && r.template).length;
   const model = ORG_MODELS.find((o) => o.id === (m.orgModel ?? "federated")) ?? ORG_MODELS[2]!;
   const [editBody, setEditBody] = useState<string | null>(null);
+  const [openFit, setOpenFit] = useState<string | null>(null);
+  const [showAllImpl, setShowAllImpl] = useState(false);
   const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Organisation model</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-xs text-muted-foreground">How the governance office relates to the business units. The structure below stays the same; the model changes who decides what, and how consistent the units must be.</p>
+          <p className="text-xs text-muted-foreground">Pick how the data office works with the business units.</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Organisation model">
             {ORG_MODELS.map((o) => {
               const on = model.id === o.id;
+              const fitOpen = openFit === o.id;
               return (
-                <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => edit((x) => { x.orgModel = o.id; })}
-                  className={cn("print-keep-button flex h-full flex-col rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5 ring-1 ring-primary")}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{o.name}</span>
-                    {on ? <Badge className="text-[10px]">Selected</Badge> : <span className="h-4 w-4 rounded-full border" aria-hidden />}
+                <div key={o.id} className={cn("flex h-full flex-col rounded-lg border bg-card transition-colors hover:border-primary/50", on && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                  <button type="button" role="radio" aria-checked={on} onClick={() => edit((x) => { x.orgModel = o.id; })}
+                    className="print-keep-button flex flex-1 flex-col rounded-t-lg p-4 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span className="text-sm font-semibold">{o.name}</span>
+                      {on ? <Badge className="text-[10px]">Selected</Badge> : <span className="h-4 w-4 rounded-full border" aria-hidden />}
+                    </span>
+                    <span className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{o.summary}</span>
+                  </button>
+                  <div className="border-t px-4 py-2">
+                    <button type="button" aria-expanded={fitOpen} aria-controls={`fit-${o.id}`} onClick={() => setOpenFit(fitOpen ? null : o.id)}
+                      className="inline-flex items-center gap-1 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:hidden">
+                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", fitOpen && "rotate-180")} />When does this fit?
+                    </button>
+                    <div id={`fit-${o.id}`} className={cn("mt-2 space-y-2 text-xs", fitOpen ? "block" : "hidden print:block")}>
+                      <div><div className="text-[10px] font-medium uppercase tracking-wide text-success">Fits when</div><p className="mt-0.5 leading-relaxed">{o.bestWhen}</p></div>
+                      <div><div className="text-[10px] font-medium uppercase tracking-wide text-warning-foreground">Watch out</div><p className="mt-0.5 leading-relaxed">{o.watchOut}</p></div>
+                    </div>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{o.summary}</p>
-                  <div className="mt-3 space-y-2 border-t pt-3 text-xs">
-                    <div><div className="text-[10px] font-medium uppercase tracking-wide text-success">Fits when</div><p className="mt-0.5 leading-relaxed">{o.bestWhen}</p></div>
-                    <div><div className="text-[10px] font-medium uppercase tracking-wide text-warning-foreground">Watch out</div><p className="mt-0.5 leading-relaxed">{o.watchOut}</p></div>
-                  </div>
-                </button>
+                </div>
               );
             })}
           </div>
           <div className="rounded-lg border bg-muted/40 p-4 text-xs">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What {model.name.toLowerCase()} means for {companyLabel(m)}</div>
-            <ul className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">{model.implications.map((i) => <li key={i}>{i}</li>)}</ul>
+            <ul id="model-implications" className="mt-2 list-disc space-y-1 pl-4 leading-relaxed">{model.implications.map((i, idx) => <li key={i} className={cn(!showAllImpl && idx >= 3 && "hidden print:list-item")}>{i}</li>)}</ul>
+            {model.implications.length > 3 && (
+              <button type="button" aria-expanded={showAllImpl} aria-controls="model-implications" onClick={() => setShowAllImpl((v) => !v)}
+                className="mt-2 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:hidden">
+                {showAllImpl ? "Show less" : `Show all ${model.implications.length}`}
+              </button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -362,6 +380,13 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
 
 const RACI_CLS: Record<string, string> = { R: "bg-chart-3 text-white", A: "bg-primary text-primary-foreground", C: "bg-chart-2/40", I: "bg-muted text-muted-foreground" };
 
+const RACI_WHY: Record<string, string> = {
+  "Multiple A": "More than one role answers for this process. Keep exactly one A.",
+  "No A": "Nobody answers for this process. Mark one role as A.",
+  "No R": "Nobody does the work. Mark at least one role as R.",
+  "R is vacant": "Every role marked R has no holder yet. Fill a role or add a backup.",
+};
+
 function RaciTab() {
   const m = useModel();
   const cycle = useGov((s) => s.cycleRaci);
@@ -373,19 +398,34 @@ function RaciTab() {
     else edit((x) => removeProcessFrom(x, id));
   };
   const checks = useMemo(() => Object.fromEntries(m.processes.map((p) => [p.id, checkRaciRow(m, p.id)])), [m]);
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const problemCount = m.processes.filter((p) => checks[p.id]!.issues.length > 0).length;
+  const shown = onlyProblems ? m.processes.filter((p) => checks[p.id]!.issues.length > 0) : m.processes;
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-        <CardTitle className="text-sm">RACI matrix — click a cell to cycle R → A → C → I → blank</CardTitle>
-        <div className="flex items-center gap-1.5 text-[11px]">{(["R", "A", "C", "I"] as const).map((k) => <span key={k} className={cn("rounded px-1.5 py-0.5 font-mono", RACI_CLS[k])}>{k}</span>)}<span className="text-muted-foreground">Exactly one A and at least one filled R per process</span>
-          <Button size="sm" variant="outline" className="ml-2" onClick={() => edit((x) => { x.processes.push(newProcess()); })}><Plus className="h-4 w-4" />Add process</Button></div>
+      <CardHeader className="space-y-3 pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-sm">Who does what</CardTitle>
+          <Button size="sm" variant="outline" onClick={() => edit((x) => { x.processes.push(newProcess()); })}><Plus className="h-4 w-4" />Add process</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">R does the work, A answers for it, C is consulted, I is told. Each process needs exactly one A.</p>
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Legend">
+          {([["R", "Does the work"], ["A", "Answers for it"], ["C", "Consulted"], ["I", "Told"]] as const).map(([k, l]) => (
+            <span key={k} className="inline-flex items-center gap-1 rounded-full border bg-background py-0.5 pl-0.5 pr-2"><span className={cn("rounded-full px-1.5 font-mono", RACI_CLS[k])}>{k}</span>{l}</span>
+          ))}
+          <span className="text-muted-foreground">· Click a cell to change it.</span>
+        </div>
+        <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm", problemCount ? "border-destructive/30 bg-destructive/5" : "border-success/30 bg-success/5")}>
+          <span className="font-medium">{problemCount ? `${problemCount} process${problemCount === 1 ? " needs" : "es need"} attention` : "Every process is set up correctly"}</span>
+          {problemCount > 0 && <label className="flex items-center gap-2 text-xs print:hidden"><Switch checked={onlyProblems} onCheckedChange={setOnlyProblems} />Show only processes that need attention</label>}
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="text-xs">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 min-w-48 bg-card p-1 text-left font-medium">Process</th>
-              <th className="min-w-28 p-1 text-left font-medium">Validation</th>
+              <th className="min-w-20 p-1 text-left font-medium">Status</th>
               {m.roles.map((r) => (
                 <th key={r.id} className="h-36 w-9 p-0 align-bottom font-normal">
                   <div className={cn("mx-auto w-5 whitespace-nowrap [writing-mode:vertical-rl] rotate-180", isVacant(r) && "text-destructive")}>{r.name}{isVacant(r) && " (vacant)"}</div>
@@ -394,7 +434,7 @@ function RaciTab() {
             </tr>
           </thead>
           <tbody>
-            {m.processes.map((p) => {
+            {shown.map((p) => {
               const c = checks[p.id]!;
               return (
                 <tr key={p.id} className="border-t">
@@ -406,8 +446,21 @@ function RaciTab() {
                     <label className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
                   </td>
                   <td className="p-1">
-                    {c.issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge>
-                      : <div className="flex flex-col gap-0.5">{c.issues.map((i) => <Badge key={i} variant="destructive" className="w-fit text-[10px]">{i}</Badge>)}</div>}
+                    {c.issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : (
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button type="button" className="inline-flex flex-col items-start gap-0.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-left text-[10px] font-medium text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${c.issues.join(", ")} on ${p.name}. Why does it need attention?`}>
+                            {c.issues.map((i) => <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap"><span className="h-1.5 w-1.5 rounded-full bg-destructive" aria-hidden />{i}</span>)}
+                            <span className="font-normal underline underline-offset-2">Why?</span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-64 text-xs">
+                          <div className="mb-1 font-medium">{p.name}</div>
+                          <ul className="list-disc space-y-1 pl-4">{c.issues.map((i) => <li key={i}><span className="font-medium">{i}.</span> {RACI_WHY[i]}</li>)}</ul>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                    {c.issues.length > 0 && <span className="hidden text-[10px] text-destructive print:block">{c.issues.join("; ")}</span>}
                   </td>
                   {m.roles.map((r) => {
                     const v = m.raci[p.id]?.[r.id] ?? null;
