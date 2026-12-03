@@ -35,6 +35,7 @@ const MAPPING: Row[] = [
   { entity: "KPIs", count: (m) => m.kpis.length, collibra: "Insights / dashboard metrics", openmetadata: "Data Insights KPIs", purview: "OKRs + health management reports" },
   { entity: "Data quality issues", count: (m) => m.dqIssues.length, collibra: "Data Issue assets + issue workflow", openmetadata: "Incident Manager (test case incidents)", purview: "Data quality / health actions" },
   { entity: "DQ rules (with CDE tolerances)", count: (m) => m.dqRules.length, collibra: "Data quality rules / metrics linked to assets", openmetadata: "Test definitions and test cases", purview: "Data quality rules (Purview Data Quality)" },
+  { entity: "AI data rules", count: (m) => (m.aiRules ?? []).length, collibra: "AI use-case / policy assets linked to data assets", openmetadata: "Domain and asset tags plus custom AI-use properties", purview: "Sensitivity and AI governance policies" },
   { entity: "Maturity assessment", count: (m) => m.questions.length, collibra: "Assessments module (custom template)", openmetadata: "Custom properties (no native module)", purview: "Not native — keep in Governance OS" },
 ];
 
@@ -82,7 +83,7 @@ function ExportPage() {
             <div className="text-sm text-muted-foreground">Schema <span className="font-mono">{m.schemaVersion}</span> · model v{m.version} · {(json.length / 1024).toFixed(1)} KB</div>
             <div className="flex flex-wrap gap-1.5 text-xs">
               <Badge variant="outline">{m.bodies.length} bodies</Badge><Badge variant="outline">{m.roles.length} roles</Badge><Badge variant="outline">{m.processes.length} processes</Badge>
-              <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} runs</Badge>
+              <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{(m.aiRules ?? []).length} AI rules</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} runs</Badge>
             </div>
             <Button className="w-full" onClick={() => download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json)}><FileJson className="h-4 w-4" />Download JSON</Button>
           </CardContent>

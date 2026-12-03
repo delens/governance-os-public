@@ -1,4 +1,4 @@
-import type { AiPermission, AiRule, AiTool, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
+import type { AiPermission, AiRule, AiTool, Classification, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
 import { AI_TOOLS } from "../seed-ai-rules";
 import { getRole, needsPerson } from "./helpers";
 
@@ -189,6 +189,11 @@ export function daysSinceReview(r: AiRule, now = Date.now()): number | null {
 export function reviewOverdue(r: AiRule, now = Date.now()): boolean {
   const d = daysSinceReview(r, now);
   return d === null || d > REVIEW_DAYS;
+}
+
+/** Suggested sensitivity for a source that lives in a catalogue system. Personal data is never guessed. */
+export function sensitivityForClassification(c: Classification): DataSensitivity {
+  return c === "Restricted" ? "Confidential" : c;
 }
 
 /** The owner role is missing, deleted or has nobody in it. */

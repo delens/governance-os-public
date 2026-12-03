@@ -16,7 +16,7 @@ export interface BlueprintSection { id: string; title: string; md: string }
 export interface Blueprint { title: string; subtitle: string; sections: BlueprintSection[] }
 
 const table = (head: string[], rows: (string | number)[][]) =>
-  [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\|/g, "/")).join(" | ")} |`)].join("\n");
+  [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "/")).join(" | ")} |`)].join("\n");
 
 export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
   const ws = findWeaknesses(m, now);

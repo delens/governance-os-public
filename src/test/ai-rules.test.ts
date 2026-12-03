@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBlankModel, createSeed, upgradeModel } from "@/domain/seed";
-import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, importAiSources, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue, ruleNeedsDetails, today } from "@/domain/engine/ai-rules";
+import { AI_CONTROL, AI_KPI, addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, importAiSources, newAiRule, permissionCounts, removeAiRuleFrom, reviewOverdue, ruleNeedsDetails, sensitivityForClassification, today } from "@/domain/engine/ai-rules";
 import { kpiCurrent } from "@/domain/engine/metrics";
 import { roleReferences, removeRoleFrom } from "@/domain/engine/roles";
 import { removeSystemFrom } from "@/domain/engine/estate";
@@ -277,5 +277,20 @@ describe("ruleNeedsDetails (matrix toast nudge)", () => {
     expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Internal AI tools only", conditions: "Names removed" }))).toBe(false);
     expect(ruleNeedsDetails(m, base({ sensitivity: "Confidential", permission: "Internal AI tools only" }))).toBe(false);
     expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Not allowed", tools: "" }))).toBe(false);
+  });
+
+  it("keeps multi-line conditions on one table row in the blueprint", () => {
+    const m = createSeed();
+    m.aiRules = [rule({ source: "Shared mailboxes", conditions: "Remove names first.\nA person checks every output.\r\n\r\nNo | pipes" })];
+    const sec = buildBlueprint(m).sections.find((s) => s.title.startsWith("15."))!;
+    const row = sec.md.split("\n").find((l) => l.includes("Shared mailboxes"))!;
+    expect(row).toContain("Remove names first. A person checks every output. No / pipes");
+    expect(sec.md.split("\n").filter((l) => l.startsWith("|")).length).toBe(3);
+  });
+  it("suggests a sensitivity from a system's classification and never guesses personal data", () => {
+    expect(sensitivityForClassification("Public")).toBe("Public");
+    expect(sensitivityForClassification("Internal")).toBe("Internal");
+    expect(sensitivityForClassification("Confidential")).toBe("Confidential");
+    expect(sensitivityForClassification("Restricted")).toBe("Confidential");
   });
 });
