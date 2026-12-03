@@ -4,7 +4,7 @@ import { MISSIONS, areasForMission, type Mission } from "../missions";
 import { gapList, questionsInPlay } from "./maturity";
 import { getRole, isVacant, companyLabel } from "./helpers";
 import { activityPct } from "./practice";
-import { effectiveArtefact, artefactApprovedWithoutEvidence } from "./delivery";
+import { effectiveArtefact, artefactApprovedWithoutEvidence, isAwaitingReview } from "./delivery";
 
 const DAY = 86_400_000;
 
@@ -102,7 +102,7 @@ export function buildRoadmap(m: ModelState): RoadmapItem[] {
     for (const art of areas.flatMap((a) => a.artefacts)) {
       const st = effectiveArtefact(m, art.id);
       if (st === "Approved") continue;
-      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : artefactApprovedWithoutEvidence(m, art.id) ? "Add evidence for" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
+      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : artefactApprovedWithoutEvidence(m, art.id) ? "Add evidence for" : isAwaitingReview(m, art.id) ? "Review" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
     }
   }
   for (const g of gapList(m)) {
@@ -116,7 +116,7 @@ export function buildRoadmap(m: ModelState): RoadmapItem[] {
 
 export function policyMarkdown(m: ModelState, area: KnowledgeArea): string {
   const role = (id: string) => getRole(m, id)?.name ?? id;
-  const arts = area.artefacts.map((a) => `- **${a.name}** (${artefactApprovedWithoutEvidence(m, a.id) ? "Approved, evidence missing" : m.artefacts[a.id] ?? "Missing"}): ${a.purpose}`);
+  const arts = area.artefacts.map((a) => `- **${a.name}** (${artefactApprovedWithoutEvidence(m, a.id) ? "Approved, evidence missing" : isAwaitingReview(m, a.id) ? "Awaiting review" : m.artefacts[a.id] ?? "Missing"}): ${a.purpose}`);
   return [
     `### ${area.policy.title}`,
     `**Purpose.** ${area.goal}`,

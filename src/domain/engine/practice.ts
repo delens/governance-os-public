@@ -18,7 +18,7 @@ const WEIGHT: Record<ActivityStatus, number> = { not_started: 0, in_progress: 0.
 export function activityPct(m: ModelState, areaId?: string): number {
   const acts = !areaId ? PRACTICE_ACTIVITIES : (activitiesFor(areaId).length ? activitiesFor(areaId) : practicesForMission(areaId));
   if (!acts.length) return 0;
-  const sum = acts.reduce((a, x) => { const st = effectiveActivity(m, x.id); return a + (st === "done_unverified" ? WEIGHT.in_progress : WEIGHT[st]); }, 0);
+  const sum = acts.reduce((a, x) => { const st = effectiveActivity(m, x.id); return a + (st === "done_unverified" || st === "awaiting_review" ? WEIGHT.in_progress : WEIGHT[st]); }, 0);
   return Math.round((sum / acts.length) * 100);
 }
 
