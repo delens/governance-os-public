@@ -7,7 +7,7 @@ import { activityPct } from "@/domain/engine/practice";
 import { areaScores, missionCoverage } from "@/domain/engine/knowledge";
 import { kpiCurrent } from "@/domain/engine/metrics";
 import {
-  artefactApprovedWithoutEvidence, deliverFully, deliveryState, effectiveActivity, effectiveArtefact, isDelivered,
+  approveWithFirstReviewer, artefactApprovedWithoutEvidence, deliverFully, deliveryState, effectiveActivity, effectiveArtefact, isDelivered,
   recordOptions, requestActivityStatus, requestArtefactStatus, setCriterion, setEvidence, unverifiedCounts, validateEvidence,
 } from "@/domain/engine/delivery";
 import type { ModelState } from "@/domain/types";
@@ -122,6 +122,11 @@ describe("coverage counts only evidenced items", () => {
     const withEvidence = structuredClone(m);
     deliverFully(withEvidence, "dq-a1");
     deliverFully(withEvidence, "dq-rules");
+    // Full evidence puts it in front of a reviewer; it counts as done only once approved.
+    expect(effectiveActivity(withEvidence, "dq-a1")).toBe("awaiting_review");
+    withEvidence.roles.push({ id: "r-reviewer", name: "Head of Data Governance", bodyId: withEvidence.bodies[0]?.id ?? "b", holder: "Ana Ruiz", capacity: 50 });
+    expect(approveWithFirstReviewer(withEvidence, "dq-a1").ok).toBe(true);
+    expect(approveWithFirstReviewer(withEvidence, "dq-rules").ok).toBe(true);
     expect(effectiveActivity(withEvidence, "dq-a1")).toBe("done");
     expect(activityPct(withEvidence, "trust")).toBeGreaterThan(unverified);
     const dq = (x: ModelState) => areaScores(x).find((s) => s.area.id === "dq")!;

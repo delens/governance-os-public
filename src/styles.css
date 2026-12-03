@@ -187,4 +187,6 @@
   [data-slot="button"]:not(.print-keep-button), .print-hide { display: none !important; }
   table { break-inside: avoid; }
   tr { break-inside: avoid; }
+  .report-section > h2 { break-after: avoid; }
+  .report-section table { break-inside: auto; }
 }
