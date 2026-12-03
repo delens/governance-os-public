@@ -15,7 +15,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             <span className="text-sm font-semibold">Governance OS</span>
           </Link>
           <nav aria-label="Main navigation" className="col-span-2 grid grid-cols-3 items-center gap-1 sm:flex sm:gap-2">
-            <Button asChild variant="ghost" size="sm" className="h-10 px-2 sm:h-8 sm:px-3"><Link to="/overview">Open the demo</Link></Button>
+            <Button asChild variant="ghost" size="sm" className="h-10 px-2 sm:h-8 sm:px-3"><Link to="/about">About</Link></Button>
             <Button asChild variant="ghost" size="sm" className="h-10 px-2 sm:h-8 sm:px-3"><Link to="/try">Assess your company</Link></Button>
             {signedIn ? (
               <Button asChild size="sm" className="col-span-2 h-10 sm:h-8"><Link to="/overview">Open workspace</Link></Button>

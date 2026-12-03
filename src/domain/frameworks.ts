@@ -14,7 +14,7 @@ export const FRAMEWORKS: Record<string, FrameworkRef> = {
   "ai-act": {
     id: "ai-act",
     name: "EU AI Act",
-    blurb: "Regulation (EU) 2024/1689. Risk-based rules for AI systems (prohibited, high-risk, limited / transparency, minimal). Provider and deployer duties, AI literacy since 2 February 2025, GPAI rules since 2 August 2025. Most high-risk duties were later deferred to 2027–2028. See the primer on AI data rules.",
+    blurb: "Regulation (EU) 2024/1689. Risk-based rules for AI systems (prohibited, high-risk, limited / transparency, minimal). Provider and deployer duties. Prohibitions and AI literacy since 2 February 2025, general-purpose AI rules since 2 August 2025, transparency duties and enforcement since 2 August 2026. High-risk duties apply from 2 December 2027 (Annex III uses) and 2 August 2028 (AI in regulated products), as amended by Regulation (EU) 2026/1744. See the primer on AI data rules.",
     href: "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
   },
   gdpr: {

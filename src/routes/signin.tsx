@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/gov/PublicShell";
 import { showProUi } from "@/lib/cloud/plans";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authRedirectTo, getSupabase } from "@/lib/cloud/client";
+import { isCompleteEmailOtp, verifyEmailOtpCode } from "@/lib/cloud/email-otp";
 import {
   friendlyAuthError,
   loadAuthProviders,
@@ -19,7 +20,9 @@ export const Route = createFileRoute("/signin")({
 });
 
 function SignIn() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +49,18 @@ function SignIn() {
     });
     setBusy(null);
     if (err) setError(friendlyAuthError(err));
-    else setSent(true);
+    else { setSent(true); setOtp(""); }
+  };
+
+  const onOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!sb) { setError("Sign-in is not configured in this build."); return; }
+    setBusy("otp");
+    const result = await verifyEmailOtpCode(sb.auth, email.trim(), otp);
+    setBusy(null);
+    if (!result.ok) setError(friendlyAuthError(result.error));
+    else await navigate({ to: "/overview" });
   };
 
   const onSocial = async (provider: SocialProvider) => {
@@ -68,7 +82,7 @@ function SignIn() {
       <div className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-3xl font-semibold tracking-tight">Sign in or create an account</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          There is no password. Continue with an account you already have, or get a one-time link by email. The first time you sign in, your account is created for you.
+          {socialOn.length > 0 ? "There is no password. Continue with an account you already have, or get a sign-in link and a 6-digit code by email." : "There is no password. Enter your work email and we send you a sign-in link and a 6-digit code."} The first time you sign in, your account is created for you.
         </p>
         <div className="mt-4 rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
           <span className="font-medium text-foreground">Demo or account?</span>{" "}
@@ -100,13 +114,40 @@ function SignIn() {
             ) : null}
             {providers.email ? (
               sent ? (
-                <p className="rounded-lg border bg-muted/40 p-4 text-sm">
-                  Check {email} for a sign-in link. Open it in this same browser — not in a phone mail app or on a different device. You can close this tab after you open it.
-                </p>
+                <div className="space-y-4">
+                  <p className="rounded-lg border bg-muted/40 p-4 text-sm">
+                    Check {email} for a sign-in link. Open it in this same browser — not in a phone mail app or on a different device. You can close this tab after you open it, or enter the 6-digit code from the email below.
+                  </p>
+                  <form className="space-y-3" onSubmit={(e) => void onOtp(e)}>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={8}
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value)}
+                      placeholder="6-digit code"
+                      aria-label="6-digit sign-in code"
+                    />
+                    <Button type="submit" className="w-full" disabled={busy !== null || !isCompleteEmailOtp(otp)}>
+                      {busy === "otp" ? "Signing in…" : "Sign in with the code"}
+                    </Button>
+                  </form>
+                  <p className="text-sm">
+                    <button
+                      type="button"
+                      className="underline underline-offset-2"
+                      disabled={busy !== null}
+                      onClick={() => { setSent(false); setOtp(""); setError(null); }}
+                    >
+                      Request a new link
+                    </button>
+                  </p>
+                </div>
               ) : (
                 <form className="space-y-3" onSubmit={(e) => void onMagic(e)}>
                   <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" aria-label="Email" autoComplete="email" />
-                  <Button type="submit" className="w-full" disabled={busy !== null}>{busy === "email" ? "Sending…" : "Email me a link"}</Button>
+                  <Button type="submit" className="w-full" disabled={busy !== null}>{busy === "email" ? "Sending…" : "Email me a sign-in link"}</Button>
                 </form>
               )
             ) : null}
