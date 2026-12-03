@@ -420,7 +420,8 @@ function RaciTab() {
           {problemCount > 0 && <label className="flex items-center gap-2 text-xs print:hidden"><Switch checked={onlyProblems} onCheckedChange={setOnlyProblems} />Show only processes that need attention</label>}
         </div>
       </CardHeader>
-      <CardContent className="overflow-x-auto">
+      <CardContent>
+        <div className="relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:overflow-visible" role="region" aria-label="RACI matrix" tabIndex={0}>
         <table className="text-xs">
           <thead>
             <tr>
@@ -476,6 +477,7 @@ function RaciTab() {
             })}
           </tbody>
         </table>
+        </div>
       </CardContent>
       <AlertDialog open={blockedProc !== null} onOpenChange={(v) => { if (!v) setBlockedProc(null); }}>
         <AlertDialogContent>

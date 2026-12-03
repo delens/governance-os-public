@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Bot, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bot, Check, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, FieldError, FieldHelp } from "@/components/gov/help";
 import { AiActPrimer } from "@/components/gov/AiActPrimer";
@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, newAiRule, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
+import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, newAiRule, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
 import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
 import { cn } from "@/lib/utils";
@@ -89,7 +89,7 @@ function AiRulesPage() {
 
       {rules.length === 0 ? (
         <EmptyState title="No AI data rules yet" body="Start with the places where people already want to use AI, such as shared mailboxes, customer records or contracts. For each one, say who owns it and what AI tools may do with it."
-          action={<Button onClick={openNew}><Plus className="h-4 w-4" />Add the first source</Button>} />
+          action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={openNew}><Plus className="h-4 w-4" />Add the first source</Button><Button variant="outline" onClick={() => setImportOpen(true)}><ListPlus className="h-4 w-4" />Import a list</Button></div>} />
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -155,7 +155,7 @@ function AiRulesPage() {
                 {gaps.map((g) => (
                   <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2.5 text-sm">
                     <SevBadge s={g.severity} />
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-[12rem] flex-1">
                       <div className="font-medium">{g.source}: <span className="font-normal">{g.title}</span></div>
                       <div className="text-xs text-muted-foreground">{g.fix}</div>
                     </div>
@@ -300,11 +300,18 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Linked system (optional)</Label>
-              <Select value={r.systemId ?? "__none"} onValueChange={(v) => { const sys = m.systems.find((s) => s.id === v); set({ systemId: v === "__none" ? null : v, ...(sys && (!r.source.trim() || r.source === "New source") ? { source: sys.name } : {}) }); }}>
+              <Select value={r.systemId ?? "__none"} onValueChange={(v) => {
+                const sys = m.systems.find((s) => s.id === v);
+                set({
+                  systemId: v === "__none" ? null : v,
+                  ...(sys && (!r.source.trim() || r.source === "New source") ? { source: sys.name } : {}),
+                  ...(sys && draft.isNew && r.sensitivity === "Internal" ? { sensitivity: sensitivityForClassification(sys.classification) } : {}),
+                });
+              }}>
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="__none">— none —</SelectItem>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
               </Select>
-              <FieldHelp>Link to a system in the catalogue when this source lives there.</FieldHelp>
+              <FieldHelp>Link to a system in the catalogue when this source lives there. A new rule takes its sensitivity from the system (Personal data is never guessed).</FieldHelp>
               <FieldError>{err("systemId")}</FieldError>
             </div>
             <div className="space-y-1">
@@ -396,10 +403,10 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
             <div className="space-y-1">
               <Label htmlFor="ar-rev">Last reviewed</Label>
               <div className="flex items-center gap-2">
-                <Input id="ar-rev" type="date" value={r.reviewed ?? ""} onChange={(e) => set({ reviewed: e.target.value || null })} className="h-9" />
+                <Input id="ar-rev" type="date" max={new Date().toISOString().slice(0, 10)} value={r.reviewed ?? ""} onChange={(e) => set({ reviewed: e.target.value || null })} className="h-9" />
                 <Button type="button" size="sm" variant="outline" onClick={() => set({ reviewed: new Date().toISOString().slice(0, 10) })}>Today</Button>
               </div>
-              <p className={cn("text-[11px]", reviewOverdue(r) ? "text-destructive" : "text-muted-foreground")}>{d === null ? "Never reviewed." : reviewOverdue(r) ? `${d} days ago. Reviews are due every ${REVIEW_DAYS} days.` : `${d} days ago.`}</p>
+              <p className={cn("text-[11px]", reviewOverdue(r) ? "text-destructive" : "text-muted-foreground")}>{d === null ? "Never reviewed." : d < 0 ? "That date is in the future." : reviewOverdue(r) ? `${d} days ago. Reviews are due every ${REVIEW_DAYS} days.` : `${d} days ago.`}</p>
               <FieldError>{err("reviewed")}</FieldError>
             </div>
           </div>

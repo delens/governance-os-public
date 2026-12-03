@@ -242,7 +242,7 @@ function ControlsTab() {
                     <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
+                <TableCell><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} className={!missionForControl(c) ? "border-warning" : undefined} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
                 <TableCell><OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete control", onClick: () => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); }), destructive: true }]} /></TableCell>
               </TableRow>
             ))}
@@ -300,7 +300,7 @@ function KpisTab() {
               <TableRow key={k.id}>
                 <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
                 <TableCell><CommitInput className="min-w-40 font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></TableCell>
-                <TableCell><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
+                <TableCell><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!missionForKpi(k) ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
                 <TableCell className="text-xs text-muted-foreground">{k.formula}</TableCell>
                 <TableCell className="font-mono text-sm">
                   {k.metric ? <>{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></>
