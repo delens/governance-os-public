@@ -76,6 +76,9 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `src/domain/engine/simulation.ts` — stress-test runs
 - `src/domain/engine/blueprint.ts` — blueprint document
 - `src/domain/engine/knowledge.ts` and `practice.ts` — coverage and practice logic (use effective statuses from `delivery.ts`)
+- `src/domain/engine/delivery.ts` — evidence checks and the review step (awaiting review, approve, send back)
+- `src/domain/engine/report.ts` — steering committee report data (rendered by `src/routes/report.tsx`)
+- `src/domain/engine/model-file.ts` — Save to file / Open from file validation and migration
 - `src/test/governance.test.ts` — wording and level-name guards, among other checks
 
 ## Tests
@@ -101,12 +104,21 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `landing.test.tsx` (demo-first landing, three-question quick set, page-guide references, AI-rule validation)
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
+- `weakpoints.test.ts` (evidence review, review migration, model files, steering committee report, About wiring)
 
-206 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+222 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Evidence review, report, model file and About page (3 December)
+1. **Evidence review** — a practice marked Done (or an output marked Approved) with every point ticked and all evidence linked now shows **Awaiting review**. A reviewer, who must be a named person other than the item's owner role and not the same person, approves it or sends it back with a short note (5–200 characters). Coverage counts an item as fully done only after approval; awaiting items count as in progress (outputs as drafts). Changing evidence after approval sends the item back to review. Missions shows an "Awaiting review" queue; Start here shows a "Needs attention" line with counts of items awaiting review, sent back, or marked done without evidence. Only role ids, a date and the note are stored (`ItemDelivery.review`).
+2. **Migration** — `upgradeModel` keeps review records well-formed and sorts out items saved before review existed: Done without full evidence stays "Done – evidence missing"; with full evidence it becomes Awaiting review. In the Halvard demo, items the demo itself shows as delivered keep an approval, except two left in the queue to show the flow.
+3. **Steering committee report** (`/report`, sidebar → Plan → Report, and the ⋯ menu) — company, maturity and coverage summary, mission table, top gaps, owners and vacancies, open data quality issues, AI usage rules with EU AI Act risk band and logging, open decisions and the next 90 days. Print CSS plus the browser's Save as PDF; no extra libraries, no runtime AI.
+4. **Model as a file** — the ⋯ menu has **Save to file** and **Open from file…** ("Keep a copy or move it to another computer, no account needed"). Opening validates the file (JSON, required collections, 5 MB limit, refuses newer schema majors), unwraps blueprint downloads, and runs `upgradeModel`. Older files without `kind` whose company is not Halvard Group open as own models, so they never receive demo records. Viewers of a shared cloud workspace cannot open a file over it.
+5. **About** (`/about`, public) — what it does, who it is for, what is free now, Pro later without prices, and the regulations and standards referenced. Linked from the sidebar, the ⋯ menu and the public footer.
+6. **Tests** — 222 in total (16 new in `weakpoints.test.ts`; `delivery`, `knowledge` and `practice` tests now approve items after delivering them).
 
 This snapshot simplifies four dense areas (Start here gap list, organisation-model cards, RACI matrix, catalogue tables) and completes the magic-link sign-in fix. It sits on top of the plain guide and evidence check on every mission item (GO-13), the earlier unlock of every page (Pro is hidden while a flag is off), a cloud-workspace save fix, and the realistic starter roles and calmer interface, the demo-first landing, primers and structured inputs, the 2 December diagnostic on-ramp, earlier Lovable passes, and the earlier reviews.
 
