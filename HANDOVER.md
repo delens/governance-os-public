@@ -105,14 +105,25 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `owners.test.ts` (starter role pack, migration offer, add/assign/mark vacant)
 - `owner-picker.test.tsx` (grouped owner dropdown and add-a-role)
 - `weakpoints.test.ts` (evidence review, review migration, model files, steering committee report, About wiring)
+- `review-round2.test.ts` (folded Start here, Review groups, Blueprint sections, roadmap and report caps, phone header)
 - `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
 - `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
 
-238 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+247 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Review round 2: less to read on the busiest pages (3 December, night)
+1. **Start here** shows only the top: biggest gap, five figures, Needs attention, the three steps and the checklist. Mission coverage, weaknesses, measures, stress-test runs and AI data rules sit behind "Show the full dashboard" (page height on a phone roughly halved).
+2. **Review** lists five weaknesses per severity with "Show all"; the category filters are real buttons (`aria-pressed`). Per-row buttons are secondary ("Open" and "Apply fix"), so "Apply all simple fixes" is the one primary action.
+3. **Blueprint** opens the first section; the rest open on demand or with "Open all sections". Printing still includes every section. Print / PDF is the primary button.
+4. **Roadmap** shows six items per phase with "Show all"; printing includes everything.
+5. **Steering committee report**: the 90-day list shows two actions per period (`previewByPeriod`) with "Show all"; the company name is a sub-heading, so the page has one `h1`.
+6. **Phones**: "Try the demo" sits next to the logo instead of alone on a second row; the way back from `/try` looks like a link.
+7. **Still open**: an unknown URL logs React #418 on the static host. The prerendered shell contains TanStack's scroll-restoration script, which the client 404 tree does not render. Not fixed tonight; it needs a router-level change or a prerendered 404 page.
+8. **Tests**: 247 in total (9 new in `review-round2.test.ts`).
 
 ### Sign-in code and review round 1 (3 December, late evening)
 1. **6-digit sign-in code** — the sign-in email now carries a code as well as the link. After "Email me a sign-in link", the page offers a code field, so people who open the email on another device or in a phone mail app can still sign in (`src/lib/cloud/email-otp.ts`; tries the `email`, `signup` and `magiclink` code types in turn). A type-only follow-up keeps `tsc` green under `exactOptionalPropertyTypes`.
