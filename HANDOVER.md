@@ -111,12 +111,24 @@ Saved models use schema **`govos/3.0`**. On load, older schemas are upgraded and
 - `round1.test.ts` (AI Act dates, page titles, sign-in wording, phone layout guards, accessible labels)
 - `src/lib/cloud/email-otp.test.ts` (6-digit email code: normalising, completeness, trying the code types in order)
 - `e2e-findings.test.ts` (end-to-end walk findings: fresh own model, Start here text, report review claims)
+- `overnight-r1-dq.test.ts` (data quality levels, business vs technical rules, roll-up, migration, outputs, completed example)
+- `overnight-r1-review.test.ts` (rule delete cleans issue references, rule ids, quick diagnostic copy, escalation duration)
 
-280 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
+305 tests in total at this snapshot (includes `auth-callback.test.ts` and `providers.test.ts` for the magic-link sign-in fix).
 
 Please keep them green if you propose code changes.
 
 ## Changes since last review
+
+### Overnight round 1: data quality levels, business vs technical rules, completed example (4 December, 00:30 CET)
+1. **Levels per rule and per CDE**: each quality rule has a target, an acceptable level and a minimum (default 99 / 97.5 / 95). Green at or above acceptable ("On target" at or above target), amber below acceptable, red below the minimum. A CDE link can carry its own target and acceptable level; its minimum is the existing tolerance. Engine: `bandStatus`, `linkBands`, `bandSummary` in `engine/dq.ts`.
+2. **Business vs technical rules**: `DQRule.kind`. Business rules are in business language with a business owner. Technical rules name the business rule they implement, the system, the field, the expression and a technical owner. The business result is the weakest technical result (`rollup`, `effectivePassRate`); breaches, the scorecard and the report use it.
+3. **Migration**: `normalizeDqRules` (called from `upgradeModel`) turns saved rules into business rules with levels derived from their minimum and the first CDE's owner; a saved demo also gets the demo's technical rules, an own model never does.
+4. **Halvard demo**: 14 business rules and 10 technical rules (ERP, CRM, pipelines, warehouse); figures and breaches unchanged; Net Revenue has its own levels.
+5. **Where it shows**: new rule library (`components/gov/DqRules.tsx`, Business / Technical views), quality scorecard, issue panel, report section 4 "Data quality", blueprint section 7, export mapping (separate rows), Review checks for gaps in the split, mission guides and glossary. ISO 8000-8 is cited for stating the scale and for syntactic / semantic / pragmatic quality.
+6. **Load a fully completed example**: a button on Start here loads "Nordvik Components" (`domain/examples/nordvik.ts`, loaded on demand), with every section filled in and all rules green.
+7. **Fixes from an external code review**: an escalation in Stress-test no longer shortens the work; deleting a rule removes it from DQ issues and unlinks its technical rules; collision-free rule ids; the quick diagnostic copy says three situations.
+8. **Tests**: `overnight-r1-dq.test.ts`, `overnight-r1-review.test.ts`.
 
 ### Baseline 4 December: end-to-end walk findings (4 December, 00:30 CET)
 This snapshot is the frozen "before" point for the overnight improvement rounds (branch `baseline-2026-12-04`).
