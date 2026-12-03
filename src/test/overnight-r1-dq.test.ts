@@ -50,9 +50,9 @@ describe("threshold bands", () => {
 
 describe("business and technical rules in the Halvard demo", () => {
   const m = createSeed();
-  it("has 14 business rules with a business owner and 10 technical rules", () => {
-    expect(businessRules(m)).toHaveLength(14);
-    expect(technicalRules(m)).toHaveLength(10);
+  it("has 16 business rules with a business owner and 12 technical rules", () => {
+    expect(businessRules(m)).toHaveLength(16);
+    expect(technicalRules(m)).toHaveLength(12);
     for (const r of businessRules(m)) expect(m.roles.some((x) => x.id === r.ownerRoleId), r.id).toBe(true);
     for (const t of technicalRules(m)) {
       expect(t.links).toEqual([]);
@@ -77,13 +77,13 @@ describe("business and technical rules in the Halvard demo", () => {
   });
   it("keeps the demo figures: rolled-up results equal the stored business results", () => {
     for (const r of businessRules(m)) if (technicalRulesFor(m, r.id).length) expect(effectivePassRate(m, r), r.id).toBe(r.passRate);
-    expect(ruleBreaches(m).map((b) => b.rule.id).sort()).toEqual(["data_on_time", "party_on_master"]);
+    expect(ruleBreaches(m).map((b) => b.rule.id).sort()).toEqual(["data_on_time", "leadtime_unit_valid", "party_on_master", "price_populated"]);
   });
   it("shows a mix of green, amber and red", () => {
     const s = bandSummary(m);
     expect(s.green).toBeGreaterThan(0);
     expect(s.amber).toBeGreaterThan(0);
-    expect(s.red).toBe(2);
+    expect(s.red).toBe(4);
     expect(s.total).toBe(s.green + s.amber + s.red);
   });
   it("drives a technical change through to the business result and the breaches", () => {
@@ -128,10 +128,12 @@ describe("migration of saved models", () => {
   });
   it("turns a saved demo's rules into business rules with bands and owners and adds the demo technical rules", () => {
     const seed = createSeed();
-    const old = { ...seed, schemaVersion: SCHEMA_VERSION, dqRules: legacyRules(seed) } as unknown as ModelState;
+    // A demo saved before round 2: no registers and no price / lead-time rules yet.
+    const { masterEntities: _me, codeLists: _cl, processingActivities: _pa, ...before } = seed;
+    const old = { ...before, schemaVersion: SCHEMA_VERSION, dqRules: legacyRules(seed).filter((r) => r.id !== "price_populated" && r.id !== "leadtime_unit_valid") } as unknown as ModelState;
     const up = upgradeModel(old);
-    expect(businessRules(up)).toHaveLength(14);
-    expect(technicalRules(up)).toHaveLength(10);
+    expect(businessRules(up)).toHaveLength(16);
+    expect(technicalRules(up)).toHaveLength(12);
     const grade = up.dqRules.find((r) => r.id === "grade_domain")!;
     expect([grade.target, grade.acceptable, grade.threshold]).toEqual([99, 98.5, 98]);
     expect(grade.ownerRoleId).toBe("r-sales-owner");
@@ -163,9 +165,9 @@ describe("outputs", () => {
   });
   it("the report shows green / amber / red and lists results below acceptable, red first", () => {
     const r = buildReport(m);
-    expect(r.dq.business).toBe(14);
-    expect(r.dq.technical).toBe(10);
-    expect(r.dq.red).toBe(2);
+    expect(r.dq.business).toBe(16);
+    expect(r.dq.technical).toBe(12);
+    expect(r.dq.red).toBe(4);
     expect(r.dq.belowAcceptable[0]!.status).toBe("red");
     expect(src("routes/report.tsx")).toContain("r.dq.belowAcceptable");
   });

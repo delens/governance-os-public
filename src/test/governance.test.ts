@@ -35,10 +35,11 @@ describe("diagnostic", () => {
 
 describe("DQ rule library", () => {
   const m = createSeed();
-  it("holds the 14 business rules, each linked to a CDE with a tolerance", () => {
+  it("holds the 16 business rules, each linked to a CDE with a tolerance", () => {
     expect(m.dqRules.filter((r) => r.kind === "business").map((r) => r.id)).toEqual([
       "record_id_populated", "record_id_unique", "amount_populated", "amount_non_negative", "amount_outlier", "currency_populated", "currency_domain",
       "grade_populated", "grade_domain", "legal_entity_domain", "product_domain", "party_on_master", "data_on_time", "as_of_date_populated",
+      "price_populated", "leadtime_unit_valid",
     ]);
     for (const r of m.dqRules.filter((x) => x.kind === "business")) {
       expect(DQ_DIMENSIONS).toContain(r.dimension);
@@ -88,8 +89,12 @@ describe("data controls", () => {
     expect(kpiCurrent(m, k)).toBe(Math.round(((m.cdes.length - cdesWithoutRule(m).length) / m.cdes.length) * 100));
   });
   it("ownership consistency flags the governance office acting as owner and a cross-domain steward", () => {
-    const fs = ownershipFindings(m);
-    expect(fs.some((f) => f.key.startsWith("owner-body|r-hodg") && f.cdeIds.length === 3)).toBe(true);
+    // The demo no longer has the governance office owning business CDEs; set one up.
+    const x = structuredClone(m);
+    for (const id of ["cde-po", "cde-safety"]) x.cdes.find((c) => c.id === id)!.ownerRoleId = "r-hodg";
+    const fs = ownershipFindings(x);
+    expect(ownershipFindings(m).some((f) => f.key.startsWith("owner-body|r-hodg"))).toBe(false);
+    expect(fs.some((f) => f.key.startsWith("owner-body|r-hodg") && f.cdeIds.length === 2)).toBe(true);
     expect(fs.some((f) => f.key.startsWith("steward-domain|r-fin-steward|Customer"))).toBe(true);
   });
   it("bias screen flags a ratio below 0.8 and passes 0.92", () => {
@@ -127,8 +132,8 @@ describe("upgrade of models saved by older versions", () => {
     const up = upgradeModel(old as unknown as ModelState);
     expect(up.answers["d-dispute"]).toBe(5);
     expect(up.targets["Legacy domain"]).toBeUndefined();
-    expect(up.dqRules.filter((r) => r.kind === "business")).toHaveLength(14);
-    expect(up.cdes).toHaveLength(25);
+    expect(up.dqRules.filter((r) => r.kind === "business")).toHaveLength(16);
+    expect(up.cdes).toHaveLength(30);
     expect(up.schemaVersion).toBe("govos/3.0");
     expect(up.ethicsReviews.length).toBeGreaterThan(0);
     expect(up.terms.length).toBeGreaterThan(10);
