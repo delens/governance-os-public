@@ -73,7 +73,7 @@ function TryDiagnostic() {
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Open a situation and pick the option that matches today. Options run from <span className="font-medium text-foreground">Ad hoc</span> (improvised) to <span className="font-medium text-foreground">Leading</span> (improved on purpose). Notes are optional.
         </p>
-        <p className="mt-3 text-sm"><Link to="/overview" className="font-medium text-foreground underline-offset-2 hover:underline">Back to the Halvard Group demo</Link></p>
+        <p className="mt-3 text-sm"><Link to="/overview" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80"><span aria-hidden="true">←</span>Back to the Halvard Group demo</Link></p>
         <p className="mt-3 text-sm text-muted-foreground">{progress} answered</p>
 
         <ol className="mt-6 grid gap-2">

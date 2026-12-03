@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { companyLabel, fileSlug } from "@/domain/engine/helpers";
 import { useModel } from "@/store/model";
+import { cn } from "@/lib/utils";
 import { buildRoadmap, PHASES, policyLibraryMarkdown, type RoadmapItem } from "@/domain/engine/knowledge";
 import { horizonLabel, ninetyDayPlan } from "@/domain/engine/diagnostic";
 import { MISSIONS } from "@/domain/missions";
@@ -40,7 +41,7 @@ function Roadmap() {
   const lib = useMemo(() => policyLibraryMarkdown(m, areas), [m, areas]);
   return (
     <div className="space-y-4">
-      <PageHeader title="Roadmap & policies" desc="A phased plan generated from maturity gaps, missing or draft outputs and vacant accountable roles, and a policy & standards library generated from the mission policy templates and your roles. Both update live as the model changes."
+      <PageHeader title="Roadmap & policies" desc="A 90-day plan and a twelve-month roadmap built from your gaps, plus a policy library written for your roles. Both update as the model changes."
         actions={<Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Print</Button>} />
       <Tabs defaultValue="roadmap">
         <TabsList className="print:hidden"><TabsTrigger value="roadmap">Roadmap</TabsTrigger><TabsTrigger value="policies">Policy library</TabsTrigger></TabsList>
@@ -71,16 +72,9 @@ function Roadmap() {
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Twelve-month roadmap</h3><Button variant="outline" size="sm" onClick={() => download(`${fileSlug(m)}-roadmap-v${m.version}.md`, roadmapMarkdown(items, (id) => roleLabel(m, id), companyLabel(m)), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button></div>
           {items.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Nothing to plan: every target is met and all outputs are approved.</CardContent></Card> : (
             <div className="grid gap-3 lg:grid-cols-3">
-              {PHASES.map((p) => { const its = items.filter((i) => i.phase === p); return (
-                <Card key={p}><CardHeader className="pb-2"><CardTitle className="text-sm">{p} <span className="font-mono text-xs text-muted-foreground">({its.length})</span></CardTitle></CardHeader>
-                  <CardContent className="space-y-2">{its.length === 0 ? <p className="text-xs text-muted-foreground">No items.</p> : its.map((i) => (
-                    <div key={i.id} className="rounded border p-2">
-                      <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-[10px]">{i.area}</Badge><Badge variant="outline" className="text-[10px]">{KIND[i.kind]}</Badge><span className="ml-auto font-mono text-[10px] text-muted-foreground">effort {i.effort}</span></div>
-                      <div className="mt-1 text-sm font-medium">{i.title}</div>
-                      <div className="text-xs text-muted-foreground">{i.why}</div>
-                      <div className="mt-1 text-xs">Owner: {roleLabel(m, i.ownerRoleId)}</div>
-                    </div>
-                  ))}</CardContent></Card>); })}
+              {PHASES.map((p) => (
+                <PhaseCard key={p} phase={p} items={items.filter((i) => i.phase === p)} ownerLabel={(id) => roleLabel(m, id)} />
+              ))}
             </div>
           )}
         </TabsContent>
@@ -97,5 +91,32 @@ function Roadmap() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** Items shown per phase before "Show all"; printing always includes every item. */
+const PHASE_PREVIEW = 6;
+
+function PhaseCard({ phase, items, ownerLabel }: { phase: string; items: RoadmapItem[]; ownerLabel: (id: string | null) => string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-sm">{phase} <span className="font-mono text-xs text-muted-foreground">({items.length})</span></CardTitle></CardHeader>
+      <CardContent className="space-y-2">
+        {items.length === 0 ? <p className="text-xs text-muted-foreground">No items.</p> : items.map((i, n) => (
+          <div key={i.id} className={cn("rounded border p-2", !open && n >= PHASE_PREVIEW && "hidden print:block")}>
+            <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-[10px]">{i.area}</Badge><Badge variant="outline" className="text-[10px]">{KIND[i.kind]}</Badge><span className="ml-auto font-mono text-[10px] text-muted-foreground">effort {i.effort}</span></div>
+            <div className="mt-1 text-sm font-medium">{i.title}</div>
+            <div className="text-xs text-muted-foreground">{i.why}</div>
+            <div className="mt-1 text-xs">Owner: {ownerLabel(i.ownerRoleId)}</div>
+          </div>
+        ))}
+        {items.length > PHASE_PREVIEW && (
+          <Button type="button" variant="link" size="sm" className="h-auto px-0 print:hidden" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? "Show fewer" : `Show all ${items.length}`}
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }

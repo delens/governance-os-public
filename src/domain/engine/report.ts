@@ -30,6 +30,8 @@ export interface ReportData {
   aiRules: { source: string; permission: string; risk: string; logged: boolean; tools: string; owner: string; review: string }[];
   decisions: { what: string; who: string }[];
   next90: { when: string; title: string; why: string }[];
+  /** At most NEXT90_PER_PERIOD items per period, in plan order: what the committee sees by default. */
+  next90Preview: { when: string; title: string; why: string }[];
 }
 
 export function buildReport(m: ModelState, now = Date.now()): ReportData {
@@ -94,5 +96,18 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     aiRules,
     decisions: decisions.slice(0, 12),
     next90,
+    next90Preview: previewByPeriod(next90, NEXT90_PER_PERIOD),
   };
+}
+
+export const NEXT90_PER_PERIOD = 2;
+
+/** Keep the first `perPeriod` items of each period ("First 30 days", …), preserving order. */
+export function previewByPeriod<T extends { when: string }>(items: T[], perPeriod: number): T[] {
+  const seen = new Map<string, number>();
+  return items.filter((x) => {
+    const n = seen.get(x.when) ?? 0;
+    seen.set(x.when, n + 1);
+    return n < perPeriod;
+  });
 }

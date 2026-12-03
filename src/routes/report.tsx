@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/report")({
 
 const SEV: Record<Severity, string> = { critical: "text-destructive", high: "text-destructive", medium: "text-warning-foreground", low: "text-muted-foreground" };
 
-function Section({ n, title, children, note }: { n: number; title: string; children: ReactNode; note?: string }) {
+function Section({ n, title, children, note }: { n: number; title: string; children: ReactNode; note?: string | undefined }) {
   return (
     <section className="report-section mt-8 break-inside-avoid-page">
       <h2 className="border-b pb-1 text-base font-semibold">{n}. {title}</h2>
@@ -56,6 +56,8 @@ function ReportPage() {
   const m = useModel();
   const r = useMemo(() => buildReport(m), [m]);
   const s = r.summary;
+  const [fullPlan, setFullPlan] = useState(false);
+  const planCapped = r.next90.length > r.next90Preview.length;
   return (
     <div className="mx-auto max-w-4xl">
       <div className="print:hidden">
@@ -65,7 +67,7 @@ function ReportPage() {
       <article className="report rounded-lg border bg-background p-6 sm:p-10 print:border-0 print:p-0" data-testid="report">
         <header>
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Data governance · steering committee report</p>
-          <h1 className="mt-1 text-2xl font-semibold">{r.company}</h1>
+          <h2 className="mt-1 text-2xl font-semibold">{r.company}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{r.office} · {r.date} · model version {r.modelVersion}{r.kind === "demo" ? " · demo company, made up" : ""}</p>
         </header>
 
@@ -101,8 +103,13 @@ function ReportPage() {
           <T head={["Decision", "Who"]} empty="Nothing waiting for a decision." rows={r.decisions.map((d) => [d.what, d.who])} />
         </Section>
 
-        <Section n={7} title="Next 90 days">
-          <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={r.next90.map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
+        <Section n={7} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
+          <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
+          {planCapped && (
+            <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 print:hidden" aria-expanded={fullPlan} onClick={() => setFullPlan((v) => !v)}>
+              {fullPlan ? "Show the short list" : `Show all ${r.next90.length}`}
+            </Button>
+          )}
         </Section>
 
         <footer className="mt-10 border-t pt-3 text-[11px] text-muted-foreground">Prepared with Governance OS from the operating model on {r.date}. Figures come from fixed rules in the model, not from an AI. References to the EU AI Act, GDPR and ISO standards are guidance, not legal advice.</footer>
