@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MISSIONS } from "@/domain/missions";
 import { horizonLabel, ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
-import { missionScores, overallMaturity } from "@/domain/engine/maturity";
+import { assessedMissionIds, missionScores, overallMaturity } from "@/domain/engine/maturity";
 import { maturityLevel } from "@/domain/practice";
 import type { ModelState } from "@/domain/types";
 
@@ -16,13 +16,14 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
   const plan = ninetyDayPlan(model);
   const overall = overallMaturity(model);
   const level = maturityLevel(overall);
+  const assessed = assessedMissionIds(model).length;
 
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-1">
           <CardTitle className="flex items-center justify-between text-sm">Practice across missions <span className="font-mono">{overall} / 5</span></CardTitle>
-          <CardDescription className="text-xs">{level.name} — {level.criteria}</CardDescription>
+          <CardDescription className="text-xs">{level.name} — {level.criteria}{assessed < MISSIONS.length && <span data-testid="assessed-note"> Based on the {assessed} of {MISSIONS.length} missions you answered; the others show 0 until you assess them.</span>}</CardDescription>
         </CardHeader>
         <CardContent><MaturityRadar data={scores} height={240} /></CardContent>
       </Card>

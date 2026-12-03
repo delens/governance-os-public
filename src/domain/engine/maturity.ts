@@ -29,8 +29,15 @@ export function missionScores(m: ModelState): DomainScore[] {
   });
 }
 
+/** Missions with at least one question in play; the quick diagnostic covers only three. */
+export function assessedMissionIds(m: ModelState): string[] {
+  const qs = questionsInPlay(m);
+  return MISSIONS.filter((mission) => qs.some((q) => q.missionId === mission.id)).map((x) => x.id);
+}
+
 export function overallMaturity(m: ModelState): number {
-  const s = missionScores(m);
+  const assessed = new Set(assessedMissionIds(m));
+  const s = missionScores(m).filter((x) => assessed.has(x.missionId));
   return Math.round((s.reduce((a, b) => a + b.score, 0) / (s.length || 1)) * 10) / 10;
 }
 

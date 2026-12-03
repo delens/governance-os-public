@@ -17,10 +17,10 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/try")({
   head: () => ({ meta: [
-    { title: "Free diagnostic · Governance OS" },
-    { name: "description", content: "Three short workplace situations. Optional. No account needed." },
-    { property: "og:title", content: "Free diagnostic · Governance OS" },
-    { property: "og:description", content: "Three short workplace situations. Optional. No account needed." },
+    { title: "Assess your own company · Governance OS" },
+    { name: "description", content: "Three short workplace situations give a maturity snapshot and a 90-day starting plan. No account needed." },
+    { property: "og:title", content: "Assess your own company · Governance OS" },
+    { property: "og:description", content: "Three short workplace situations give a maturity snapshot and a 90-day starting plan. No account needed." },
   ] }),
   component: TryDiagnostic,
 });
@@ -126,6 +126,14 @@ function TryDiagnostic() {
                         </Select>
                       </div>
                     </div>
+                    {answers[current.id] !== undefined && (() => {
+                      const next = QUICK.slice(QUICK.indexOf(current) + 1).find((x) => answers[x.id] === undefined) ?? QUICK.find((x) => answers[x.id] === undefined);
+                      return next ? (
+                        <div className="flex justify-end" data-testid="try-next">
+                          <Button size="sm" variant="outline" onClick={() => setOpenId(next.id)}>Next situation: {next.title}</Button>
+                        </div>
+                      ) : null;
+                    })()}
                   </div>
                 )}
               </li>
