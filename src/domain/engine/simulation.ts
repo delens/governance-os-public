@@ -104,8 +104,8 @@ export function simulate(m: ModelState, sc: Scenario, choices: Record<string, st
     }
     if (s.escalateAfterHours && duration > s.escalateAfterHours) {
       if (s.escalationRoleId) {
-        push({ t: t + s.escalateAfterHours, actor: label(s.escalationRoleId), action: `"${s.name}" exceeded ${s.escalateAfterHours}h — escalation fired.`, kind: "escalation" });
-        duration = s.escalateAfterHours + 12;
+        // Escalation adds oversight; it does not make the work itself shorter.
+        push({ t: t + s.escalateAfterHours, actor: label(s.escalationRoleId), action: `"${s.name}" exceeded ${s.escalateAfterHours}h — escalation fired; ${label(s.escalationRoleId)} now follows the step to completion.`, kind: "escalation" });
       }
     } else if (!s.escalationRoleId && duration > s.slaHours) {
       bottlenecks.push(`"${s.name}" overran SLA with no escalation`);

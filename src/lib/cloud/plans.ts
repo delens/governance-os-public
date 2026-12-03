@@ -66,7 +66,7 @@ export function featureForPath(pathname: string): Feature | null {
 }
 
 export const FEATURE_COPY: Record<Feature, { title: string; body: string }> = {
-  "quick-diagnostic": { title: "Quick diagnostic", body: "Ten workplace situations and a starting plan — included on the Free plan." },
+  "quick-diagnostic": { title: "Quick diagnostic", body: "Three workplace situations and a starting plan — included on the Free plan." },
   overview: { title: "Overview", body: "A snapshot of current practice and the next best action — included on the Free plan." },
   "full-diagnostic": { title: "Full diagnostic", body: "All eighteen situations, notes, confidence and a deeper 90-day plan are part of Pro." },
   "operating-model": { title: "Operating model", body: "Designing bodies, roles, decision rights, the catalogue and day-to-day controls is part of Pro." },
