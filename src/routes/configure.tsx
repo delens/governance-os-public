@@ -16,14 +16,15 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
+import { DqRulesTab } from "@/components/gov/DqRules";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, needsPerson, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
-import type { Control, DQDimension, DQRule, ModelState, Workflow, WorkflowStep } from "@/domain/types";
-import { DQ_DIMENSIONS, CONTROL_FREQUENCIES } from "@/domain/types";
-import { cdesWithoutRule, ownershipFindings, ruleCoveragePct, toleranceFindings } from "@/domain/engine/dq";
+import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types";
+import { CONTROL_FREQUENCIES } from "@/domain/types";
+import { ownershipFindings } from "@/domain/engine/dq";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: tabSearch,
@@ -56,7 +57,7 @@ function Configure() {
           <TabsTrigger value="kpis">KPIs</TabsTrigger>
         </TabsList>
         <TabsContent value="workflows"><WorkflowsTab /></TabsContent>
-        <TabsContent value="rules"><RulesTab /></TabsContent>
+        <TabsContent value="rules"><DqRulesTab /></TabsContent>
         <TabsContent value="controls"><ControlsTab /></TabsContent>
         <TabsContent value="kpis"><KpisTab /></TabsContent>
       </Tabs>
@@ -329,102 +330,7 @@ function KpisTab() {
   );
 }
 
-/* ---------- DQ rules ---------- */
-
-function RulesTab() {
-  const m = useModel();
-  const edit = useGov((s) => s.edit);
-  const [dim, setDim] = useState<"all" | DQDimension>("all");
-  const upd = (id: string, fn: (r: DQRule) => void) => edit((x) => { const t = x.dqRules.find((r) => r.id === id); if (t) fn(t); });
-  const rules = dim === "all" ? m.dqRules : m.dqRules.filter((r) => r.dimension === dim);
-  const tolIssues = toleranceFindings(m);
-  const noRule = cdesWithoutRule(m);
-  const cdeName = (id: string) => m.cdes.find((c) => c.id === id)?.name ?? id;
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center gap-2 pb-2">
-          <CardTitle className="mr-auto text-sm">Rule library ({m.dqRules.length}) — inventory of validation rules</CardTitle>
-          <Select value={dim} onValueChange={(v) => setDim(v as typeof dim)}>
-            <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="all">All dimensions</SelectItem>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-          </Select>
-          <Button size="sm" onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add rule</Button>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {m.dqRules.length === 0 ? (
-            <EmptyState title="No quality rules yet" body="A rule is a check on data, such as 'every customer has a country'. Link it to critical data elements with the pass rate you can accept."
-              action={<Button onClick={() => edit((x) => { x.dqRules.push({ id: `rule-${Date.now()}`, name: "New rule", dimension: "Completeness", check: "Describe what the rule checks.", threshold: 99, passRate: 100, links: [], remediation: "Describe the remediation." }); })}><Plus className="h-4 w-4" />Add a rule</Button>} />
-          ) : (
-          <Table className="min-w-[900px]">
-            <TableHeader><TableRow><TableHead /><TableHead className="min-w-56">Rule</TableHead><TableHead>Dimension</TableHead><TableHead>Threshold</TableHead><TableHead>Pass</TableHead><TableHead className="min-w-64">Linked CDEs · tolerance %</TableHead><TableHead /></TableRow></TableHeader>
-            <TableBody>
-              {rules.map((r) => {
-                const failing = r.links.some((l) => r.passRate < l.tolerance);
-                return (
-                  <TableRow key={r.id} className="align-top">
-                    <TableCell className="pt-4"><RagDot rag={!r.links.length ? "amber" : failing ? "red" : "green"} /></TableCell>
-                    <TableCell>
-                      <CommitInput value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
-                      <div className="mt-1 text-[11px] text-muted-foreground">{r.check}</div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1"><span className="font-mono text-[10px] text-muted-foreground">{r.id}</span></div>
-                    </TableCell>
-                    <TableCell>
-                      <Select value={r.dimension} onValueChange={(v) => upd(r.id, (t) => { t.dimension = v as DQDimension; })}>
-                        <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
-                        <SelectContent>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell><CommitInput type="number" className="w-20" min={0} max={100} value={r.threshold} onCommit={(v) => upd(r.id, (t) => { t.threshold = Math.min(100, Math.max(0, Number(v) || 0)); })} /></TableCell>
-                    <TableCell><CommitInput type="number" className={cn("w-20", failing && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = Math.min(100, Math.max(0, Number(v) || 0)); })} /></TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        {r.links.map((l) => (
-                          <div key={l.cdeId} className="flex items-center gap-1.5">
-                            <span className={cn("min-w-0 flex-1 truncate text-xs", r.passRate < l.tolerance && "text-destructive")}>{cdeName(l.cdeId)}</span>
-                            <CommitInput type="number" className={cn("w-20", l.tolerance < r.threshold && "border-warning")} min={0} max={100} value={l.tolerance} onCommit={(v) => upd(r.id, (t) => { const x = t.links.find((y) => y.cdeId === l.cdeId); if (x) x.tolerance = Math.min(100, Math.max(0, Number(v) || 0)); })} />
-                            <OverflowMenu label="Unlink data" items={[{ label: "Unlink this data", onClick: () => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); }), destructive: true }]} />
-                          </div>
-                        ))}
-                        <Select value="" onValueChange={(v) => upd(r.id, (t) => { if (!t.links.some((y) => y.cdeId === v)) t.links.push({ cdeId: v, tolerance: t.threshold }); })}>
-                          <SelectTrigger className="h-7 w-full text-xs text-muted-foreground"><SelectValue placeholder="+ Link CDE" /></SelectTrigger>
-                          <SelectContent>{m.cdes.filter((c) => !r.links.some((l) => l.cdeId === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                        </Select>
-                      </div>
-                    </TableCell>
-                    <TableCell><OverflowMenu label="Rule actions" items={[{ label: "Delete rule", onClick: () => edit((x) => { x.dqRules = x.dqRules.filter((y) => y.id !== r.id); }), destructive: true }]} /></TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          )}
-          <p className="mt-3 text-[11px] text-muted-foreground">Threshold is the library default (minimum pass %). Tolerance is the value agreed with the data owner for each CDE; a tolerance below the threshold is flagged. Each rule belongs to one of eight dimensions used in everyday practice (completeness, uniqueness, validity, accuracy, consistency, integrity, timeliness, reasonableness). ISO/IEC 25012 names 15 characteristics, including accuracy, completeness, consistency and currentness (timeliness). See Learn more on this page.</p>
-        </CardContent>
-      </Card>
-      <div className="space-y-4 xl:self-start">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">CDE coverage</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            <div className="flex items-baseline justify-between"><span className="text-muted-foreground">CDEs with ≥ 1 rule</span><span className="font-mono text-lg font-semibold">{ruleCoveragePct(m)}%</span></div>
-            {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-[10px] font-normal">{c.name}</Badge>)}</div></div>}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Tolerance consistency</CardTitle></CardHeader>
-          <CardContent className="space-y-1.5 text-xs">
-            {tolIssues.length === 0 ? <p className="text-muted-foreground">All tolerances are consistent.</p> : tolIssues.map((f, i) => (
-              <div key={i} className="rounded border border-warning/40 bg-warning/10 p-2">
-                {f.kind === "loosened" ? <><span className="font-medium">{f.cde.name}</span>: “{f.rule.name}” at {f.tolerance}% vs library {f.rule.threshold}%</>
-                  : <><span className="font-medium">{f.cde.name}</span>: {f.dimension} tolerances differ ({f.tolerances.join("% / ")}%)</>}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
+/* ---------- DQ rules: see components/gov/DqRules.tsx ---------- */
 
 /* ---------- Data controls: ownership consistency, AI bias ---------- */
 

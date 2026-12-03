@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, R
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { dimensionScorecard, issueTrend, ruleBreaches } from "@/domain/engine/dq";
+import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
 
@@ -11,15 +11,15 @@ import { Stat } from "./ui";
 export function DqScorecard({ m }: { m: ModelState }) {
   const dims = useMemo(() => dimensionScorecard(m), [m]);
   const trend = useMemo(() => issueTrend(m), [m]);
-  const breaches = useMemo(() => ruleBreaches(m), [m]);
+  const bands = useMemo(() => bandSummary(m), [m]);
   const overall = dims.length ? Math.round((dims.reduce((a, d) => a + d.passRate * d.rules, 0) / dims.reduce((a, d) => a + d.rules, 0)) * 10) / 10 : 0;
   const below = dims.filter((d) => d.passRate < d.threshold).length;
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Overall pass rate" value={`${overall}%`} sub={`${m.dqRules.length} rules`} tone={overall >= 97 ? "good" : overall >= 92 ? "warn" : "bad"} />
-        <Stat label="Dimensions below threshold" value={`${below} / ${dims.length}`} tone={below ? "bad" : "good"} />
-        <Stat label="CDE tolerance breaches" value={breaches.length} tone={breaches.length ? "bad" : "good"} />
+        <Stat label="Overall pass rate" value={`${overall}%`} sub={`${businessRules(m).length} business rules · ${technicalRules(m).length} technical`} tone={overall >= 97 ? "good" : overall >= 92 ? "warn" : "bad"} />
+        <Stat label="Dimensions below minimum" value={`${below} / ${dims.length}`} tone={below ? "bad" : "good"} />
+        <Stat label="Rule-CDE results: green · amber · red" value={`${bands.green} · ${bands.amber} · ${bands.red}`} sub={bands.red ? `${bands.red} below minimum` : bands.amber ? `${bands.amber} below acceptable` : `${bands.onTarget} of ${bands.total} on target`} tone={bands.red ? "bad" : bands.amber ? "warn" : "good"} />
         <Stat label="Open issues (this month)" value={trend[trend.length - 1]?.open ?? 0} sub={`${trend[trend.length - 1]?.opened ?? 0} opened · ${trend[trend.length - 1]?.closed ?? 0} closed`} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -61,7 +61,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
       <Card>
         <CardHeader className="pb-1"><CardTitle className="text-sm">Scorecard by dimension</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          <Table><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Threshold</TableHead><TableHead className="text-right">CDE breaches</TableHead></TableRow></TableHeader>
+          <Table><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">CDEs below minimum</TableHead></TableRow></TableHeader>
             <TableBody>{dims.map((d) => (
               <TableRow key={d.dimension}>
                 <TableCell className="font-medium">{d.dimension}</TableCell>

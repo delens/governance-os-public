@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { closeBlocker, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
+import { bandStatus, closeBlocker, effectivePassRate, linkBands, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
 import { getRole, roleLabel } from "@/domain/engine/helpers";
 import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAUSES, type IssueRootCause } from "@/domain/types";
 import { toast } from "sonner";
@@ -274,13 +274,15 @@ function LinkedRules({ cdeId, ruleIds, onPrefill }: { cdeId: string; ruleIds?: s
       <div className="flex items-center justify-between"><Label>Linked DQ rules</Label>
         <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => onPrefill(suggestedRemediation(m, cdeId).text)}>Prefill remediation</Button></div>
       {rules.map((r) => {
-        const tol = r.links.find((l) => l.cdeId === cdeId)!.tolerance;
-        const ok = r.passRate >= tol;
+        const l = r.links.find((x) => x.cdeId === cdeId)!;
+        const tol = l.tolerance;
+        const pass = effectivePassRate(m, r);
+        const st = bandStatus(pass, linkBands(r, l));
         return (
           <div key={r.id} className="flex items-center gap-2 rounded border px-2 py-1 text-xs">
-            <span className={cn("h-2 w-2 rounded-full", ok ? "bg-success" : "bg-destructive")} />
+            <span className={cn("h-2 w-2 rounded-full", st === "green" ? "bg-success" : st === "amber" ? "bg-warning" : "bg-destructive")} title={st === "green" ? "Acceptable or better" : st === "amber" ? "Below acceptable" : "Below minimum"} />
             <span className="flex-1">{r.name} <span className="text-muted-foreground">· {r.dimension}</span>{ruleIds?.includes(r.id) && <Badge variant="secondary" className="ml-1 px-1 py-0 text-[9px]">linked</Badge>}</span>
-            <span className="font-mono">{r.passRate}% / {tol}%</span>
+            <span className="font-mono" title="Result / minimum for this CDE">{pass}% / {tol}%</span>
           </div>
         );
       })}
