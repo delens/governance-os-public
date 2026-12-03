@@ -35,12 +35,12 @@ describe("diagnostic", () => {
 
 describe("DQ rule library", () => {
   const m = createSeed();
-  it("holds the 14 rules, each linked to a CDE with a tolerance", () => {
-    expect(m.dqRules.map((r) => r.id)).toEqual([
+  it("holds the 14 business rules, each linked to a CDE with a tolerance", () => {
+    expect(m.dqRules.filter((r) => r.kind === "business").map((r) => r.id)).toEqual([
       "record_id_populated", "record_id_unique", "amount_populated", "amount_non_negative", "amount_outlier", "currency_populated", "currency_domain",
       "grade_populated", "grade_domain", "legal_entity_domain", "product_domain", "party_on_master", "data_on_time", "as_of_date_populated",
     ]);
-    for (const r of m.dqRules) {
+    for (const r of m.dqRules.filter((x) => x.kind === "business")) {
       expect(DQ_DIMENSIONS).toContain(r.dimension);
       expect(r.links.length).toBeGreaterThan(0);
       for (const l of r.links) expect(m.cdes.some((c) => c.id === l.cdeId)).toBe(true);
@@ -127,7 +127,7 @@ describe("upgrade of models saved by older versions", () => {
     const up = upgradeModel(old as unknown as ModelState);
     expect(up.answers["d-dispute"]).toBe(5);
     expect(up.targets["Legacy domain"]).toBeUndefined();
-    expect(up.dqRules).toHaveLength(14);
+    expect(up.dqRules.filter((r) => r.kind === "business")).toHaveLength(14);
     expect(up.cdes).toHaveLength(25);
     expect(up.schemaVersion).toBe("govos/3.0");
     expect(up.ethicsReviews.length).toBeGreaterThan(0);
