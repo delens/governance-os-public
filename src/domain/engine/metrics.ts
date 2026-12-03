@@ -1,7 +1,30 @@
 import { aiRulesCoverage } from "./ai-rules";
 import { ruleCoveragePct } from "./dq";
 import { effectiveArtefact } from "./delivery";
-import type { Kpi, ModelState } from "../types";
+import type { DQIssue, Kpi, ModelState } from "../types";
+
+/** When an issue was closed: the last "Closed" step in its history. */
+export function issueClosedAt(i: DQIssue): string | undefined {
+  if (i.stage !== "Closed") return undefined;
+  return [...i.history].reverse().find((h) => h.stage === "Closed")?.at;
+}
+
+const closedIssues = (m: ModelState) => m.dqIssues.filter((i) => issueClosedAt(i) && Date.parse(i.opened));
+
+/** Share of closed issues closed on or before their SLA date; undefined when nothing is closed. */
+export function dqSlaClosurePct(m: ModelState): number | undefined {
+  const c = closedIssues(m);
+  if (!c.length) return undefined;
+  return Math.round((c.filter((i) => Date.parse(issueClosedAt(i)!) <= Date.parse(i.slaDue)).length / c.length) * 100);
+}
+
+/** Mean days from logging to closing, one decimal; undefined when nothing is closed. */
+export function dqAvgResolutionDays(m: ModelState): number | undefined {
+  const c = closedIssues(m);
+  if (!c.length) return undefined;
+  const days = c.reduce((a, i) => a + (Date.parse(issueClosedAt(i)!) - Date.parse(i.opened)) / 86400000, 0) / c.length;
+  return Math.round(days * 10) / 10;
+}
 
 export function kpiCurrent(m: ModelState, k: Kpi): number {
   const n = m.cdes.length || 1;
@@ -32,6 +55,8 @@ export function kpiCurrent(m: ModelState, k: Kpi): number {
       const ids = Object.keys(m.artefacts ?? {});
       return ids.length ? Math.round((ids.filter((id) => effectiveArtefact(m, id) === "Approved").length / ids.length) * 100) : 0;
     }
+    case "dq_sla_closure": return dqSlaClosurePct(m) ?? k.current;
+    case "dq_avg_resolution": return dqAvgResolutionDays(m) ?? k.current;
     default: return k.current;
   }
 }
@@ -48,3 +73,20 @@ export function kpiRag(m: ModelState, k: Kpi): Rag {
 }
 
 export const pctOwned = (m: ModelState) => Math.round((m.cdes.filter((c) => c.ownerRoleId).length / (m.cdes.length || 1)) * 100);
+
+/**
+ * Lines a KPI's trend up with its live value: the history keeps its shape but is rescaled so
+ * the last point equals what the metric shows today.
+ */
+export function alignKpiHistory(m: ModelState): void {
+  for (const k of m.kpis) {
+    if (!k.metric || !k.history.length) continue;
+    const live = kpiCurrent(m, k);
+    const last = k.history[k.history.length - 1]!;
+    const cap = k.unit === "%" ? 100 : Infinity;
+    const round = (v: number) => (k.unit === "days" ? Math.round(v * 10) / 10 : Math.round(v));
+    k.history = last > 0
+      ? k.history.map((h, i) => (i === k.history.length - 1 ? live : Math.min(cap, Math.max(0, round((h * live) / last)))))
+      : [...k.history.slice(0, -1), live];
+  }
+}

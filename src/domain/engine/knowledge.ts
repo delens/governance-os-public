@@ -193,10 +193,13 @@ export function catalogWeaknesses(m: ModelState, now = Date.now()): Omit<Weaknes
       out.push({ category: "Lineage", severity: "high", title: `Manual, uncontrolled flow ${sysName(m, f.from)} → ${sysName(m, f.to)}`, evidence: `Carries ${f.cdeIds.length} CDE(s) with no reconciliation control.`, impact: "Errors introduced by hand reach reports undetected.", fix: "Add a reconciliation control and plan automation of the flow.", link: { to: "/catalog", tab: "lineage" } });
   }
   for (const s of m.systems ?? []) {
+    // A system that may fall under NIS2 needs named custody and tested recovery whatever its classification (Art. 21(2)(c)).
+    const nis2 = s.nis2Status === "may-be-in-scope";
+    const why = nis2 ? " It may be in scope of NIS2, whose Article 21 asks for business continuity, backup management and disaster recovery." : "";
     if (!s.custodianRoleId)
-      out.push({ category: "Storage & Operations", severity: "medium", title: `System "${s.name}" has no custodian`, evidence: `${s.layer} system (${s.tech}) without technical custody.`, impact: "Nobody is responsible for availability, access and recovery of the data.", fix: "Assign a custodian role.", link: { to: "/catalog", tab: "systems" } });
-    if (!s.recoveryTested && (s.classification === "Restricted" || s.classification === "Confidential"))
-      out.push({ category: "Storage & Operations", severity: "medium", title: `Recovery of "${s.name}" not tested`, evidence: `${s.classification} data with no restore test in the last 12 months.`, impact: "An outage could cause permanent loss of sensitive data.", fix: "Schedule and evidence a restore test.", link: { to: "/catalog", tab: "systems" } });
+      out.push({ category: "Storage & Operations", severity: nis2 ? "high" : "medium", title: `System "${s.name}" has no custodian`, evidence: `${s.layer} system (${s.tech}) without technical custody.${why}`, impact: "Nobody is responsible for availability, access and recovery of the data.", fix: "Assign a custodian role.", link: { to: "/catalog", tab: "systems" } });
+    if (!s.recoveryTested && (nis2 || s.classification === "Restricted" || s.classification === "Confidential"))
+      out.push({ category: "Storage & Operations", severity: nis2 ? "high" : "medium", title: `Recovery of "${s.name}" not tested`, evidence: `${nis2 ? "NIS2 in-scope candidate" : `${s.classification} data`} with no restore test in the last 12 months.${why}`, impact: nis2 ? "An outage could stop operations and breach NIS2 risk-management duties." : "An outage could cause permanent loss of sensitive data.", fix: "Schedule and evidence a restore test.", link: { to: "/catalog", tab: "systems" } });
   }
   return out;
 }

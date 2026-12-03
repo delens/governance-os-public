@@ -5,7 +5,7 @@ import type { Control, Kpi, KpiMetric, ModelState } from "../types";
 export const METRIC_MISSION: Record<KpiMetric, string> = {
   ai_rules_covered: "protect",
   cde_owned: "decide", steward_util: "decide",
-  cde_certified: "trust", open_critical_dq: "trust", cde_rule_coverage: "trust",
+  cde_certified: "trust", open_critical_dq: "trust", cde_rule_coverage: "trust", dq_sla_closure: "trust", dq_avg_resolution: "trust",
   lineage: "know", terms_approved: "know", cde_term_linked: "know",
   flows_controlled: "estate",
   artefacts_approved: "stick",

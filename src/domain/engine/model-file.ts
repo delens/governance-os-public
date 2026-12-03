@@ -8,6 +8,7 @@ import { companyLabel, fileSlug } from "./helpers";
 
 export const MODEL_FILE_MAX_BYTES = 5 * 1024 * 1024;
 const DEMO_ORG = "Halvard Group";
+const DEMO_HODG = "David Okafor";
 
 export const modelFileName = (m: ModelState) => `${fileSlug(m)}-governance-model-v${m.version}.json`;
 export const modelFileText = (m: ModelState) => JSON.stringify(m, null, 2);
@@ -41,7 +42,9 @@ export function parseModelFile(text: string): ModelFileResult {
   // so an upgrade never fills it with demo records.
   if (base.kind !== "own" && base.kind !== "demo") {
     const org = typeof base.orgName === "string" ? base.orgName.trim() : "";
-    if (org && org !== DEMO_ORG) base = { ...base, kind: "own" };
+    // A blank name is only the demo when the content is the demo's (its Head of Data Governance post holder).
+    const demoContent = Array.isArray(base.roles) && base.roles.some((r) => r?.id === "r-hodg" && r.holder === DEMO_HODG);
+    if (org ? org !== DEMO_ORG : !demoContent) base = { ...base, kind: "own" };
   }
   let model: ModelState;
   try { model = upgradeModel(structuredClone(base)); } catch { return { ok: false, error: "This model file is corrupted and could not be opened." }; }
