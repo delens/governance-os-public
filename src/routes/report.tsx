@@ -91,7 +91,7 @@ function ReportPage() {
 
         <Section n={1} title="Summary">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.maturityName} />
+            <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.missionsAssessed < 6 ? `${s.maturityName} · ${s.missionsAssessed} of 6 missions assessed` : s.maturityName} />
             <Fig label="Mission coverage" value={`${s.coverage}%`} sub="average of six missions" />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />

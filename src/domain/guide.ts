@@ -43,7 +43,7 @@ export interface PageGuide {
 export const PAGE_GUIDE: Record<string, PageGuide> = {
   "/overview": {
     phase: "home",
-    purpose: "You are in the Halvard Group demo — a made-up manufacturer with a filled-in model. See how the company is doing, then pick a next step. Assessing your own company is optional.",
+    purpose: "Governance OS helps a data leader decide who owns what, check that it works and show the board where things stand. You are in the Halvard Group demo, a made-up manufacturer already filled in, so you can see the result before assessing your own company.",
     ownPurpose: "This is your own model. It starts empty: answer the diagnostic, name your roles and add the data that matters most, and this page fills in as you go.",
     todo: "Read the snapshot, follow the biggest gap, or open a page from the left menu. When you want a picture of your own company, use Assess your own company (three short situations).",
     get: "A clear starting point, without a questionnaire in the way.",

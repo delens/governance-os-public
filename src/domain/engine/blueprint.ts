@@ -30,7 +30,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     { id: "exec", title: "1. Executive summary", md: [
       `${companyLabel(m)}'s governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
       `${pctOwned(m)}% of the ${m.cdes.length} critical data elements have a named owner. ${crit.length} critical and ${high.length} high weaknesses remain open.`,
-      last ? `The most recent simulation scored ${last.result.score}/100 (${outcomeLabel(last.result).toLowerCase()}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No simulation has been run yet.",
+      last ? `The most recent stress-test scored ${last.result.score}/100 (${outcomeLabel(last.result).toLowerCase()}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No stress-test has been run yet.",
       "Top priorities:", ...ws.slice(0, 5).map((w) => `- ${w.title} — ${w.fix}`),
     ].join("\n\n") },
     { id: "model", title: "2. Operating model", md: [

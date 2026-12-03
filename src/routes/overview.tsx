@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsOwn, useModel } from "@/store/model";
-import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
+import { assessedMissionIds, missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
 import { whereToStart } from "@/domain/engine/diagnostic";
 import { companyLabel } from "@/domain/engine/helpers";
 import { useAuth } from "@/lib/cloud/session";
@@ -49,6 +49,7 @@ function Overview() {
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
   const maturity = overallMaturity(m);
+  const assessedCount = assessedMissionIds(m).length;
   const owned = pctOwned(m);
   const openDq = m.dqIssues.filter((i) => i.stage !== "Closed");
   const critDq = openDq.filter((i) => i.severity === "critical").length;
@@ -100,11 +101,11 @@ function Overview() {
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
+        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={assessedCount < 6 ? `${maturityLevel(maturity).name} · ${assessedCount} of 6 missions assessed` : maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
         <Stat label={<Term id="health-score">Model health</Term>} value={`${health}`} sub={`${ws.length} open${own ? "" : " · the demo starts with typical gaps so you can practise fixing them"}`} tone={health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
-        <Stat label="Last simulation" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
+        <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
 
       <NeedsAttention />
@@ -163,7 +164,7 @@ function Overview() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">Recent simulation runs</CardTitle>
+            <CardTitle className="text-sm">Recent stress-test runs</CardTitle>
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Stress-test →<ProBadge to="/simulate" /></Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
