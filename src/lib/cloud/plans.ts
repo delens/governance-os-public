@@ -57,6 +57,7 @@ export function featureForPath(pathname: string): Feature | null {
     || pathname === "/missions"
     || pathname === "/configure"
     || pathname === "/catalog"
+    || pathname === "/registers"
     || pathname === "/dq-issues"
     || pathname === "/protect"
     || pathname === "/change"

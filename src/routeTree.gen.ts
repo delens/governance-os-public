@@ -26,6 +26,7 @@ import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as OverviewRouteImport } from './routes/overview'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProtectRouteImport } from './routes/protect'
+import { Route as RegistersRouteImport } from './routes/registers'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as RoadmapRouteImport } from './routes/roadmap'
 import { Route as SigninRouteImport } from './routes/signin'
@@ -121,6 +122,11 @@ const ProtectRoute = ProtectRouteImport.update({
   path: '/protect',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegistersRoute = RegistersRouteImport.update({
+  id: '/registers',
+  path: '/registers',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportRoute = ReportRouteImport.update({
   id: '/report',
   path: '/report',
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/registers': typeof RegistersRoute
   '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/registers': typeof RegistersRoute
   '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/overview': typeof OverviewRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
+  '/registers': typeof RegistersRoute
   '/report': typeof ReportRoute
   '/roadmap': typeof RoadmapRoute
   '/signin': typeof SigninRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/registers'
     | '/report'
     | '/roadmap'
     | '/signin'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/registers'
     | '/report'
     | '/roadmap'
     | '/signin'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/overview'
     | '/privacy'
     | '/protect'
+    | '/registers'
     | '/report'
     | '/roadmap'
     | '/signin'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   OverviewRoute: typeof OverviewRoute
   PrivacyRoute: typeof PrivacyRoute
   ProtectRoute: typeof ProtectRoute
+  RegistersRoute: typeof RegistersRoute
   ReportRoute: typeof ReportRoute
   RoadmapRoute: typeof RoadmapRoute
   SigninRoute: typeof SigninRoute
@@ -489,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/registers': {
+      id: '/registers'
+      path: '/registers'
+      fullPath: '/registers'
+      preLoaderRoute: typeof RegistersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/report': {
       id: '/report'
       path: '/report'
@@ -573,6 +593,7 @@ const rootRouteChildren: RootRouteChildren = {
   OverviewRoute: OverviewRoute,
   PrivacyRoute: PrivacyRoute,
   ProtectRoute: ProtectRoute,
+  RegistersRoute: RegistersRoute,
   ReportRoute: ReportRoute,
   RoadmapRoute: RoadmapRoute,
   SigninRoute: SigninRoute,

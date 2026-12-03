@@ -189,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function CloudSync({
+export function CloudSync({
   workspaceId, canSave, skipSave, onSaving, onError,
 }: {
   workspaceId: string | null;
@@ -201,20 +201,46 @@ function CloudSync({
   const model = useGov((s) => s.model);
   const timer = useRef<number | null>(null);
   const first = useRef(true);
+  // The change waiting for the debounce: which workspace and which model, captured when it was made,
+  // so a workspace switch, unmount or page close can still save it to the right place.
+  const pending = useRef<{ workspaceId: string; model: ModelState } | null>(null);
+  const callbacks = useRef({ onSaving, onError });
+  callbacks.current = { onSaving, onError };
+
+  const flush = useCallback(() => {
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    callbacks.current.onSaving(true);
+    void saveWorkspace(p.workspaceId, p.model)
+      .then(() => callbacks.current.onError(null))
+      .catch((err: unknown) => callbacks.current.onError(err instanceof Error ? err.message : "Could not save"))
+      .finally(() => callbacks.current.onSaving(false));
+  }, []);
+
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     if (!canSave || !workspaceId) return;
     if (skipSave.current) { skipSave.current = false; return; }
+    pending.current = { workspaceId, model };
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      onSaving(true);
-      void saveWorkspace(workspaceId, useGov.getState().model)
-        .then(() => onError(null))
-        .catch((err: unknown) => onError(err instanceof Error ? err.message : "Could not save"))
-        .finally(() => onSaving(false));
-    }, DEBOUNCE_MS);
-    return () => { if (timer.current) window.clearTimeout(timer.current); };
-  }, [canSave, model, onError, onSaving, skipSave, workspaceId]);
+    timer.current = window.setTimeout(flush, DEBOUNCE_MS);
+  }, [canSave, model, skipSave, workspaceId, flush]);
+
+  // Switching workspace or leaving: save what is waiting instead of dropping it.
+  useEffect(() => () => flush(), [workspaceId, flush]);
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [flush]);
   return null;
 }
 
