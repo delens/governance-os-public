@@ -87,6 +87,7 @@ function ReportPage() {
         <PageHeader title="Steering committee report" desc="One document for the steering committee, built from the model as it is now. Use your browser’s “Save as PDF” to send it."
           actions={<div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => { const label = `Steering committee ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`; closePeriod(label); toast.success("Period closed", { description: `The next report compares with ${label}.` }); }}><Flag className="h-4 w-4" />Close period</Button>
+            <Button asChild variant="outline"><Link to="/pack">Short committee pack</Link></Button>
             <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save as PDF</Button>
           </div>} />
       </div>

@@ -59,7 +59,7 @@ function Catalog() {
   return (
     <div className="space-y-4">
       <PageHeader title="Catalogue & lineage" desc="Metadata at work: the business glossary with an owner-driven term lifecycle, the system catalogue, and lineage of every critical data element from source to report." />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Approved terms" value={`${st.approved} / ${st.total}`} sub={`${st.review} in review · ${st.draft} draft`} />
         <Stat label="CDEs linked to an approved term" value={`${st.cdeLinkedPct}%`} tone={st.cdeLinkedPct >= 80 ? "good" : st.cdeLinkedPct >= 50 ? "warn" : "bad"} />
         <Stat label="Terms past review date" value={st.overdue} tone={st.overdue ? "warn" : "good"} />

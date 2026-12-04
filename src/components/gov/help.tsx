@@ -71,7 +71,7 @@ export function PageIntro() {
     <section aria-label="About this page" className="mb-5 print:hidden">
       <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground"><RichText text={own && guide.ownPurpose ? guide.ownPurpose : guide.purpose} /></p>
       {hasMore && (
-        <Button variant="link" size="sm" className="mt-1 h-auto gap-1 px-0 text-xs" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Button variant="link" size="sm" className="mt-1 h-auto min-h-9 gap-1 px-0 text-xs sm:min-h-0" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "Show less" : "Learn more"}
           {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </Button>

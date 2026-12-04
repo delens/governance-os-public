@@ -99,7 +99,7 @@ function AiRulesPage() {
           action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={openNew}><Plus className="h-4 w-4" />Add the first source</Button><Button variant="outline" onClick={() => setImportOpen(true)}><ListPlus className="h-4 w-4" />Import a list</Button></div>} />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Sources" value={rules.length} sub={`${rules.filter((r) => r.sensitivity === "Personal data").length} hold personal data`} />
             <Stat label="Rules in good shape" value={`${coverage}%`} sub="Owner, decision and a review in the last 12 months" tone={coverage >= 90 ? "good" : coverage >= 60 ? "warn" : "bad"} />
             <Stat label="Open gaps" value={gaps.length} sub={`${gaps.filter((g) => g.severity === "high").length} high`} tone={gaps.length ? "bad" : "good"} />

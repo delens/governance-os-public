@@ -225,7 +225,7 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active ? "border-transparent bg-primary text-primary-foreground" : "hover:bg-muted")}>
       {children}
     </button>

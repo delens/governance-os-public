@@ -142,6 +142,7 @@ function PackPage() {
         <Section n={++section} title="Who answers for what" note="Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet." breakBefore>
           {tv.rows.length === 0 && tv.unowned.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is owned yet.</p> : (
             <>
+              <div className="overflow-x-auto print:overflow-visible">
               <table className="pack-matrix w-full border-collapse text-left text-xs" data-testid="pack-matrix">
                 <thead>
                   <tr>
@@ -165,6 +166,7 @@ function PackPage() {
                   </tr>
                 </tbody>
               </table>
+              </div>
               {tv.unowned.length > 0 && (
                 <div className="mt-4 text-xs" data-testid="pack-unowned">
                   <div className="font-medium">Nobody answers for these ({tv.unowned.length})</div>

@@ -98,7 +98,7 @@ function MissionsPage() {
     <div className="space-y-4">
       <PageHeader title="Missions" desc="Six jobs the operating model has to get done. Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%). An item counts as done only when its evidence is linked and a second person has approved it. Open a mission to see what each item means and to work the checklist."
         actions={<><Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Print</Button><Button asChild variant="outline"><Link to="/roadmap">Roadmap & policies</Link></Button></>} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Average coverage" value={`${avg}%`} tone={avg >= 70 ? "good" : avg >= 50 ? "warn" : "bad"} sub="across all missions" />
         <Stat label="Strong missions" value={scores.filter((s) => s.status === "Strong").length} sub="coverage ≥ 70%" tone="good" />
         <Stat label="Weak missions" value={scores.filter((s) => s.status === "Weak").length} sub="coverage < 50%" tone="bad" />

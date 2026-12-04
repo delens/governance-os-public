@@ -26,7 +26,7 @@ describe("a shorter menu", () => {
     expect(shell).not.toContain("<SidebarGroupLabel>Diagnose</SidebarGroupLabel>");
   });
   it("folds Usage and Help by default, opens a group holding the current page, remembers the choice", () => {
-    expect(shell).toContain('<NavGroup label="Usage" items={USAGE} path={path} defaultOpen={false} />');
+    expect(shell).toContain('<NavGroup label="Use & adoption" items={USAGE} path={path} defaultOpen={false} />');
     expect(shell).toContain('<NavGroup label="Help" items={HELP} path={path} defaultOpen={false} />');
     expect(shell).toContain("const shown = open || active;");
     expect(shell).toContain("window.localStorage.setItem(key");
