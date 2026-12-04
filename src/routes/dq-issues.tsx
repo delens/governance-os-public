@@ -71,6 +71,11 @@ function DqIssues() {
   const [logOpen, setLogOpen] = useState(false);
   const [sev, setSev] = useState<"all" | Severity>("all");
   const issues = useMemo(() => m.dqIssues.filter((i) => (sev === "all" || i.severity === sev) && (ownerId === undefined || ownerOf(m, i) === ownerId) && (!openOnly || i.stage !== "Closed")), [m, sev, ownerId, openOnly]);
+  // Table order: open issues by deadline (breached first), then the closed ones, folded away until asked for.
+  const [showClosed, setShowClosed] = useState(false);
+  const openRows = useMemo(() => issues.filter((i) => i.stage !== "Closed").sort((a, b) => Date.parse(a.slaDue) - Date.parse(b.slaDue)), [issues]);
+  const closedRows = useMemo(() => issues.filter((i) => i.stage === "Closed"), [issues]);
+  const tableRows = showClosed ? [...openRows, ...closedRows] : openRows;
   const unowned = m.dqIssues.filter((i) => i.stage !== "Closed" && !ownerOf(m, i)).length;
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
@@ -123,13 +128,13 @@ function DqIssues() {
             <StackTable>
               <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Issue</TableHead><TableHead>CDE</TableHead><TableHead>Report</TableHead><TableHead>Severity</TableHead><TableHead>Stage</TableHead><TableHead>Owner</TableHead><TableHead>SLA</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
-                {issues.map((i) => {
+                {tableRows.map((i) => {
                   const st = slaStatus(i);
                   const own = ownerOf(m, i);
                   return (
                     <TableRow key={i.id} className="cursor-pointer" onClick={() => setOpen(i.id)}>
-                      <TableCell className="font-mono text-xs">{i.id}</TableCell>
-                      <TableCell className="max-w-72 text-sm font-medium">{i.title}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">{i.id}</TableCell>
+                      <TableCell className="max-w-72 text-sm font-medium"><button type="button" className="text-left hover:underline focus-visible:underline focus-visible:outline-none" onClick={(e) => { e.stopPropagation(); setOpen(i.id); }}>{i.title}</button></TableCell>
                       <TableCell className="text-xs">{cde(i.cdeId)?.name}</TableCell>
                       <TableCell className="text-xs">{i.report}</TableCell>
                       <TableCell><SevBadge s={i.severity} /></TableCell>
@@ -142,6 +147,14 @@ function DqIssues() {
                 })}
               </TableBody>
             </StackTable>
+            {openRows.length === 0 && <p className="p-4 text-sm text-muted-foreground" data-testid="no-open-issues">No open issues{sev !== "all" || ownerId !== undefined ? " for this filter" : ""}.</p>}
+            {closedRows.length > 0 && (
+              <div className="border-t p-2 text-center">
+                <Button variant="ghost" size="sm" className="text-xs" data-testid="toggle-closed" aria-expanded={showClosed} onClick={() => setShowClosed((v) => !v)}>
+                  {showClosed ? "Hide closed issues" : `Show ${closedRows.length} closed issue${closedRows.length === 1 ? "" : "s"}`}
+                </Button>
+              </div>
+            )}
           </CardContent></Card>
           )}
         </TabsContent>

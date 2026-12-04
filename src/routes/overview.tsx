@@ -27,6 +27,7 @@ import { canUse, featureForPath } from "@/lib/cloud/plans";
 import { maturityLevel } from "@/domain/practice";
 import { applyAllAutoFixes, findWeaknesses, healthScore } from "@/domain/engine/validation";
 import { healthReadiness } from "@/domain/engine/health-readiness";
+import { lastPeriod } from "@/domain/engine/periods";
 import { useGov } from "@/store/model";
 import { toast } from "sonner";
 import type { Severity } from "@/domain/types";
@@ -52,6 +53,9 @@ function Overview() {
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
   const ready = healthReadiness(m);
+  const closed = lastPeriod(m);
+  const delta = closed ? health - closed.health : 0;
+  const trend = closed && ready.scored ? <span className="mt-0.5 block" data-testid="health-since">{delta === 0 ? "No change" : `${delta > 0 ? "Up" : "Down"} ${Math.abs(delta)}`} since {closed.label} ({closed.health})</span> : null;
   const maturity = overallMaturity(m);
   const assessedCount = assessedMissionIds(m).length;
   const owned = pctOwned(m);
@@ -92,7 +96,7 @@ function Overview() {
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
+        <Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}</>} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
       </div>
