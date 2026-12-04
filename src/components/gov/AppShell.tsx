@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DEMO_EDITION_LABEL, demoIsStale, markDemoCurrent } from "@/lib/demo-freshness";
 import { useGov, useIsOwn } from "@/store/model";
-import { download } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/cloud/session";
@@ -20,7 +19,9 @@ import { startProCheckout } from "@/lib/cloud/checkout";
 import { TourDialog } from "./Tour";
 import { openTour } from "./tour-events";
 import { OpenModelFileDialog } from "./ModelFileDialog";
-import { modelFileName, modelFileText } from "@/domain/engine/model-file";
+import { BackupNudge } from "./BackupNudge";
+import { saveModelFile } from "@/lib/save-file";
+import { QuickSearch } from "./QuickSearch";
 
 const STAND = [
   { to: "/assess", title: "Diagnose", icon: ClipboardCheck },
@@ -148,7 +149,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={openTour}>Take the tour</DropdownMenuItem>
           <DropdownMenuItem asChild><Link to="/report">Steering committee report</Link></DropdownMenuItem>
-          {canExport && <DropdownMenuItem onClick={() => { download(modelFileName(model), modelFileText(model)); toast.success("Model saved to a file", { description: "Keep a copy or move it to another computer, no account needed." }); }}>Save to file</DropdownMenuItem>}
+          {canExport && <DropdownMenuItem onClick={() => saveModelFile(model)}>Save to file</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem onClick={() => setOpenFile(true)}>Open from file…</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem asChild><Link to="/import">Import from a spreadsheet…</Link></DropdownMenuItem>}
           {plan === "demo" && !own && <DropdownMenuItem onClick={() => setResetOpen(true)}>Reset demo</DropdownMenuItem>}
@@ -192,7 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset className="min-w-0">
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
-            {own ? "This is your own model, saved in this browser." : "You are looking at the Halvard Group demo — a made-up manufacturer, already filled in."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to keep work safe, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">assess your own company</Link> (three short questions) when you are ready.
+            {own ? "This is your own model, saved in this browser only. Keep a copy with ⋯ then Save to file." : "You are looking at the Halvard Group demo — a made-up manufacturer, already filled in."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to keep work safe, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">assess your own company</Link> (three short questions) when you are ready.
           </div>
         )}
         {staleDemo && (
@@ -213,6 +214,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           {plan === "demo"
             ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{own ? "Local" : "Demo"}</span>
             : showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
+          <QuickSearch />
+          {own && !user && canExport && <BackupNudge model={model} />}
           <WorkspaceSwitcher />
           {user ? (
             <div className="flex items-center gap-1">

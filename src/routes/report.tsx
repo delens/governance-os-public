@@ -8,6 +8,7 @@ import { exposureByOwner, formatEur, type Exposure, type OwnerExposure } from "@
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
 import { buildReport, unattributedLine } from "@/domain/engine/report";
+import { healthReadiness } from "@/domain/engine/health-readiness";
 import type { Severity } from "@/domain/types";
 import type { ReportData } from "@/domain/engine/report";
 
@@ -103,7 +104,9 @@ function ReportPage() {
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
           </div>
-          <p className="mt-3 text-sm leading-relaxed">Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}. {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : s.reviewedItems ? `All ${s.reviewedItems} delivered item${s.reviewedItems > 1 ? "s have" : " has"} been reviewed.` : "No mission item has been delivered yet, so nothing is waiting for review."}</p>
+          <p className="mt-3 text-sm leading-relaxed">{healthReadiness(m).scored
+            ? <>Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}.</>
+            : <>Model health is <strong>not scored yet</strong>: add {healthReadiness(m).missing.join(" and ")} first, because an empty model would score high for no reason. {r.gaps.length ? `The ${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} so far ${r.gaps.length > 1 ? "are" : "is"} listed below.` : ""}</>} {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : s.reviewedItems ? `All ${s.reviewedItems} delivered item${s.reviewedItems > 1 ? "s have" : " has"} been reviewed.` : "No mission item has been delivered yet, so nothing is waiting for review."}</p>
           <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
         </Section>
 

@@ -12,6 +12,7 @@ import { parseModelFile } from "@/domain/engine/model-file";
 import { fileSlug } from "@/domain/engine/helpers";
 import type { ModelState } from "@/domain/types";
 import { toast } from "sonner";
+import { recordBackup } from "@/lib/backup";
 
 export const Route = createFileRoute("/export")({
   head: () => ({ meta: [
@@ -82,7 +83,7 @@ function ExportPage() {
               <Badge variant="outline">{m.bodies.length} bodies</Badge><Badge variant="outline">{m.roles.length} roles</Badge><Badge variant="outline">{m.processes.length} processes</Badge>
               <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{(m.aiRules ?? []).length} AI rules</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} runs</Badge>
             </div>
-            <Button className="w-full" onClick={() => download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json)}><FileJson className="h-4 w-4" />Download JSON</Button>
+            <Button className="w-full" onClick={() => { download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json); recordBackup(m); window.dispatchEvent(new Event("govos-backup")); }}><FileJson className="h-4 w-4" />Download JSON</Button>
           </CardContent>
         </Card>
         <Card>

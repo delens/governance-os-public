@@ -1,0 +1,57 @@
+import type { ModelState } from "../types";
+
+export interface SearchHit {
+  id: string;
+  title: string;
+  /** Where it lives, in plain words. */
+  where: string;
+  to: string;
+  search?: Record<string, string>;
+}
+export interface SearchGroup { label: string; hits: SearchHit[]; total: number }
+
+/** Every page a person can open, with a few words they might type for it. */
+export const PAGE_HITS: readonly (SearchHit & { words: string })[] = [
+  { id: "p-overview", title: "Start here", where: "Page", to: "/overview", words: "home progress next step overview" },
+  { id: "p-assess", title: "Diagnose", where: "Page", to: "/assess", words: "assessment questions maturity score" },
+  { id: "p-missions", title: "Missions", where: "Page", to: "/missions", words: "outcomes deliver checklist" },
+  { id: "p-design", title: "Operating model", where: "Page", to: "/design", words: "roles bodies raci decision rights owners stewards" },
+  { id: "p-configure", title: "Controls & KPIs", where: "Page", to: "/configure", words: "controls kpi measures" },
+  { id: "p-catalog", title: "Catalogue & lineage", where: "Page", to: "/catalog", words: "glossary terms systems metadata lineage" },
+  { id: "p-registers", title: "Registers", where: "Page", to: "/registers", words: "master data code lists processing retention reports contracts documents traceability recall change log" },
+  { id: "p-quality", title: "Quality", where: "Page", to: "/dq-issues", words: "data quality issues rules scorecard sla cost kanban" },
+  { id: "p-protect", title: "Responsible use", where: "Page", to: "/protect", words: "ai act risk bias policy" },
+  { id: "p-ai", title: "AI data rules", where: "Page", to: "/ai-rules", words: "ai rules tools permission sensitivity" },
+  { id: "p-change", title: "Adoption", where: "Page", to: "/change", words: "change communication training ethics" },
+  { id: "p-roadmap", title: "Roadmap", where: "Page", to: "/roadmap", words: "plan phases timeline" },
+  { id: "p-simulate", title: "Stress-test", where: "Page", to: "/simulate", words: "scenario simulation incident" },
+  { id: "p-review", title: "Review", where: "Page", to: "/validate", words: "findings health check validation gaps" },
+  { id: "p-blueprint", title: "Blueprint", where: "Page", to: "/implement", words: "policy charter document" },
+  { id: "p-report", title: "Steering committee report", where: "Page", to: "/report", words: "board print summary" },
+  { id: "p-import", title: "Import from a spreadsheet", where: "Page", to: "/import", words: "excel csv upload template" },
+  { id: "p-export", title: "Export model", where: "Page", to: "/export", words: "json download backup file collibra purview openmetadata" },
+  { id: "p-glossary", title: "Glossary", where: "Page", to: "/glossary", words: "help definitions" },
+  { id: "p-about", title: "About Governance OS", where: "Page", to: "/about", words: "privacy help who" },
+];
+
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+const has = (q: string, ...fields: (string | null | undefined)[]) => norm(fields.filter(Boolean).join(" ")).includes(q);
+
+/** Searches pages and the main things in the model by name. Plain substring match, every word must appear. */
+export function searchModel(m: ModelState, query: string, perGroup = 6): SearchGroup[] {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const all = (...fields: (string | null | undefined)[]) => words.every((w) => has(w, ...fields));
+  const groups: SearchGroup[] = [];
+  const add = (label: string, hits: SearchHit[]) => { if (hits.length) groups.push({ label, hits: hits.slice(0, perGroup), total: hits.length }); };
+
+  add("Pages", PAGE_HITS.filter((p) => all(p.title, p.words)).map(({ words: _w, ...h }) => h));
+  add("Glossary terms", m.terms.filter((t) => all(t.name, t.synonyms.join(" "))).map((t) => ({ id: t.id, title: t.name, where: `Catalogue, glossary · ${t.status}`, to: "/catalog", search: { tab: "glossary", q: t.name } })));
+  add("Critical data elements", m.cdes.filter((c) => all(c.name)).map((c) => ({ id: c.id, title: c.name, where: `Catalogue, lineage · ${c.domain}`, to: "/catalog", search: { tab: "lineage" } })));
+  add("Systems", m.systems.filter((s) => all(s.name, s.tech)).map((s) => ({ id: s.id, title: s.name, where: `Catalogue, systems · ${s.layer}`, to: "/catalog", search: { tab: "systems", q: s.name } })));
+  add("Roles and people", m.roles.filter((r) => all(r.name, r.holder)).map((r) => ({ id: r.id, title: r.holder ? `${r.name} · ${r.holder}` : r.name, where: "Operating model, roles", to: "/design", search: { tab: "roles" } })));
+  add("Governance processes", m.processes.filter((p) => all(p.name)).map((p) => ({ id: p.id, title: p.name, where: "Operating model, RACI", to: "/design", search: { tab: "raci" } })));
+  add("Data quality issues", m.dqIssues.filter((i) => all(i.title)).map((i) => ({ id: i.id, title: i.title, where: `Data quality · ${i.severity}, ${i.stage}`, to: "/dq-issues" })));
+  add("AI data rules", m.aiRules.filter((r) => all(r.source)).map((r) => ({ id: r.id, title: r.source, where: "AI data rules", to: "/ai-rules" })));
+  return groups;
+}

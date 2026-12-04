@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { aiRulesForCde } from "@/domain/engine/ai-rules";
 import { ArrowRight, ChevronDown, Plus, Search, Trash2 } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
@@ -27,7 +27,7 @@ import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, 
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
 
 export const Route = createFileRoute("/catalog")({
-  validateSearch: tabSearch,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"].slice(0, 80) } : {}) }),
   head: () => ({ meta: [
     { title: "Catalogue & lineage · Governance OS" },
     { name: "description", content: "Business glossary with term lifecycle, system catalogue and CDE lineage for Halvard Group." },
@@ -69,10 +69,18 @@ function Catalog() {
   );
 }
 
+/** Search box that starts from the ?q= in the address, so a hit in Quick search lands on the filtered list. */
+function useSearchBox() {
+  const { q: fromUrl } = Route.useSearch();
+  const [q, setQ] = useState(fromUrl ?? "");
+  useEffect(() => { if (fromUrl !== undefined) setQ(fromUrl); }, [fromUrl]);
+  return [q, setQ] as const;
+}
+
 function Glossary() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSearchBox();
   const [status, setStatus] = useState<"all" | TermStatus>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -284,7 +292,7 @@ function Systems() {
   const [blocked, setBlocked] = useState<{ name: string; refs: { kind: string; label: string }[] } | null>(null);
   const upd = (id: string, fn: (s: DataSystem) => void) => edit((x) => { const t = x.systems.find((y) => y.id === id); if (t) fn(t); });
   const add = () => edit((x) => { x.systems.push(newSystem()); });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSearchBox();
   const [openRow, setOpenRow] = useState<string | null>(null);
   const rows = m.systems.filter((s) => (s.name + " " + s.tech + " " + s.layer).toLowerCase().includes(q.toLowerCase()));
   const paged = usePaged(rows, q);

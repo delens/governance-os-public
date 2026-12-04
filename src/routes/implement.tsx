@@ -11,6 +11,7 @@ import { useModel } from "@/store/model";
 import { blueprintMarkdown, buildBlueprint } from "@/domain/engine/blueprint";
 import { overallMaturity } from "@/domain/engine/maturity";
 import { findWeaknesses, healthScore } from "@/domain/engine/validation";
+import { healthReadiness } from "@/domain/engine/health-readiness";
 
 export const Route = createFileRoute("/implement")({
   head: () => ({ meta: [
@@ -62,7 +63,7 @@ function Implement() {
                 <dt className="text-muted-foreground">Generated</dt><dd>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</dd>
                 <dt className="text-muted-foreground">Model version</dt><dd className="font-mono">v{m.version}</dd>
                 <dt className="text-muted-foreground">Overall maturity</dt><dd className="font-mono">{maturity} / 5</dd>
-                <dt className="text-muted-foreground">Model health</dt><dd className="font-mono">{health} / 100</dd>
+                <dt className="text-muted-foreground">Model health</dt><dd className="font-mono">{healthReadiness(m).scored ? `${health} / 100` : "not scored yet"}</dd>
               </dl>
             </div>
             <div className="mb-6 border-b pb-4 print:hidden">

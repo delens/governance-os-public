@@ -25,6 +25,7 @@ import { useAuth } from "@/lib/cloud/session";
 import { canUse, featureForPath } from "@/lib/cloud/plans";
 import { maturityLevel } from "@/domain/practice";
 import { applyAllAutoFixes, findWeaknesses, healthScore } from "@/domain/engine/validation";
+import { healthReadiness } from "@/domain/engine/health-readiness";
 import { useGov } from "@/store/model";
 import { toast } from "sonner";
 import type { Severity } from "@/domain/types";
@@ -49,6 +50,7 @@ function Overview() {
   const m = useModel();
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
+  const ready = healthReadiness(m);
   const maturity = overallMaturity(m);
   const assessedCount = assessedMissionIds(m).length;
   const owned = pctOwned(m);
@@ -103,7 +105,7 @@ function Overview() {
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={assessedCount < 6 ? `${maturityLevel(maturity).name} · ${assessedCount} of 6 missions assessed` : maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
-        <Stat label={<Term id="health-score">Model health</Term>} value={`${health}`} sub={own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`} tone={health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
+        <Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
         <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
@@ -255,6 +257,7 @@ function StarterDiagnostic() {
   const applyAll = useGov((s) => s.applyAllFixes);
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
+  const ready = healthReadiness(m);
   const fixable = ws.filter((w) => w.autoFix).length;
   const projected = useMemo(() => healthScore(findWeaknesses(applyAllAutoFixes(m))), [m]);
   const cats = useMemo(() => {
@@ -265,7 +268,7 @@ function StarterDiagnostic() {
   const run = () => {
     applyAll();
     const after = healthScore(findWeaknesses(useGov.getState().model));
-    toast.success("Quick wins applied", { description: `Model health ${health} → ${after}` });
+    toast.success("Quick wins applied", { description: ready.scored ? `Model health ${health} → ${after}` : "Remaining weaknesses need a design decision." });
   };
   return (
     <Card>
@@ -293,7 +296,7 @@ function StarterDiagnostic() {
         <div className="rounded-md border bg-muted/40 p-3">
           <div className="text-xs font-medium text-muted-foreground">Quick wins</div>
           <div className="mt-1 text-sm"><span className="font-mono font-semibold">{fixable}</span> weaknesses have a one-click fix</div>
-          <div className="text-sm">Projected health: <span className="font-mono">{health}</span> → <span className="font-mono font-semibold text-success">{projected}</span></div>
+          {ready.scored && <div className="text-sm">Projected health: <span className="font-mono">{health}</span> → <span className="font-mono font-semibold text-success">{projected}</span></div>}
           <Button size="sm" className="mt-2" disabled={fixable === 0} onClick={run}>Apply all quick wins</Button>
         </div>
       </CardContent>

@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { findWeaknesses, healthScore, SEV_ORDER } from "@/domain/engine/validation";
+import { healthReadiness } from "@/domain/engine/health-readiness";
 import { findingsForOwner, ownerFromParam, ownerOfFinding, ownerParam } from "@/domain/engine/owner-focus";
 import { groupFindings, groupFixes, namesLine, type ReviewItem } from "@/domain/engine/review-groups";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -35,6 +36,7 @@ function Validate() {
   const applyAllFixes = useGov((s) => s.applyAllFixes);
   const ws = useMemo(() => findWeaknesses(m), [m]);
   const health = healthScore(ws);
+  const ready = healthReadiness(m);
   const [cat, setCat] = useState<string | null>(null);
   const cats = [...new Set(ws.map((w) => w.category))];
   const chart = cats.map((c) => ({ category: c, ...Object.fromEntries(SEV_ORDER.map((s) => [s, ws.filter((w) => w.category === c && w.severity === s).length])) }));
@@ -80,10 +82,11 @@ function Validate() {
             <div className="relative my-3 h-32 w-32">
               <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--muted)" strokeWidth="3" />
-                <circle cx="18" cy="18" r="15.9" fill="none" stroke={health >= 75 ? "var(--success)" : health >= 50 ? "var(--warning)" : "var(--destructive)"} strokeWidth="3" strokeDasharray={`${health} 100`} strokeLinecap="round" />
+                {ready.scored && <circle cx="18" cy="18" r="15.9" fill="none" stroke={health >= 75 ? "var(--success)" : health >= 50 ? "var(--warning)" : "var(--destructive)"} strokeWidth="3" strokeDasharray={`${health} 100`} strokeLinecap="round" />}
               </svg>
-              <div className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold">{health}</div>
+              <div className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold">{ready.scored ? health : "—"}</div>
             </div>
+            {!ready.scored && <p data-testid="health-not-scored" className="mb-3 text-center text-xs text-muted-foreground">{ready.note}</p>}
             <div className="grid w-full grid-cols-2 gap-1.5 text-xs">
               {SEV_ORDER.map((s) => <div key={s} className="flex items-center justify-between rounded border px-2 py-1"><SevBadge s={s} /><span className="font-mono">{ws.filter((w) => w.severity === s).length}</span></div>)}
             </div>
