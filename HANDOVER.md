@@ -120,6 +120,23 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Overnight round 11: scale test (300 terms + 300 data elements), Review groups repeated findings, import creates missing roles on request and links terms to data elements (4 December, 06:25 CET)
+1. **Scale test.** I imported 300 glossary terms and 300 critical data elements through `/import` into the demo, then checked Start here, Catalogue, Review, Report, Missions, Operating model and Quality on desktop and phone (phone with 4× CPU slowdown).
+   - No page errors and no sideways scroll. Each page settles in 0.9–2.1 s, and the report prints at 7 pages.
+   - **Importer bug fixed:** every imported Approved term was due for review "today", so 134 terms were instantly "past its review date". An Approved term without a date is now due in a year, the same as approving it in the Catalogue. An optional "Review due" column takes YYYY-MM-DD or DD.MM.YYYY (`reviewDueFor`).
+   - **Worst usability issue fixed:** Review turned into a wall of near-identical rows ("CDE … has no accountable owner" ×132, "no data steward" ×197, "Low lineage" ×199). Expanded, it was 94,507 px tall with 10,495 elements, and the demo's real critical gaps drowned in it. `engine/review-groups.ts` now groups findings that share severity, category and title pattern once there are 4 or more. A group shows a count, the first names, impact and fix, plus "Show the 132", which opens the findings 20 at a time with the same Open, Apply fix and owner links as before. One-offs are unchanged, and the demo Review reads exactly as before (test). Expanded at the same scale, Review is now 8,850 px and 1,387 elements.
+   - Still heavy at this scale, both in PR #15 files, so left alone: Operating model on phone (28,573 px, about 1.2 s blocking time under 4× slowdown) and Catalogue (23,186 px on phone; no paging).
+2. **Create missing roles, opt-in** (`createMissingRoles` in `engine/sheet-import.ts`).
+   - The preview lists the owner and steward names that match no role, once each, most used first, with their rows.
+   - An unticked box reads "Also create the N missing roles and assign them as owners or stewards". Ticked, each name becomes a role named as in the sheet, with no person yet (a starter role to fill, not a vacancy). It sits with the data owners when that body exists, with the most common domain of its rows, and is assigned to those rows.
+   - The preview marks "(new role)", and the button reads "… and N roles". After adding, a link goes to Operating model > Roles to name the people.
+   - Unticked, nothing changes. `applySheet` returns `{ added, roles }` and never changes the preview.
+3. **"Data elements" column** for terms (also "CDEs", "Critical data elements", "Linked data elements"; never mistaken for the name column).
+   - Names separated by ; or | are matched case-insensitively to critical data elements already in the model; duplicates are dropped.
+   - An unknown name is not linked and gets a note: import the critical data elements first, then the terms.
+   - The links count toward "CDEs linked to an approved term".
+4. Live Lighthouse, phone: home 85–87, registers 79–84; desktop: 100 and 100; accessibility, best practices and SEO 100. Page bytes and scripts are identical to round 10; the box's CPU benchmark dropped (about 3,700 → about 2,500) after a restart. 501 tests. PR #15 (lovable-4dec-review) is untouched. This round no full merge simulation was possible (see the CHANGELOG): round 11 changed none of its files, and its new AI-rule findings carry no quoted name, so Review grouping does not affect them.
+
 ### Overnight round 10: report prints cleanly, "Open only" on Quality, model-wide findings explained, import from a spreadsheet (4 December, 05:33 CET)
 1. **Report print check** (live PDF): sections now flow across pages, and only headings and intro lines are kept with what follows. Table headers repeat on each page, the background prints white, and the footer reads "Page N of M". Dates, DQ results and thresholds no longer wrap. The Certified reports headline uses plain singular and plural (`certifiedHeadline` in `engine/registers.ts`), and so do two evidence lines in `engine/knowledge.ts`. Halvard report: 7 pages down to 6.
 2. **"Open only" on Quality** (`/dq-issues?owner=...&open=true`): a toggle hides Closed issues and is kept across tabs and when the owner chip is cleared. The "N without owner" badge and "See these on Quality →" on Missions open with it on. Halvard Sales Data Owner: 5 open of 13.
