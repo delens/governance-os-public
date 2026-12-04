@@ -5,6 +5,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGrou
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DEMO_EDITION_LABEL, demoIsStale, markDemoCurrent } from "@/lib/demo-freshness";
 import { useGov, useIsOwn } from "@/store/model";
 import { download } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
@@ -175,6 +176,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const canExport = canUse(plan, "blueprint-export");
   const own = useIsOwn();
   const subtitle = current?.name ?? (user ? "No workspace selected" : own ? "My own model" : "Demo company: Halvard Group");
+  // Only a browser-saved demo can be stale; cloud workspaces keep their own copy.
+  const [staleDemo, setStaleDemo] = useState(false);
+  useEffect(() => { setStaleDemo(demoIsStale(plan === "demo" && !own && !user)); }, [model, own, user, plan]);
 
   const body = feature && feature !== "quick-diagnostic"
     ? <FeatureGate feature={feature}>{children}</FeatureGate>
@@ -188,6 +192,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
             {own ? "This is your own model, saved in this browser." : "You are looking at the Halvard Group demo — a made-up manufacturer, already filled in."} <Link to="/signin" className="font-medium text-foreground underline-offset-2 hover:underline">Sign in</Link> to keep work safe, or <Link to="/try" className="font-medium text-foreground underline-offset-2 hover:underline">assess your own company</Link> (three short questions) when you are ready.
+          </div>
+        )}
+        {staleDemo && (
+          <div data-testid="stale-demo" role="status" className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-b border-warning/40 bg-warning/15 px-3 py-2 text-center text-xs text-warning-foreground">
+            <span>This demo was saved in your browser before the {DEMO_EDITION_LABEL} update, so some numbers differ from the current demo. Refreshing replaces your edits to the demo.</span>
+            <span className="flex gap-2">
+              <Button size="sm" className="h-7 text-xs" onClick={() => { reset(); setStaleDemo(false); toast.success("Demo data refreshed"); }}>Refresh demo data</Button>
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { markDemoCurrent(); setStaleDemo(false); }}>Keep my copy</Button>
+            </span>
           </div>
         )}
         <header className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur print:hidden">

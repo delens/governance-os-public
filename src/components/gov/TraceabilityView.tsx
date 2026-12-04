@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, Download } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, Download } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/gov/help";
 import { cn } from "@/lib/utils";
-import { recallCallList, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
+import { recallCallList, recallDrills, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
 import { recallCsv } from "@/domain/engine/audit";
 import { download } from "@/lib/gov-utils";
+import { useGov } from "@/store/model";
 import type { ModelState } from "@/domain/types";
 
 const STATUS: Record<TraceChain["status"], { label: string; tone: string; Icon: typeof CircleCheck }> = {
@@ -116,6 +118,9 @@ function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
   const [since, setSince] = useState("");
   const rows = recallCallList(m, chain.cdeId, lot, since);
   const risky = rows.filter((r) => r.risk).length;
+  const record = useGov((st) => st.recordRecallDrill);
+  const drills = recallDrills(m).filter((d) => d.label.startsWith(chain.cdeName));
+  const last = drills[0];
   const file = `recall-drill-${(lot.trim() || chain.cdeName).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
   return (
     <Card data-testid="recall-drill">
@@ -130,7 +135,9 @@ function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
           <label className="space-y-1 text-xs"><span className="block font-medium">Produced or received since</span>
             <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm" aria-label="Since date" /></label>
           <Button size="sm" variant="outline" onClick={() => download(file, recallCsv(rows), "text/csv;charset=utf-8")}><Download className="h-4 w-4" />Download call list (CSV)</Button>
+          <Button size="sm" onClick={() => { record(chain.cdeId, lot, since); toast.success("Drill recorded", { description: "It is in the change log, and the steering report and blueprint show the last drill." }); }}><ClipboardCheck className="h-4 w-4" />Record this drill</Button>
         </div>
+        <p className="text-xs text-muted-foreground" data-testid="last-drill">{last ? <>Last recorded drill: {new Date(last.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, {last.label} ({last.detail}). {drills.length > 1 ? `${drills.length} drills on record.` : ""}</> : "No drill recorded yet. Record one after you have walked through the list, so the report can show it was practised."}</p>
         <p className="text-xs">{rows.length} systems to query{risky ? <>, <span className="font-medium text-destructive">{risky} with a known weak spot</span></> : ", none with a known weak spot"}.</p>
         <ol className="space-y-2">
           {rows.map((r) => (

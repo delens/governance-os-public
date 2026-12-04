@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { MaturityRadar } from "@/components/gov/charts";
-import { SevBadge } from "@/components/gov/ui";
+import { GapBadge } from "@/components/gov/ui";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
                 <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                   <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
                     <span>{item.title}</span>
-                    <SevBadge s={item.severity} />
+                    <GapBadge gap={item.gap} />
                   </li>
                 ))}</ul>
               </div>
