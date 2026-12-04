@@ -1,9 +1,11 @@
 import { syncLineage } from "@/domain/engine/lineage";
 import { appendAudit, diffModels } from "@/domain/engine/audit";
 import { closePeriodInPlace } from "@/domain/engine/periods";
+import { recallDrillEntry } from "@/domain/engine/traceability";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createSeed, upgradeModel } from "@/domain/seed";
+import { markDemoCurrent } from "@/lib/demo-freshness";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { applyAllAutoFixes, applyAutoFix } from "@/domain/engine/validation";
 import type { AutoFix, DQIssue, DQStage, ModelState, RaciValue, SimulationRun } from "@/domain/types";
@@ -34,6 +36,8 @@ interface Store {
   importModel: (m: ModelState) => void;
   /** Store a period snapshot for the next steering report's "since last period". */
   closePeriod: (label: string) => void;
+  /** Log a recall drill in the change log as evidence that it was practised. */
+  recordRecallDrill: (cdeId: string, lot: string, since: string) => void;
 }
 
 export const useGov = create<Store>()(
@@ -96,7 +100,13 @@ export const useGov = create<Store>()(
           closePeriodInPlace(m, label);
           set({ model: m });
         },
-        resetDemo: () => set({ model: createSeed() }),
+        recordRecallDrill: (cdeId, lot, since) => {
+          const m = structuredClone(get().model);
+          m.version += 1;
+          appendAudit(m, [recallDrillEntry(m, cdeId, lot, since)]);
+          set({ model: m });
+        },
+        resetDemo: () => { markDemoCurrent(); set({ model: createSeed() }); },
         startOwn: () => set({ model: createBlankModel() }),
         importModel: (m) => set({ model: upgradeModel(m) }),
       };
