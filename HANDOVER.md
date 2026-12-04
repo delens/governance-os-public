@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 11:07 CET: link preview image, About credit, demo SLA time-of-day fix (515 tests)
+1. **Link preview image.** `public/og-image.png` (1200×630). The home page (`/`) now carries og:image (+ width, height, alt), twitter:card `summary_large_image` and twitter:image, all with absolute URLs to https://governance-os.onrender.com/og-image.png. The root still sets no og:image. Test: `og-about.test.ts`.
+2. **About.** A "Who is behind it" section: "Governance OS is built and maintained by Patrick Lens." No employer and no contact; the page never had one.
+3. **Demo SLA fix.** The demo's dates are built from today at 09:00 UTC, and three issues (DQ-1048, DQ-1050, DQ-1052) are due "today". From 09:00 UTC on, they counted as breached, so every afternoon the demo read 50 findings instead of 47 and two tests failed. Resolution deadlines in the seed now run to 23:59:59 UTC of their day. Test: `sla-due-time-of-day.test.ts` (47 findings at six times of day).
+
 ### Overnight round 12: honest demo health line, "Apply fix to all N" on Review groups (4 December, 07:03 CET)
 1. **Start here health line** (`engine/demo-size.ts`, `atDemoSize`). "Typical for a mid-sized manufacturer a year or two into governance" now shows only while the demo is close to its shipped size: at most 5 more data elements and terms than shipped (30 / 16), and 1–94 findings (47 shipped). After a bulk import, or for the completed example, the line reads just "N open, N critical". A test keeps the constants equal to the seed.
 2. **"Apply fix to all N"** on a Review group whose findings all carry an auto-fix of the same kind (for example, assign the domain's data owner to 300 imported data elements).
