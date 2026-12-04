@@ -4,16 +4,17 @@
  * Pure: parse, preview, then apply. Rows whose name already exists are skipped; unknown owners, systems
  * and data elements become notes, never new records.
  */
-import { DOMAINS, LAWFUL_BASES, TRANSFER_SAFEGUARDS } from "../types";
-import type { Role, CodeList, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
+import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
+import type { Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
 import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, parseAttributes, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
 import { newId } from "./ids";
+import { newSystem } from "./estate";
 import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
-export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "contracts";
+export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "systems" | "flows" | "contracts";
 type Rec = { id: string };
 type Ctx = { m: ModelState; warn: (msg: string) => void; missingRole?: (name: string, assign: (r: Rec, id: string) => void) => void };
 
@@ -97,6 +98,7 @@ function enumCol<T, V extends string>(headers: string[], label: string, options:
     },
   };
 }
+const yesNo = (v: string): boolean | null => (/^(yes|y|true|1|x)$/i.test(v.trim()) ? true : /^(no|n|false|0)$/i.test(v.trim()) ? false : null);
 const yesNoCol = <T,>(headers: string[], label: string, field: (r: T, v: boolean) => void): Col<T> => ({
   headers, label,
   set: (r, v, c) => {
@@ -111,7 +113,17 @@ const domainCol = <T,>(field: (r: T, d: Domain) => void): Col<T> => ({
   set: (r, v, c) => { if (!v.trim()) return; const d = toDomain(v); if (!d) c.warn(`Domain "${v}" is not one of ${DOMAINS.join(", ")}, so it is left as it was.`); else field(r, d); },
 });
 
-const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule> } = {
+/** A column whose cell is one of a list of labels (case-insensitive), stored as the matching id. */
+const labelCol = <T, V extends string>(headers: string[], label: string, options: readonly { id: V; label: string }[], field: (r: T, v: V) => void): Col<T> => ({
+  headers, label,
+  set: (r, v, c) => {
+    if (!v.trim()) return;
+    const hit = options.find((o) => norm(o.label) === norm(v) || norm(o.id) === norm(v));
+    if (!hit) c.warn(`${label} "${v}" is not one of ${options.map((o) => o.label).join(", ")}, so it is left as it was.`); else field(r, hit.id);
+  },
+});
+
+const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule>; systems: Spec<DataSystem> } = {
   master: {
     label: "Master data", tab: "master", nameHeaders: ["name", "master entity", "entity"],
     existing: (m) => masterEntities(m).map((x) => x.name), make: newMasterEntity, setName: (r, v) => { r.name = v; },
@@ -241,20 +253,43 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
     ],
     template: "Record class,Basis,Months,Trigger,Action,Systems,Processing records,Owner,Legal hold,Last disposal\nSupplier invoices,Accounting law: 10 years,120,end of financial year,delete,,,Finance Data Owner,no,\n",
   },
+  systems: {
+    label: "Systems", tab: "systems", nameHeaders: ["name", "system", "application"],
+    existing: (m) => m.systems.map((x) => x.name), make: newSystem, setName: (r, v) => { r.name = v; },
+    cols: [
+      enumCol(["layer"], "Layer", SYSTEM_LAYERS, (r, v) => { r.layer = v; }),
+      labelCol(["kind", "type"], "Kind", SYSTEM_KINDS, (r, v) => { r.kind = v; }),
+      textCol(["technology", "tech", "product"], "Technology", (r, v) => { r.tech = v; }),
+      roleCol(["owner", "custodian", "system owner"], "Owner", (r, id) => { r.custodianRoleId = id; }),
+      enumCol(["classification"], "Classification", CLASSIFICATIONS, (r, v) => { r.classification = v; }),
+      yesNoCol(["personal data"], "Personal data", (r, v) => { r.personalData = v; }),
+      yesNoCol(["recovery tested", "backup tested"], "Recovery tested", (r, v) => { r.recoveryTested = v; }),
+      labelCol(["nis2"], "NIS2", NIS2_STATUSES, (r, v) => { r.nis2Status = v; }),
+    ],
+    template: "Name,Layer,Kind,Technology,Owner,Classification,Personal data,Recovery tested,NIS2\nQuality lab system,Source,Custom,LIMS,Quality Lead,Internal,no,no,Not assessed\n",
+  },
 };
 
+const FLOW_TEMPLATE = "From,To,Mode,Controlled,Data elements\nERP,Data warehouse,Automated,yes,\n";
 const CONTRACT_TEMPLATE = "From,To,Contract status,Producer,Consumer,Schema,Freshness hours,Rules,Version,Change notice\nERP,Data warehouse,draft,Sales Data Owner,Finance Data Owner,orders_v1 (see wiki),24,,0.1,30 days notice to the consumer owner\n";
 export const REGISTER_KINDS: { id: RegisterKind; label: string; tab: string }[] = [
   ...(Object.keys(SPECS) as (keyof typeof SPECS)[]).map((id) => ({ id: id as RegisterKind, label: SPECS[id].label, tab: SPECS[id].tab })),
+  { id: "flows", label: "Data flows", tab: "flows" },
   { id: "contracts", label: "Data contracts", tab: "contracts" },
 ];
 export const REGISTER_TEMPLATES: Record<RegisterKind, string> = {
   master: SPECS.master.template, reference: SPECS.reference.template, reports: SPECS.reports.template, documents: SPECS.documents.template,
-  processing: SPECS.processing.template, retention: SPECS.retention.template, contracts: CONTRACT_TEMPLATE,
+  processing: SPECS.processing.template, retention: SPECS.retention.template, systems: SPECS.systems.template, flows: FLOW_TEMPLATE, contracts: CONTRACT_TEMPLATE,
 };
 
 /** The template to download; for contracts the example row names a real flow of this model that has no contract yet. */
 export function registerTemplate(m: ModelState, kind: RegisterKind): string {
+  if (kind === "flows") {
+    const [a, b] = [m.systems.find((x) => x.layer === "Source"), m.systems.find((x) => x.layer !== "Source")];
+    if (!a || !b) return FLOW_TEMPLATE;
+    const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+    return FLOW_TEMPLATE.replace("ERP,Data warehouse,", `${q(a.name)},${q(b.name)},`);
+  }
   if (kind !== "contracts") return REGISTER_TEMPLATES[kind];
   const f = (m.flows ?? []).find((x) => !x.contract || x.contract.status === "none");
   const name = (id: string) => m.systems.find((x) => x.id === id)?.name;
@@ -329,6 +364,56 @@ function previewContracts(m: ModelState, text: string): RegisterPreview {
   return out;
 }
 
+/**
+ * Data flows are the hops of the lineage, named by their two systems (From, To), so they have their own reader.
+ * A hop between systems that are not in the model is skipped (import the systems first); an existing hop counts as
+ * unchanged, or as an update when the mode, the control or the data elements differ and updating is on.
+ */
+function previewFlows(m: ModelState, text: string, opts: { update?: boolean }): RegisterPreview {
+  const out: RegisterPreview = { kind: "flows", items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };
+  const rows = parseTable(text);
+  if (!rows.length) return { ...out, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] };
+  const header = rows[0]!;
+  const idx = (names: string[]) => header.findIndex((h) => names.includes(norm(h)));
+  const fromAt = idx(["from", "source", "producer system"]), toAt = idx(["to", "target", "consumer system"]);
+  if (fromAt < 0 || toAt < 0) return { ...out, skipped: [{ row: 1, reason: 'Name the columns "From" and "To" (the two systems of the flow).' }] };
+  const modeAt = idx(["mode", "transfer"]), ctlAt = idx(["controlled", "reconciled", "control"]), cdeAt = idx(["data elements", "critical data elements", "cdes", "elements"]);
+  out.columns = [fromAt, toAt, modeAt, ctlAt, cdeAt].filter((i) => i >= 0).map((i) => header[i]!);
+  const seen = new Set<string>();
+  rows.slice(1, 1 + 2000).forEach((r, i) => {
+    const rowNo = i + 2;
+    const warn = (message: string) => out.warnings.push({ row: rowNo, message });
+    const from = (r[fromAt] ?? "").trim(), to = (r[toAt] ?? "").trim();
+    if (!from && !to) return;
+    if (!from || !to) { out.skipped.push({ row: rowNo, reason: "From and To are both needed." }); return; }
+    const a = sysId(m, from), b = sysId(m, to);
+    if (!a || !b) { out.skipped.push({ row: rowNo, reason: `"${!a ? from : to}" is not a system in the model. Import or add the system first.` }); return; }
+    if (a === b) { out.skipped.push({ row: rowNo, reason: "From and To are the same system." }); return; }
+    const key = `${a}>${b}`;
+    if (seen.has(key)) { out.skipped.push({ row: rowNo, reason: `"${from}" to "${to}" appears earlier in the sheet.` }); return; }
+    seen.add(key);
+    const patch: Partial<DataFlow> = {};
+    const modeRaw = modeAt >= 0 ? (r[modeAt] ?? "").trim() : "";
+    if (modeRaw) { const hit = (["Automated", "Manual"] as const).find((o) => norm(o) === norm(modeRaw)); if (hit) patch.mode = hit; else warn(`Mode "${modeRaw}" is not Automated or Manual, so it is left as it is.`); }
+    const ctlRaw = ctlAt >= 0 ? (r[ctlAt] ?? "").trim() : "";
+    if (ctlRaw) { const v = yesNo(ctlRaw); if (v === null) warn(`Controlled "${ctlRaw}" is not yes or no, so it is left as it is.`); else patch.controlled = v; }
+    if (cdeAt >= 0 && (r[cdeAt] ?? "").trim()) {
+      const ids: string[] = [];
+      for (const n of list(r[cdeAt]!)) { const c = m.cdes.find((x) => norm(x.name) === norm(n)); if (!c) warn(`Data element "${n}" is not in the model, so it is not linked.`); else if (!ids.includes(c.id)) ids.push(c.id); }
+      if (ids.length) patch.cdeIds = ids;
+    }
+    const ex = m.flows.find((f) => f.from === a && f.to === b);
+    if (!ex) { out.items.push({ id: newId("flow"), from: a, to: b, cdeIds: [], mode: "Automated", controlled: false, ...patch } as unknown as Rec); return; }
+    const exRec = ex as unknown as Record<string, unknown>;
+    const keys = (Object.keys(patch) as (keyof DataFlow)[]).filter((k) => !sameValue(exRec[k], patch[k]));
+    if (!keys.length) { out.unchanged++; return; }
+    if (!opts.update) out.skipped.push({ row: rowNo, reason: EXISTING_REASON });
+    const label: Record<string, string> = { mode: "Mode", controlled: "Controlled", cdeIds: "Data elements" };
+    out.updates.push({ id: ex.id, name: `${from} → ${to}`, row: rowNo, changes: keys.map((k) => ({ column: label[k]!, from: describeValue(m, exRec[k]), to: describeValue(m, patch[k]) })), patch: Object.fromEntries(keys.map((k) => [k, patch[k]])) });
+  });
+  return out;
+}
+
 /** The existing records of a register, in the same order as `spec.existing`. */
 function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
   switch (kind) {
@@ -338,6 +423,8 @@ function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
     case "documents": return documents(m);
     case "processing": return processingActivities(m);
     case "retention": return retentionRules(m);
+    case "systems": return m.systems;
+    case "flows": return m.flows as unknown as Rec[];
     default: return [];
   }
 }
@@ -375,6 +462,7 @@ function planRegisterUpdate(m: ModelState, spec: Spec<Rec & Record<string, unkno
 
 export function previewRegister(m: ModelState, kind: RegisterKind, text: string, opts: { update?: boolean } = {}): RegisterPreview {
   if (kind === "contracts") return previewContracts(m, text);
+  if (kind === "flows") return previewFlows(m, text, opts);
   const spec = SPECS[kind] as unknown as Spec<Rec & Record<string, unknown>>;
   const empty: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };
   const rows = parseTable(text);
@@ -444,6 +532,8 @@ export function applyRegister(m: ModelState, p: RegisterPreview, opts: { createR
   else if (p.kind === "reports") m.reports = [...reportAssets(m), ...(items as ReportAsset[])];
   else if (p.kind === "documents") m.documents = [...documents(m), ...(items as DocumentRecord[])];
   else if (p.kind === "processing") m.processingActivities = [...processingActivities(m), ...(items as ProcessingActivity[])];
+  else if (p.kind === "systems") m.systems = [...m.systems, ...(items as DataSystem[])];
+  else if (p.kind === "flows") m.flows = [...m.flows, ...(items as unknown as DataFlow[])];
   else m.retentionRules = [...retentionRules(m), ...(items as RetentionRule[])];
   return items.length;
 }

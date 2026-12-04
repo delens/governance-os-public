@@ -6,7 +6,7 @@
 import { csvCell } from "./audit";
 import { codeLists, formatAttributes, masterEntities, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
-import { LAWFUL_BASES } from "../types";
+import { LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS } from "../types";
 import type { DataFlow, ModelState } from "../types";
 
 export const CSV_BOM = "\uFEFF";
@@ -44,6 +44,16 @@ export function exportCdesCsv(m: ModelState): string {
   return toCsv(
     ["Name", "Domain", "Owner", "Steward", "Certified", "Reports"],
     m.cdes.map((c) => [c.name, c.domain, role(m, c.ownerRoleId), role(m, c.stewardRoleId), yn(c.certified), c.regulatoryReports.join("; ")]),
+  );
+}
+
+export function exportSystemsCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Layer", "Kind", "Technology", "Owner", "Classification", "Personal data", "Recovery tested", "NIS2"],
+    m.systems.map((x) => [
+      x.name, x.layer, SYSTEM_KINDS.find((k) => k.id === x.kind)?.label ?? "", x.tech, role(m, x.custodianRoleId), x.classification,
+      yn(!!x.personalData), yn(x.recoveryTested), NIS2_STATUSES.find((k) => k.id === (x.nis2Status ?? "not-assessed"))?.label ?? "",
+    ]),
   );
 }
 
@@ -124,8 +134,15 @@ export function exportContractsCsv(m: ModelState): string {
   );
 }
 
+/** The lineage hops only, one row per flow; the same columns start the data contracts sheet. */
+export function exportFlowsCsv(m: ModelState): string {
+  return toCsv(["From", "To", "Mode", "Controlled", "Data elements"], (m.flows ?? []).map((f) => [sys(m, f.from), sys(m, f.to), f.mode, yn(f.controlled), names(m.cdes, f.cdeIds)]));
+}
+
 export const REGISTER_CSV = {
   master: { kind: "master-data", build: exportMasterCsv },
+  systems: { kind: "systems", build: exportSystemsCsv },
+  flows: { kind: "lineage-hops", build: exportFlowsCsv },
   reference: { kind: "code-lists", build: exportCodeListsCsv },
   processing: { kind: "processing-records", build: exportProcessingCsv },
   retention: { kind: "retention", build: exportRetentionCsv },

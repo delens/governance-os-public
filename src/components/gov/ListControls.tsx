@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { FilterBox } from "./FilterBox";
@@ -37,13 +38,13 @@ export function FacetSelect({ label, value, onChange, options, testId }: {
   );
 }
 
-export function DownloadCsvButton({ fileName, csv, disabled, testId }: {
-  fileName: string; csv: string; disabled?: boolean; testId: string;
+export function DownloadCsvButton({ fileName, csv, disabled, testId, className, label = "Download spreadsheet" }: {
+  fileName: string; csv: string; disabled?: boolean; testId: string; className?: string; label?: string;
 }) {
   return (
-    <Button type="button" size="sm" variant="outline" className="h-9 text-xs" disabled={disabled} data-testid={testId}
+    <Button type="button" size="sm" variant="outline" className={cn("h-9 text-xs", className)} disabled={disabled} data-testid={testId}
       onClick={() => download(fileName, csv, "text/csv;charset=utf-8")}>
-      <Download className="h-4 w-4" />Download spreadsheet
+      <Download className="h-4 w-4" />{label}
     </Button>
   );
 }

@@ -7,7 +7,7 @@ import { ShowMore } from "@/components/gov/paging";
 import { usePaged } from "@/lib/paging";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
-import { csvFileName, exportTermsCsv } from "@/domain/engine/sheet-export";
+import { csvFileName, exportFlowsCsv, exportSystemsCsv, exportTermsCsv } from "@/domain/engine/sheet-export";
 import { DownloadCsvButton, FacetSelect } from "@/components/gov/ListControls";
 import { matchResponsible, responsibleOptions, urlOwner, useOwnerFacet } from "@/lib/list-facets";
 import { FILTER_FROM } from "@/lib/filtered-list";
@@ -216,6 +216,7 @@ function Lineage() {
       <Card><CardContent className="flex flex-wrap items-center gap-3 p-4">
         <Label>Critical data element</Label>
         <Button size="sm" variant="outline" className="order-last" onClick={() => setAddingCde(true)}><Plus className="h-4 w-4" />Add</Button>
+        <DownloadCsvButton fileName={csvFileName(m, "lineage-hops")} csv={exportFlowsCsv(m)} disabled={m.flows.length === 0} testId="export-flows" className="order-last" label="Download all hops" />
         <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
         {(m.cdes.length > FILTER_FROM || cdeQ) && <FilterBox value={cdeQ} onChange={setCdeQ} label="Find a data element" placeholder="Find a data element" />}
         <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{pickable.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}{matching.length > LINEAGE_PICK_MAX && <div className="px-2 py-1.5 text-xs text-muted-foreground">Showing the first {LINEAGE_PICK_MAX} of {matching.length}. Type more of the name.</div>}</SelectContent></Select>
@@ -321,7 +322,7 @@ function Systems() {
   );
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle>Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2"><CardTitle className="whitespace-nowrap">Systems ({m.systems.length})</CardTitle><div className="flex flex-wrap items-center gap-2"><DownloadCsvButton fileName={csvFileName(m, "systems")} csv={exportSystemsCsv(m)} testId="export-systems" /><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></div></CardHeader>
       <CardContent className="overflow-x-auto">
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
       {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : (

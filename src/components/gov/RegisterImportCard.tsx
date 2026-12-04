@@ -67,6 +67,7 @@ export function RegisterImportCard({ kind: fixed }: { kind?: RegisterKind } = {}
           <Button size="sm" variant="outline" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose CSV file</Button>
           <Button size="sm" variant="ghost" data-testid="regimport-sample-try" onClick={() => { setText(registerSample(kind)); setDone(null); }}>Try it with the sample</Button>
         </div>
+        {kind === "flows" && <p className="text-xs text-muted-foreground" data-testid="regimport-flows-note">Each row is one hop, named by its two systems. Import or add the systems first; a hop already in the model is left as it is unless you turn on updating.</p>}
         <Textarea aria-label="Register table to import" data-testid="regimport-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={5} className="font-mono text-xs" placeholder={`Paste the table here (header row included).\n\n${registerTemplate(m, kind)}`} />
         {preview && !preview.items.length && text === registerSample(kind) && (
           <p className="text-xs text-muted-foreground" data-testid="regimport-sample-note">The sample is the Halvard demo's own list, so on the demo every row is already there. Start an empty model to see it added, or turn on updating below.</p>
@@ -92,7 +93,9 @@ export function RegisterImportCard({ kind: fixed }: { kind?: RegisterKind } = {}
           </div>
         )}
         {done && (
-          <p data-testid="regimport-done">Added {done.n} {done.n === 1 ? "row" : "rows"}{done.updated ? `, updated ${done.updated}` : ""}. <Link to="/registers" search={{ tab: REGISTER_KINDS.find((x) => x.id === done.kind)!.tab }} className="font-medium text-primary underline-offset-2 hover:underline">Open the register →</Link></p>
+          <p data-testid="regimport-done">Added {done.n} {done.n === 1 ? "row" : "rows"}{done.updated ? `, updated ${done.updated}` : ""}. {done.kind === "systems" || done.kind === "flows"
+            ? <Link to="/catalog" search={{ tab: done.kind === "systems" ? "systems" : "lineage" }} className="font-medium text-primary underline-offset-2 hover:underline">{done.kind === "systems" ? "Open the systems →" : "Open the lineage →"}</Link>
+            : <Link to="/registers" search={{ tab: REGISTER_KINDS.find((x) => x.id === done.kind)!.tab }} className="font-medium text-primary underline-offset-2 hover:underline">Open the register →</Link>}</p>
         )}
       </CardContent>
     </Card>
