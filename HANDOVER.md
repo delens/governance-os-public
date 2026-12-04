@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 23:15 CET: review round B4, Quality issues put what is due first (714 tests)
+1. **Quality issues**: the table lists open issues by deadline, breached first; closed issues fold away behind "Show N closed issues". An issue title is a button, so it opens from the keyboard.
+2. **Start here**: the health number says how it moved since the last closed period ("Up 3 since Q3 2026", or "No change").
+3. **Accessibility**: one main landmark per page (the sidebar inset is a div).
+4. **Live**: Lighthouse phone 84 / desktop 100 / accessibility 100, 492 KiB. Live e2e 14/14, zero console errors. Health unchanged (Halvard 38 / 50 / 7; Nordvik 100 / 0).
+
 ### 4 December, 23:00 CET: review round B3, every register reads first (710 tests)
 1. **Registers**: master data, code lists, retention rules, certified reports and documents now read like the processing records: a card with the facts that matter (owner, system, review date, duplicates, legal hold, approver) and a "To complete" line naming what is missing. Edit opens a side drawer with every field; each saves when you leave it.
 2. **Phone**: the facts sit two to a row; a report lists its first three critical data elements and how many more.
