@@ -96,7 +96,7 @@ function Validate() {
         </Card>
         <PhoneCollapse id="by-category" label="Weaknesses by category" summary={`${ws.length} findings across ${chart.length} categories`}>
         <Card>
-          <CardHeader className="pb-0"><CardTitle className="text-sm">Weaknesses by category — click a bar to filter</CardTitle></CardHeader>
+          <CardHeader className="pb-0"><CardTitle>Weaknesses by category — click a bar to filter</CardTitle></CardHeader>
           <CardContent className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} onClick={(e) => { const c = (e as { activeLabel?: string } | null)?.activeLabel; if (c) setCat(cat === c ? null : c); }}>
@@ -139,7 +139,7 @@ function Validate() {
         </Card>
         <PhoneCollapse id="coverage" label="Stress-test coverage" summary={`${lastPerSc.filter((x) => x.r).length} of ${lastPerSc.length} scenarios run`}>
         <Card className="self-start">
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Stress-test coverage</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Stress-test coverage</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
             {lastPerSc.map(({ s, r }) => (
               <div key={s.id} className="flex items-center gap-2 text-sm">

@@ -61,7 +61,7 @@ export function TraceabilityView({ m }: { m: ModelState }) {
       </p>
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center gap-2 pb-2">
-          <CardTitle className="text-sm">Chain for</CardTitle>
+          <CardTitle>Chain for</CardTitle>
           <Select value={current.cdeId} onValueChange={setPick}>
             <SelectTrigger className="h-8 w-64 text-xs" aria-label="Element to trace"><SelectValue /></SelectTrigger>
             <SelectContent>{chains.map((c) => <SelectItem key={c.cdeId} value={c.cdeId}>{c.cdeName}</SelectItem>)}</SelectContent>
@@ -93,7 +93,7 @@ export function TraceabilityView({ m }: { m: ModelState }) {
       </Card>
       {current.paths.length > 0 && <RecallDrill m={m} chain={current} />}
       <Card>
-        <CardHeader className="pb-1"><CardTitle className="text-sm">Recall readiness by element</CardTitle></CardHeader>
+        <CardHeader className="pb-1"><CardTitle>Recall readiness by element</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-xs">
             <thead><tr className="border-b text-left text-muted-foreground"><th className="p-2 font-medium">Element</th><th className="p-2 font-medium">Status</th><th className="p-2 text-right font-medium">Hops</th><th className="p-2 text-right font-medium">Breaks</th><th className="p-2 text-right font-medium">Manual, unchecked</th></tr></thead>
@@ -126,7 +126,7 @@ function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
   return (
     <Card data-testid="recall-drill">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Recall drill</CardTitle>
+        <CardTitle>Recall drill</CardTitle>
         <p className="text-xs text-muted-foreground">Practise a recall before you need one: name a lot and a date, and get the systems to query in order, who to call for each and what to ask.</p>
       </CardHeader>
       <CardContent className="space-y-3">

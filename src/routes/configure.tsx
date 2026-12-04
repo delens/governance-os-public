@@ -220,7 +220,7 @@ function ControlsTab({ q }: { q?: string | undefined }) {
     <div className="space-y-4">
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between pb-2">
-        <CardTitle className="text-sm">Control framework ({m.controls.length})</CardTitle>
+        <CardTitle>Control framework ({m.controls.length})</CardTitle>
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add control</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -305,7 +305,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
   );
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle>KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <ListSearch f={f} noun="measures" />
         <Table className="min-w-[900px]">
@@ -356,7 +356,7 @@ function OwnershipPanel() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Ownership matrix consistency</CardTitle>
+        <CardTitle>Ownership matrix consistency</CardTitle>
       </CardHeader>
       <CardContent className="space-y-1.5 text-xs">
         <p className="text-muted-foreground">Each CDE should have a business data owner and a data steward from its own domain, in different roles.</p>

@@ -108,7 +108,7 @@ function AiRulesPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">What AI may use</CardTitle>
+              <CardTitle>What AI may use</CardTitle>
               <p className="text-xs text-muted-foreground">One row per source. Click a dot to change the decision. Yellow means nobody has decided yet.</p>
             </CardHeader>
             <CardContent className="min-w-0">
@@ -157,7 +157,7 @@ function AiRulesPage() {
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
-              <CardHeader className="pb-2"><CardTitle className="text-sm">Gaps to close ({gaps.length})</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle>Gaps to close ({gaps.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {gaps.length === 0 && <p className="text-sm text-muted-foreground">No gaps. Every source has an owner, a decision and a recent review.</p>}
                 {gaps.map((g) => (
@@ -173,7 +173,7 @@ function AiRulesPage() {
               </CardContent>
             </Card>
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm">Track it</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle>Track it</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-sm text-muted-foreground">
                 <p>Add a measure for how many sources are in good shape, plus a quarterly control to review them.</p>
                 {tracked
@@ -238,7 +238,7 @@ function ToolsManager() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Approved AI tools</CardTitle>
+        <CardTitle>Approved AI tools</CardTitle>
         <p className="text-xs text-muted-foreground">A managed list. Rules can only name tools from this list — not free text.</p>
       </CardHeader>
       <CardContent className="space-y-3">

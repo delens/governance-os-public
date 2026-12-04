@@ -24,8 +24,8 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
     <>
       <div className="mb-4 grid min-w-0 gap-3 sm:flex sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold leading-tight">{title}</h1>
-          {shownDesc && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{shownDesc}</p>}
+          <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-[1.75rem]">{title}</h1>
+          {shownDesc && <p className="mt-1.5 max-w-3xl text-[0.9375rem] leading-relaxed text-muted-foreground">{shownDesc}</p>}
         </div>
         {actions && <div className="flex min-w-0 flex-wrap gap-2 [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
       </div>

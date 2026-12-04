@@ -82,7 +82,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Results against bands</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Results against bands</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="grid grid-cols-3 gap-2 text-center">
               {(["green", "amber", "red"] as const).map((k) => (
@@ -96,7 +96,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">CDE coverage</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>CDE coverage</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="flex items-baseline justify-between"><span className="text-muted-foreground">CDEs with ≥ 1 business rule</span><span className="font-mono text-lg font-semibold">{ruleCoveragePct(m)}%</span></div>
             {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-[10px] font-normal">{c.name}</Badge>)}</div></div>}
@@ -104,7 +104,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Rule set checks</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Rule set checks</CardTitle></CardHeader>
           <CardContent className="space-y-1.5 text-xs">
             {tolIssues.length === 0 && split.length === 0 ? <p className="text-muted-foreground">Owners, links and levels are consistent.</p> : null}
             {split.slice(0, 8).map((f) => (

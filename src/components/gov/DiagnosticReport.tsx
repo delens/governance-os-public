@@ -29,7 +29,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
       </Card>
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Where to start</CardTitle>
+          <CardTitle>Where to start</CardTitle>
           <CardDescription className="text-xs">Higher impact and lower effort first.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -70,7 +70,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">90-day plan</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle>90-day plan</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {plan.length === 0 && <p className="text-sm text-muted-foreground">No gaps to plan yet.</p>}
           {([30, 60, 90] as const).map((h) => {

@@ -75,7 +75,7 @@ function ImportPage() {
     <div className="space-y-4">
       <PageHeader title="Import from a spreadsheet" desc="Bring the glossary or the list of critical data you already keep in Excel. Paste the table, check the preview, then add it. Nothing is replaced: rows whose name already exists are skipped." />
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">1. What are you importing?</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle>1. What are you importing?</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to import">
             {KINDS.map((x) => (
@@ -93,7 +93,7 @@ function ImportPage() {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">2. Paste the table, or choose a CSV file</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle>2. Paste the table, or choose a CSV file</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <Label htmlFor="sheet" className="sr-only">Table to import</Label>
           <Textarea id="sheet" data-testid="import-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={8} className="font-mono text-xs"
@@ -133,7 +133,7 @@ function ImportPage() {
       )}
       {preview && (
         <Card data-testid="import-preview">
-          <CardHeader className="pb-2"><CardTitle className="text-sm">3. Check and add</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>3. Check and add</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.updates.length + preview.unchanged > 0 ? <>, <span className="font-semibold">{preview.updates.length}</span> to update{preview.updates.length > 0 ? ` (${fieldCount(preview.updates)} ${fieldCount(preview.updates) === 1 ? "field" : "fields"} changed)` : ""}{update ? "" : " if you turn updating on"}, {preview.unchanged} unchanged</> : null}{otherSkipped ? <>, <span className="font-semibold">{otherSkipped}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{groupNotes(preview.warnings).length}</span> {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
               {Object.keys(preview.columns).length > 0 && <span className="text-muted-foreground"> Columns used: {Object.values(preview.columns).join(", ")}.</span>}</p>

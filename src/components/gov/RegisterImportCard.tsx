@@ -40,7 +40,7 @@ export function RegisterImportCard() {
   };
   return (
     <Card data-testid="regimport-card" id="registers">
-      <CardHeader className="pb-2"><CardTitle className="text-sm">Registers: add rows to a list</CardTitle></CardHeader>
+      <CardHeader className="pb-2"><CardTitle>Registers: add rows to a list</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-xs text-muted-foreground">Use the file a register's “Download spreadsheet” button wrote, or the template. Existing names are skipped unless you turn on updating, and an owner, system or data element that is not in the model is left empty with a note. A data contract is set on a flow that already exists and has no contract yet.</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which register">

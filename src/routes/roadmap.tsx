@@ -49,7 +49,7 @@ function Roadmap() {
           <h2 className="hidden text-lg font-semibold print:block">Roadmap</h2>
           {ninety.length > 0 && (
             <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm">90-day plan</CardTitle><p className="text-xs text-muted-foreground">Generated from the diagnostic: start with high-impact, lower-effort gaps, then the harder lifts.</p></CardHeader>
+              <CardHeader className="pb-2"><CardTitle>90-day plan</CardTitle><p className="text-xs text-muted-foreground">Generated from the diagnostic: start with high-impact, lower-effort gaps, then the harder lifts.</p></CardHeader>
               <CardContent className="grid gap-3 md:grid-cols-3">
                 {([30, 60, 90] as const).map((h) => {
                   const its = ninety.filter((x) => x.horizon === h);
@@ -101,7 +101,7 @@ function PhaseCard({ phase, items, ownerLabel }: { phase: string; items: Roadmap
   const [open, setOpen] = useState(false);
   return (
     <Card>
-      <CardHeader className="pb-2"><CardTitle className="text-sm">{phase} <span className="font-mono text-xs text-muted-foreground">({items.length})</span></CardTitle></CardHeader>
+      <CardHeader className="pb-2"><CardTitle>{phase} <span className="font-mono text-xs text-muted-foreground">({items.length})</span></CardTitle></CardHeader>
       <CardContent className="space-y-2">
         {items.length === 0 ? <p className="text-xs text-muted-foreground">No items.</p> : items.map((i, n) => (
           <div key={i.id} className={cn("rounded border p-2", !open && n >= PHASE_PREVIEW && "hidden print:block")}>

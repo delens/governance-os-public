@@ -121,14 +121,14 @@ function Overview() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">Practice vs target</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>Practice vs target</CardTitle></CardHeader>
           <CardContent><MaturityRadar data={missionScores(m)} height={260} legend={false} />
             <Button asChild variant="link" size="sm" className="px-0"><Link to="/assess">Open diagnostic →</Link></Button>
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">Top weaknesses</CardTitle>
+            <CardTitle>Top weaknesses</CardTitle>
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →<ProBadge to="/validate" /></Link></Button>
           </CardHeader>
           <CardContent>
@@ -139,7 +139,7 @@ function Overview() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">KPIs</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>KPIs</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
             {m.kpis.length === 0 && <p className="text-sm text-muted-foreground">No measures added yet. Add one in Controls & KPIs<ProBadge to="/configure" /> to track whether governance is working.</p>}
             {m.kpis.slice(0, 6).map((k) => (
@@ -155,7 +155,7 @@ function Overview() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">Recent stress-test runs</CardTitle>
+            <CardTitle>Recent stress-test runs</CardTitle>
             <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/simulate">Stress-test →<ProBadge to="/simulate" /></Link></Button>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -176,7 +176,7 @@ function Overview() {
         <div className="space-y-4">
         <AiRulesCard />
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">Need a hand?</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>Need a hand?</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
             <p>Every page starts with a short box saying what it is for. Dotted words show a definition when you hover over them.</p>
             <Button asChild variant="outline" size="sm"><Link to="/glossary"><BookOpen className="h-4 w-4" />Open the glossary</Link></Button>
@@ -199,7 +199,7 @@ function AiRulesCard() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-1">
-        <CardTitle className="text-sm">AI data rules</CardTitle>
+        <CardTitle>AI data rules</CardTitle>
         <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/ai-rules">Open →<ProBadge to="/ai-rules" /></Link></Button>
       </CardHeader>
       <CardContent className="space-y-1 text-sm">
@@ -218,7 +218,7 @@ function MissionCoverage() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-1">
-        <CardTitle className="text-sm">Mission coverage</CardTitle>
+        <CardTitle>Mission coverage</CardTitle>
         <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/missions">All missions →<ProBadge to="/missions" /></Link></Button>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -261,7 +261,7 @@ function StarterDiagnostic() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">{own ? "Weak spots and quick wins" : "What the demo is showing you"}</CardTitle>
+        <CardTitle>{own ? "Weak spots and quick wins" : "What the demo is showing you"}</CardTitle>
         <p className="text-xs text-muted-foreground">{own ? "These are the gaps the checks found in your model so far. Fix them to see the score move." : "Halvard is seeded with typical gaps, so a low starting health score is expected. Fix them to see the score move."}</p>
       </CardHeader>
       <CardContent className="grid gap-4 md:grid-cols-3">

@@ -118,7 +118,7 @@ function Simulate() {
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
             <div>
-              <CardTitle className="text-sm">Scenario {sc.code}: {sc.title}</CardTitle>
+              <CardTitle>Scenario {sc.code}: {sc.title}</CardTitle>
               <div className="text-xs text-muted-foreground">Trigger: {sc.trigger}</div>
             </div>
             <div className="flex gap-1.5">
@@ -164,7 +164,7 @@ function Simulate() {
 
         <div className="space-y-4">
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Outcome</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle>Outcome</CardTitle></CardHeader>
             <CardContent>
               {!complete ? <p className="text-sm text-muted-foreground">{started ? "Stress-test in progress…" : "Run the scenario to see the outcome."}</p> : (
                 <div className="space-y-3">
@@ -192,7 +192,7 @@ function Simulate() {
           </Card>
           {complete && result.weaknesses.length > 0 && (
             <Card>
-              <CardHeader className="pb-1"><CardTitle className="text-sm">Weaknesses exposed</CardTitle></CardHeader>
+              <CardHeader className="pb-1"><CardTitle>Weaknesses exposed</CardTitle></CardHeader>
               <CardContent>{result.weaknesses.map((w) => <WeaknessRow key={w.id} w={w} />)}</CardContent>
             </Card>
           )}
@@ -202,7 +202,7 @@ function Simulate() {
       {replay && <div ref={replayRef}><RunReplay run={replay} onClose={() => setReplay(null)} /></div>}
 
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Run history ({m.runs.length})</CardTitle>{m.runs.length > 0 && <p className="text-xs text-muted-foreground">Click a run to see its timeline, decisions and weaknesses.</p>}</CardHeader>
+        <CardHeader className="pb-2"><CardTitle>Run history ({m.runs.length})</CardTitle>{m.runs.length > 0 && <p className="text-xs text-muted-foreground">Click a run to see its timeline, decisions and weaknesses.</p>}</CardHeader>
         <CardContent className="overflow-x-auto">
           {m.runs.length === 0 ? <EmptyState title="See where your model breaks" body="Pick a scenario and run it. Your results will appear here."
             action={<Button variant="outline" onClick={() => { scenariosRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); scenariosRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }}><PlayCircle className="h-4 w-4" />Pick a scenario</Button>} /> : (
@@ -242,7 +242,7 @@ function RunReplay({ run, onClose }: { run: SimulationRun; onClose: () => void }
     <Card className="border-primary/40">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
         <div>
-          <CardTitle className="text-sm">Replay: {s?.code} {s?.title}</CardTitle>
+          <CardTitle>Replay: {s?.code} {s?.title}</CardTitle>
           <div className="text-xs text-muted-foreground">{new Date(run.date).toLocaleString()} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-[10px]">{outcomeLabel(r)}</Badge></div>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>

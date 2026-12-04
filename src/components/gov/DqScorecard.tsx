@@ -28,7 +28,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
       <CostCard e={exposure} trend={costTrend} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">Pass rate by dimension vs threshold</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>Pass rate by dimension vs threshold</CardTitle></CardHeader>
           <CardContent><div className="h-64" role="img" aria-label="Bar chart of pass rate and threshold by data quality dimension">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dims} margin={{ left: -10 }}>
@@ -44,7 +44,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
           </div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-1"><CardTitle className="text-sm">Issue trend (last 6 months)</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>Issue trend (last 6 months)</CardTitle></CardHeader>
           <CardContent><div className="h-64" role="img" aria-label="Line chart of issues opened, closed and open per month">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend} margin={{ left: -20 }}>
@@ -63,7 +63,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
         </Card>
       </div>
       <Card>
-        <CardHeader className="pb-1"><CardTitle className="text-sm">Scorecard by dimension</CardTitle></CardHeader>
+        <CardHeader className="pb-1"><CardTitle>Scorecard by dimension</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <Table><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">CDEs below minimum</TableHead></TableRow></TableHeader>
             <TableBody>{dims.map((d) => (
@@ -91,7 +91,7 @@ function CostCard({ e, trend }: { e: Exposure | undefined; trend: ExposurePoint[
   const max = e.byDriver[0]?.cost ?? 1;
   return (
     <Card data-testid="dq-exposure">
-      <CardHeader className="pb-1"><CardTitle className="text-sm">Cost of poor data quality</CardTitle></CardHeader>
+      <CardHeader className="pb-1"><CardTitle>Cost of poor data quality</CardTitle></CardHeader>
       <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <div className="font-mono text-2xl font-semibold">{formatEur(e.total)}</div>

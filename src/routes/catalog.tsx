@@ -320,7 +320,7 @@ function Systems() {
   );
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm">Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle>Systems ({m.systems.length})</CardTitle><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></CardHeader>
       <CardContent className="overflow-x-auto">
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
       {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : (

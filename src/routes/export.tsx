@@ -77,7 +77,7 @@ function ExportPage() {
       <PageHeader title="Export model" desc="The whole operating model is portable, storage-agnostic JSON. Download it, re-import it, or use the mapping to load it into your governance platform." />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Download</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Download</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="text-sm text-muted-foreground">Schema <span className="font-mono">{m.schemaVersion}</span> · model v{m.version} · {(json.length / 1024).toFixed(1)} KB</div>
             <div className="flex flex-wrap gap-1.5 text-xs">
@@ -88,7 +88,7 @@ function ExportPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Import</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Import</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">Keep a copy or move it to another computer, no account needed. Opening a file (or a blueprint JSON from the Blueprint page) replaces the current model.</p>
             <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
@@ -97,14 +97,14 @@ function ExportPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">Preview</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle>Preview</CardTitle></CardHeader>
           <CardContent><pre className="h-40 overflow-auto rounded bg-muted p-2 font-mono text-[10px] leading-tight">{json.slice(0, 3000)}{json.length > 3000 && "\n…"}</pre></CardContent>
         </Card>
       </div>
       <CompareCard />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-sm">Platform mapping</CardTitle>
+          <CardTitle>Platform mapping</CardTitle>
           <Button size="sm" variant="outline" onClick={() => download("governance-os-platform-mapping.csv", csv(), "text/csv")}><FileDown className="h-4 w-4" />CSV</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">

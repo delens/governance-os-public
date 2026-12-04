@@ -143,7 +143,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
     <div className="space-y-4">
       <PhoneCollapse id="org-model" label="Organisation model" summary={model.name}>
       <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Organisation model</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><CardTitle>Organisation model</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground">Pick how the data office works with the business units.</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Organisation model">
@@ -190,7 +190,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
       <PhoneCollapse id="structure" label="Governance structure" summary={`${m.bodies.length} bodies, ${m.roles.length} roles${vacant > 0 ? `, ${vacant} vacant` : ""}`}>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-sm">Governance structure</CardTitle>
+          <CardTitle>Governance structure</CardTitle>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             {vacant > 0 && <span className="inline-flex items-center gap-1 text-destructive">Vacant ({vacant})</span>}
             {unnamed > 0 && <span>Needs a person ({unnamed})</span>}
@@ -210,7 +210,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
       <PhoneCollapse id="cde-ownership" label="Critical data element ownership" summary={`${m.cdes.length} elements, ${unownedCount} without an owner`} forceOpen={Boolean(qUrl || ownerUrl)}>
       <Card id="cde-ownership" className="scroll-mt-16">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
-          <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
+          <CardTitle>Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
           <div className="flex flex-wrap items-center gap-3">
             {(m.cdes.length > 6 || cdeQ || cdeOwner !== "all") && (
               <>
@@ -348,7 +348,7 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
     <Card id="who-answers" data-testid="team-view" className="scroll-mt-16">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <div>
-          <CardTitle className="text-sm">Who answers for what</CardTitle>
+          <CardTitle>Who answers for what</CardTitle>
           <p className="print-title mt-1 hidden text-xs print:block">{companyLabel(m)} · governance operating model · {new Date().toISOString().slice(0, 10)}</p>
           <p className="mt-1 text-xs text-muted-foreground print:hidden">Every role against the kind of thing it owns, stewards or looks after. Click a number to see what it is. The last line is what nobody answers for yet.</p>
         </div>
@@ -523,7 +523,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm">Roles ({roleRows.length === m.roles.length ? m.roles.length : `${roleRows.length} of ${m.roles.length}`})</CardTitle>
+        <CardTitle>Roles ({roleRows.length === m.roles.length ? m.roles.length : `${roleRows.length} of ${m.roles.length}`})</CardTitle>
         <div className="flex flex-wrap items-center gap-2">
         {(m.roles.length > 6 || roleQ) && <FilterBox value={roleQ} onChange={setRoleQ} label="Search roles" placeholder="Search roles or people" />}
         <Button size="sm" onClick={addRole}><Plus className="h-4 w-4" />Add role</Button>
@@ -612,7 +612,7 @@ function RaciTab() {
     <Card>
       <CardHeader className="space-y-3 pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-sm">Who does what</CardTitle>
+          <CardTitle>Who does what</CardTitle>
           <Button size="sm" variant="outline" onClick={() => edit((x) => { x.processes.push(newProcess()); })}><Plus className="h-4 w-4" />Add process</Button>
         </div>
         <p className="text-xs text-muted-foreground">R does the work, A answers for it, C is consulted, I is told. Each process needs exactly one A.</p>
@@ -784,7 +784,7 @@ function RightsTab() {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm">Decision rights</CardTitle>
+        <CardTitle>Decision rights</CardTitle>
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">

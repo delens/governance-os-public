@@ -484,7 +484,7 @@ function ContractsTab() {
         return (
           <Card key={f.id}>
             <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CardTitle className="text-sm">{sys(f.from)} → {sys(f.to)}</CardTitle>
+              <CardTitle>{sys(f.from)} → {sys(f.to)}</CardTitle>
               <span className="text-[11px] text-muted-foreground">{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · {f.cdeIds.length} CDE{f.cdeIds.length === 1 ? "" : "s"}</span>
               <div className="ml-auto flex gap-1">
                 {crit.has(f.id) && <Badge variant="outline" className="text-[11px]">Critical data</Badge>}

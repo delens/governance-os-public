@@ -168,7 +168,7 @@ function Assess() {
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Where to start</CardTitle>
+              <CardTitle>Where to start</CardTitle>
               <CardDescription className="text-xs">Higher impact and lower effort first. Open a situation to change its answer.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -185,7 +185,7 @@ function Assess() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm">90-day plan</CardTitle><CardDescription className="text-xs">Each item shows how many levels it sits below the target you set for its mission. The weak spots found in the model itself are on Review.</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardTitle>90-day plan</CardTitle><CardDescription className="text-xs">Each item shows how many levels it sits below the target you set for its mission. The weak spots found in the model itself are on Review.</CardDescription></CardHeader>
             <CardContent className="space-y-3">
               {plan.length === 0 && <p className="text-sm text-muted-foreground">No gaps to plan yet.</p>}
               {([30, 60, 90] as const).map((h) => {
