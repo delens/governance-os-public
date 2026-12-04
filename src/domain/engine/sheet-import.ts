@@ -2,7 +2,7 @@
  * Import glossary terms or critical data elements from a spreadsheet: pasted from Excel (tab-separated)
  * or a CSV file (comma or semicolon). Pure: parse, preview, then apply to a model.
  */
-import type { Classification, DataElement, Domain, GlossaryTerm, ModelState, TermStatus } from "../types";
+import type { Classification, DataElement, Domain, GlossaryTerm, ModelState, Role, TermStatus } from "../types";
 import { CLASSIFICATIONS, DOMAINS, TERM_STATUSES } from "../types";
 import { newId } from "./ids";
 
@@ -33,7 +33,7 @@ export function parseTable(text: string): string[][] {
   return rows.filter((r) => r.some((x) => x !== ""));
 }
 
-type Field = "name" | "definition" | "domain" | "owner" | "steward" | "status" | "synonyms" | "classification" | "certified" | "reports";
+type Field = "name" | "definition" | "domain" | "owner" | "steward" | "status" | "synonyms" | "classification" | "certified" | "reports" | "reviewDue" | "elements";
 const HEADERS: Record<Field, string[]> = {
   name: ["name", "term", "business term", "term name", "data element", "critical data element", "cde", "cde name", "element"],
   definition: ["definition", "description", "meaning"],
@@ -45,6 +45,8 @@ const HEADERS: Record<Field, string[]> = {
   classification: ["classification", "confidentiality", "sensitivity"],
   certified: ["certified", "certification"],
   reports: ["reports", "regulatory reports", "used in", "used in reports"],
+  reviewDue: ["review due", "next review", "review date", "next review date"],
+  elements: ["data elements", "critical data elements", "cdes", "linked data elements", "linked cdes", "linked elements"],
 };
 const norm = (s: string) => s.toLowerCase().replace(/[_\-*]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -92,12 +94,16 @@ export interface SheetPreview<T> {
   warnings: { row: number; message: string }[];
   /** Column headers that were recognised, by field. */
   columns: Partial<Record<Field, string>>;
+  /** Owner or steward names that match no role, most used first. Created only when the user opts in. */
+  newRoles: { key: string; name: string; rows: number[]; domain: Domain }[];
+  /** Where each new role would go: item index, field, and the key of the new role. */
+  pending: { index: number; field: "ownerRoleId" | "stewardRoleId"; key: string }[];
 }
 export type AnyPreview = SheetPreview<GlossaryTerm> | SheetPreview<DataElement>;
 
 export function previewSheet(m: ModelState, kind: SheetKind, text: string, defaultDomain: Domain, now = new Date()): AnyPreview {
   const rows = parseTable(text);
-  const empty = { kind, items: [], skipped: [], warnings: [], columns: {} };
+  const empty = { kind, items: [], skipped: [], warnings: [], columns: {}, newRoles: [], pending: [] };
   if (!rows.length) return { ...empty, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] } as AnyPreview;
   const header = rows[0]!;
   const col = mapHeaders(header);
@@ -111,6 +117,8 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
   const warnings: SheetPreview<unknown>["warnings"] = [];
   const today = now.toISOString().slice(0, 10);
   const items: (GlossaryTerm | DataElement)[] = [];
+  const unmatched = new Map<string, { name: string; rows: number[]; domains: Domain[] }>();
+  const pending: SheetPreview<unknown>["pending"] = [];
   const body = rows.slice(1);
   if (body.length > MAX_IMPORT_ROWS) skipped.push({ row: MAX_IMPORT_ROWS + 2, reason: `Only the first ${MAX_IMPORT_ROWS} rows are imported at once; ${body.length - MAX_IMPORT_ROWS} left out.` });
   body.slice(0, MAX_IMPORT_ROWS).forEach((r, i) => {
@@ -128,7 +136,15 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
     const role = (f: "owner" | "steward") => {
       const v = at(r, f);
       const id = matchRole(m, v);
-      if (v && !id) warnings.push({ row: rowNo, message: `${f === "owner" ? "Owner" : "Steward"} "${v}" matches no role or named person; left empty.` });
+      if (v && !id) {
+        warnings.push({ row: rowNo, message: `${f === "owner" ? "Owner" : "Steward"} "${v}" matches no role or named person; left empty unless you create the missing roles.` });
+        const key = norm(v);
+        const nr = unmatched.get(key) ?? { name: v.slice(0, 80), rows: [], domains: [] };
+        nr.rows.push(rowNo);
+        nr.domains.push(domain!);
+        unmatched.set(key, nr);
+        pending.push({ index: items.length, field: f === "owner" ? "ownerRoleId" : "stewardRoleId", key });
+      }
       return id;
     };
     const ownerRoleId = role("owner");
@@ -143,9 +159,15 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
       const rawClass = at(r, "classification");
       const classification: Classification = CLASSIFICATIONS.find((c) => c.toLowerCase() === rawClass.toLowerCase()) ?? "Internal";
       if (rawClass && classification.toLowerCase() !== rawClass.toLowerCase()) warnings.push({ row: rowNo, message: `Classification "${rawClass}" is not one of ${CLASSIFICATIONS.join(", ")}; set to Internal.` });
+      const cdeIds: string[] = [];
+      for (const el of list(at(r, "elements"))) {
+        const c = m.cdes.find((x) => norm(x.name) === norm(el));
+        if (!c) warnings.push({ row: rowNo, message: `Data element "${el}" is not in the model, so it is not linked. Import the critical data elements first, then the terms.` });
+        else if (!cdeIds.includes(c.id)) cdeIds.push(c.id);
+      }
       items.push({
-        id: newId("t"), name, definition, domain, status, ownerRoleId, stewardRoleId, cdeIds: [], synonyms: list(at(r, "synonyms")), classification,
-        updated: today, reviewDue: today, history: [{ at: now.toISOString(), status, note: "Imported from a spreadsheet" }],
+        id: newId("t"), name, definition, domain, status, ownerRoleId, stewardRoleId, cdeIds, synonyms: list(at(r, "synonyms")), classification,
+        updated: today, reviewDue: reviewDueFor(at(r, "reviewDue"), status, now, (msg) => warnings.push({ row: rowNo, message: msg })), history: [{ at: now.toISOString(), status, note: "Imported from a spreadsheet" }],
       } satisfies GlossaryTerm);
     } else {
       items.push({
@@ -153,17 +175,71 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
       } satisfies DataElement);
     }
   });
-  return { kind, items, skipped, warnings, columns } as AnyPreview;
+  const newRoles = [...unmatched.entries()]
+    .map(([key, v]) => ({ key, name: v.name, rows: [...new Set(v.rows)], domain: mostCommon(v.domains) }))
+    .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name));
+  return { kind, items, skipped, warnings, columns, newRoles, pending } as AnyPreview;
+}
+
+function mostCommon<T>(xs: T[]): T {
+  const n = new Map<T, number>();
+  for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+}
+
+/**
+ * Create a role for each owner or steward name that matched nothing. The role is named as in the sheet,
+ * has no person yet (a starter role to fill, not a vacancy) and sits with the data owners when that body exists.
+ */
+export function createMissingRoles(m: ModelState, p: AnyPreview): Map<string, string> {
+  const ids = new Map<string, string>();
+  const bodyId = m.bodies.find((b) => b.id === "b-owners")?.id ?? m.bodies[0]?.id ?? "";
+  for (const nr of p.newRoles) {
+    const key = nr.key;
+    const existing = matchRole(m, nr.name);
+    if (existing) { ids.set(key, existing); continue; }
+    const role: Role = { id: newId("r"), name: nr.name, bodyId, holder: null, capacity: 0, template: true, domain: nr.domain };
+    m.roles.push(role);
+    ids.set(key, role.id);
+  }
+  return ids;
+}
+
+/**
+ * Next review date for an imported term: the sheet's date when it has a valid one; otherwise an Approved term is
+ * due in a year (as when a term is approved in the Catalogue) and any other status is due today.
+ */
+export function reviewDueFor(raw: string, status: TermStatus, now: Date, warn: (msg: string) => void): string {
+  const v = raw.trim();
+  if (v) {
+    const iso = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : (/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(v)?.slice(1).reverse().map((x) => x.padStart(2, "0")).join("-") ?? "");
+    if (iso && !Number.isNaN(Date.parse(iso))) return iso;
+    warn(`Review date "${v}" is not a date (use YYYY-MM-DD or DD.MM.YYYY); default used.`);
+  }
+  const today = now.toISOString().slice(0, 10);
+  return status === "Approved" ? new Date(now.getTime() + 365 * 86_400_000).toISOString().slice(0, 10) : today;
 }
 
 /** Add the previewed items to the model (call inside the store's edit). */
-export function applySheet(m: ModelState, p: AnyPreview): number {
-  if (p.kind === "terms") m.terms.push(...(p.items as GlossaryTerm[]));
-  else m.cdes.push(...(p.items as DataElement[]));
-  return p.items.length;
+export function applySheet(m: ModelState, p: AnyPreview, opts: { createRoles?: boolean } = {}): { added: number; roles: number } {
+  const items = structuredClone(p.items) as (GlossaryTerm | DataElement)[];
+  let roles = 0;
+  if (opts.createRoles && p.newRoles.length) {
+    const before = m.roles.length;
+    const ids = createMissingRoles(m, p);
+    roles = m.roles.length - before;
+    for (const x of p.pending) {
+      const id = ids.get(x.key);
+      const it = items[x.index];
+      if (id && it && !it[x.field]) it[x.field] = id;
+    }
+  }
+  if (p.kind === "terms") m.terms.push(...(items as GlossaryTerm[]));
+  else m.cdes.push(...(items as DataElement[]));
+  return { added: items.length, roles };
 }
 
 export const TEMPLATES: Record<SheetKind, string> = {
-  terms: "Name,Definition,Domain,Owner,Steward,Status,Synonyms,Classification\nActive customer,A customer with at least one invoiced order in the last 12 months.,Sales,Sales Data Owner,,Draft,Active account,Internal\n",
+  terms: "Name,Definition,Domain,Owner,Steward,Status,Synonyms,Classification,Review due,Data elements\nActive customer,A customer with at least one invoiced order in the last 12 months.,Sales,Sales Data Owner,,Draft,Active account,Internal,,\n",
   cdes: "Name,Domain,Owner,Steward,Certified,Reports\nSupplier Lead Time,Supply Chain,Supply Chain Data Owner,,no,Supplier scorecard\n",
 };

@@ -31,7 +31,7 @@ describe("round 10d: spreadsheet import", () => {
     expect(p.warnings.some((w) => w.message.includes("matches no role"))).toBe(true);
     expect(p.warnings.some((w) => w.message.includes("Galaxy"))).toBe(true);
     const before = m.terms.length;
-    expect(applySheet(m, p)).toBe(2);
+    expect(applySheet(m, p).added).toBe(2);
     expect(m.terms.length).toBe(before + 2);
   });
   it("matches owners by role name or holder and skips names already in the model", () => {

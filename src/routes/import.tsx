@@ -25,7 +25,7 @@ export const Route = createFileRoute("/import")({
 });
 
 const KINDS: { id: SheetKind; label: string; columns: string; where: string }[] = [
-  { id: "terms", label: "Glossary terms", columns: "Name, Definition, Domain, Owner, Steward, Status, Synonyms, Classification", where: "Catalogue" },
+  { id: "terms", label: "Glossary terms", columns: "Name, Definition, Domain, Owner, Steward, Status, Synonyms, Classification, Review due, Data elements (names separated by ; to link the term to critical data elements already in the model, so import those first)", where: "Catalogue" },
   { id: "cdes", label: "Critical data elements", columns: "Name, Domain, Owner, Steward, Certified, Reports", where: "Operating model" },
 ];
 
@@ -35,10 +35,15 @@ function ImportPage() {
   const [kind, setKind] = useState<SheetKind>("terms");
   const [text, setText] = useState("");
   const [domain, setDomain] = useState<Domain>("Operations");
-  const [done, setDone] = useState<{ n: number; kind: SheetKind } | null>(null);
+  const [done, setDone] = useState<{ n: number; kind: SheetKind; roles: number } | null>(null);
+  const [createRoles, setCreateRoles] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const k = KINDS.find((x) => x.id === kind)!;
   const preview = useMemo(() => (text.trim() ? previewSheet(m, kind, text, domain) : null), [m, kind, text, domain]);
+  const pendingOwner = useMemo(() => {
+    const names = new Map((preview?.newRoles ?? []).map((r) => [r.key, r.name]));
+    return new Map((preview?.pending ?? []).filter((p) => p.field === "ownerRoleId").map((p) => [p.index, names.get(p.key) ?? ""]));
+  }, [preview]);
 
   const onFile = async (f: File | undefined) => {
     if (!f) return;
@@ -49,10 +54,12 @@ function ImportPage() {
   const apply = () => {
     if (!preview || !preview.items.length) return;
     const n = preview.items.length;
-    edit((x) => { applySheet(x, preview); });
-    setDone({ n, kind });
+    const roles = createRoles ? preview.newRoles.length : 0;
+    edit((x) => { applySheet(x, preview, { createRoles }); });
+    setDone({ n, kind, roles });
     setText("");
-    toast.success(`${n} ${kind === "terms" ? (n === 1 ? "term" : "terms") : (n === 1 ? "critical data element" : "critical data elements")} added`);
+    setCreateRoles(false);
+    toast.success(`${n} ${kind === "terms" ? (n === 1 ? "term" : "terms") : (n === 1 ? "critical data element" : "critical data elements")} added${roles ? `, ${roles} ${roles === 1 ? "role" : "roles"} created` : ""}`);
   };
 
   return (
@@ -94,6 +101,7 @@ function ImportPage() {
           {done.kind === "terms"
             ? <Link to="/catalog" className="font-medium text-primary underline-offset-2 hover:underline">Open the Catalogue →</Link>
             : <Link to="/design" className="font-medium text-primary underline-offset-2 hover:underline">Open the Operating model →</Link>}
+          {done.roles > 0 && <> Created {done.roles} {done.roles === 1 ? "role" : "roles"} with no person yet: <Link to="/design" search={{ tab: "roles" }} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="import-roles-link">name the people in Roles →</Link></>}
           <span className="text-muted-foreground"> Review shows what still needs an owner or a definition.</span>
         </CardContent></Card>
       )}
@@ -106,14 +114,15 @@ function ImportPage() {
             {preview.items.length > 0 && (
               <div className="overflow-x-auto rounded border">
                 <table className="w-full text-xs">
-                  <thead className="bg-muted/50 text-left"><tr><th className="p-2">Name</th>{kind === "terms" && <th className="p-2">Definition</th>}<th className="p-2">Domain</th><th className="p-2">Owner</th>{kind === "terms" ? <th className="p-2">Status</th> : <th className="p-2">Certified</th>}</tr></thead>
-                  <tbody>{preview.items.slice(0, 12).map((it) => (
+                  <thead className="bg-muted/50 text-left"><tr><th className="p-2">Name</th>{kind === "terms" && <th className="p-2">Definition</th>}<th className="p-2">Domain</th><th className="p-2">Owner</th>{kind === "terms" ? <th className="p-2">Status</th> : <th className="p-2">Certified</th>}{kind === "terms" && preview.columns.elements && <th className="p-2">Data elements</th>}</tr></thead>
+                  <tbody>{preview.items.slice(0, 12).map((it, i) => (
                     <tr key={it.id} className="border-t align-top">
                       <td className="p-2 font-medium">{it.name}</td>
                       {kind === "terms" && <td className="max-w-md p-2 text-muted-foreground">{(it as GlossaryTerm).definition || "—"}</td>}
                       <td className="p-2">{it.domain}</td>
-                      <td className={cn("p-2", !it.ownerRoleId && "text-destructive")}>{it.ownerRoleId ? m.roles.find((r) => r.id === it.ownerRoleId)?.name : "No owner"}</td>
+                      <td className={cn("p-2", !it.ownerRoleId && !(createRoles && pendingOwner.has(i)) && "text-destructive")}>{it.ownerRoleId ? m.roles.find((r) => r.id === it.ownerRoleId)?.name : createRoles && pendingOwner.has(i) ? `${pendingOwner.get(i)} (new role)` : "No owner"}</td>
                       <td className="p-2">{kind === "terms" ? (it as GlossaryTerm).status : (it as DataElement).certified ? "Yes" : "No"}</td>
+                      {kind === "terms" && preview.columns.elements && <td className="p-2">{(it as GlossaryTerm).cdeIds.map((id) => m.cdes.find((c) => c.id === id)?.name).filter(Boolean).join(", ") || "—"}</td>}
                     </tr>
                   ))}</tbody>
                 </table>
@@ -126,8 +135,19 @@ function ImportPage() {
                 {preview.warnings.map((w, i) => <li key={`w${i}`} className="text-muted-foreground">Row {w.row}: {w.message}</li>)}
               </ul>
             )}
+            {preview.newRoles.length > 0 && preview.items.length > 0 && (
+              <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-xs" data-testid="import-create-roles">
+                <input type="checkbox" className="mt-0.5 h-4 w-4" checked={createRoles} onChange={(e) => setCreateRoles(e.target.checked)} />
+                <span>
+                  <span className="font-semibold">Also create the {preview.newRoles.length} missing {preview.newRoles.length === 1 ? "role" : "roles"}</span> and assign them as owners or stewards:{" "}
+                  {preview.newRoles.slice(0, 6).map((r) => `${r.name} (${r.rows.length} ${r.rows.length === 1 ? "row" : "rows"})`).join(", ")}{preview.newRoles.length > 6 ? ` and ${preview.newRoles.length - 6} more` : ""}.
+                  <span className="block text-muted-foreground">Each is named as in your sheet, with no person yet; you name the people in Roles. Leave this off if these names are typos of roles you already have.</span>
+                </span>
+              </label>
+            )}
             <Button data-testid="import-apply" disabled={!preview.items.length} onClick={apply}>
               Add {preview.items.length} {kind === "terms" ? (preview.items.length === 1 ? "term" : "terms") : (preview.items.length === 1 ? "critical data element" : "critical data elements")}
+              {createRoles && preview.newRoles.length > 0 && ` and ${preview.newRoles.length} ${preview.newRoles.length === 1 ? "role" : "roles"}`}
             </Button>
           </CardContent>
         </Card>
