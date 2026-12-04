@@ -7,7 +7,7 @@
  *
  * Used by e2e/full-journey.spec.ts and by "Load a fully completed example" (loaded on demand, so it stays out of the first bundle).
  */
-import type { DQIssue, DQRule, DQRuleLink, ModelState, RaciValue } from "../types";
+import type { CostDriver, DQIssue, DQRule, DQRuleLink, ModelState, RaciValue } from "../types";
 import { bandsFromMinimum } from "../engine/dq";
 import { assignPerson, addRoleTo } from "../starter-roles";
 import { ITEM_GUIDES } from "../item-guides";
@@ -144,6 +144,12 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "rr-hr", recordClass: "Employee files and payroll", basis: "Employment and tax law", months: 60, trigger: "End of employment", action: "delete", systemIds: ["s-hr"], processingActivityIds: ["pa-employees"], ownerRoleId: "r-hr-owner", legalHold: false, lastDisposal: day(-60) },
     { id: "rr-contracts", recordClass: "Supplier contracts", basis: "Limitation period for claims", months: 120, trigger: "End of the contract", action: "archive", systemIds: ["s-files"], processingActivityIds: ["pa-suppliers"], ownerRoleId: "r-sc-owner", legalHold: false, lastDisposal: day(-90) },
   ];
+  m.documents = [
+    { id: "doc-policy", title: "Data governance policy", kind: "policy", version: "1.2", ownerRoleId: "r-hodg", approverRoleId: "r-cdo", status: "approved", approvedOn: day(-120), reviewDue: day(245), location: "Intranet / Data office", summary: "Ownership, decisions and the minimum controls for every domain." },
+    { id: "doc-dq-std", title: "Data quality standard", kind: "standard", version: "1.1", ownerRoleId: "r-hodg", approverRoleId: "r-cdo", status: "approved", approvedOn: day(-90), reviewDue: day(275), location: "Intranet / Data office", summary: "Dimensions, levels and issue closure times." },
+    { id: "doc-privacy-std", title: "Personal data handling standard", kind: "standard", version: "2.0", ownerRoleId: "r-dpo", approverRoleId: "r-cdo", status: "approved", approvedOn: day(-60), reviewDue: day(305), location: "Intranet / Privacy", summary: "Lawful basis, retention and access to personal data." },
+    { id: "doc-issue-proc", title: "Data issue procedure", kind: "procedure", version: "1.0", ownerRoleId: "r-hodg", approverRoleId: "r-cdo", status: "approved", approvedOn: day(-45), reviewDue: day(320), location: "Intranet / Data office", summary: "From logging to closure, with owners and time limits." },
+  ];
   const reportNames = [...new Set(m.cdes.flatMap((c) => c.regulatoryReports))];
   m.reports = reportNames.map((name, i) => ({ id: `rp-${i + 1}`, name, systemId: "s-bi", ownerRoleId: m.cdes.find((c) => c.regulatoryReports.includes(name))!.ownerRoleId, audience: "management" as const, cdeIds: m.cdes.filter((c) => c.regulatoryReports.includes(name)).map((c) => c.id), status: "certified" as const, certifiedOn: day(-30), recertifyDue: day(335) }));
 
@@ -242,6 +248,9 @@ export function buildNordvik(base: ModelState): ModelState {
     issue({ id: "i-3", title: "Two definitions of on-time delivery in the weekly report", cdeId: "cde-leadtime", report: "Delivery performance (OTIF)", severity: "medium", stage: "Assigned", ownerRoleId: "r-ops-owner", opened: -9, sla: 21, rootCause: "Operations counts the promised date, Sales counts the requested date.", rootCauseKind: "definition", remediation: "Approve one OTIF definition in the glossary and rebuild the report.", ruleIds: ["q-leadtime-reason"] }),
     issue({ id: "i-4", title: "Missing currency on intercompany invoices", cdeId: "cde-rev", report: "Annual accounts", severity: "low", stage: "Closed", ownerRoleId: "r-fin-owner", opened: -60, sla: -40, rootCause: "The interface mapped currency only for external customers.", rootCauseKind: "interface", remediation: "Mapping corrected and 212 historic lines repaired.", ruleIds: ["q-rev-complete"] }),
   ];
+  // Cost of failure on the open issues: small, because Nordvik catches problems early.
+  const costs: Record<string, [number, CostDriver]> = { "i-1": [2400, "manual effort"], "i-2": [3800, "write-offs"], "i-3": [1200, "manual effort"] };
+  for (const i of m.dqIssues) { const c = costs[i.id]; if (c) { i.costPerMonth = c[0]; i.costDriver = c[1]; } }
 
   // ---- workflows (the scenario processes are covered)
   const step = (id: string, name: string, roleId: string, sla: number, esc?: string, after?: number) => ({ id, name, roleId, slaHours: sla, ...(esc ? { escalationRoleId: esc, escalateAfterHours: after ?? sla * 2 } : {}) });

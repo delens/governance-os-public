@@ -2,6 +2,7 @@ import type { CodeList, DataContract, DataFlow, DataSystem, MasterEntity, ModelS
 import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
+import { documentReviewOverdue, documentWeaknesses } from "./documents";
 
 const DAY = 86400000;
 
@@ -205,6 +206,7 @@ export function registerSummary(m: ModelState, now = Date.now()): RegisterSummar
     { register: "Processing records (GDPR Art. 30)", entries: processingActivities(m).length, openGaps: count(["Personal data"]), headline: `${listed} of ${pd.length} systems with personal data listed in a record` },
     { register: "Retention schedule", entries: retentionRules(m).length, openGaps: count(["Retention"]), headline: `${retentionRules(m).filter((r) => !disposalOverdue(r, now)).length} of ${retentionRules(m).length} rules with evidenced disposal or on hold` },
     { register: "Certified reports", entries: reports.length, openGaps: count(["Certified reports"]), headline: `${certified} of ${reports.length} reports with a valid certificate; ${reports.filter((r) => r.status === "certified" && failingCdesOf(m, r).length).length} certified report(s) use red data` },
+    { register: "Documents", entries: (m.documents ?? []).length, openGaps: documentWeaknesses(m, now).length, headline: `${(m.documents ?? []).filter((d) => d.status === "approved" && !documentReviewOverdue(d, now)).length} of ${(m.documents ?? []).filter((d) => d.status !== "retired").length} documents approved and within their review date` },
     { register: "Data contracts", entries: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length, openGaps: count(["Data contracts"]), headline: `${agreed} of ${crit.length} flows carrying critical data under an agreed contract` },
   ];
 }
