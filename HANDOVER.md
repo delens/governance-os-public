@@ -120,7 +120,7 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-### 4 December, 15:40 CET: search on the Operating model lists, Quick search opens the exact record, lazy search dialog (571 tests)
+### 4 December, 15:30 CET: search on the Operating model lists, Quick search opens the exact record, lazy search dialog (571 tests)
 1. **Operating model search**: data element ownership gets a search box and a "Without an owner (N)" switch; Roles and RACI processes get search boxes. The boxes show above 6 rows, or whenever the address carries `?q=`.
 2. **Quick search deep links** (`src/lib/url-query.ts`): a data element opens the ownership table filtered to it; a role or process opens its filtered list; an issue opens (`/dq-issues?issue=ID`); an AI rule opens its editor (`/ai-rules?rule=ID`). Closing clears the id from the address.
 3. **Lazy dialog**: the Quick search dialog (cmdk plus the search engine) is a separate chunk loaded the first time it is opened.
