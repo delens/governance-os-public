@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 23:00 CET: review round B3, every register reads first (710 tests)
+1. **Registers**: master data, code lists, retention rules, certified reports and documents now read like the processing records: a card with the facts that matter (owner, system, review date, duplicates, legal hold, approver) and a "To complete" line naming what is missing. Edit opens a side drawer with every field; each saves when you leave it.
+2. **Phone**: the facts sit two to a row; a report lists its first three critical data elements and how many more.
+3. **Unchanged**: data contracts and the change log keep their own layout.
+4. **Live**: Lighthouse phone 85 on Registers, 87 on Start here, accessibility 100. Live e2e 14/14 on the second run (the first run's opening step timed out on a slow first page load and passed on the rerun), zero console errors.
+
 ### 4 December, 22:51 CET: review round C2, manufacturing quality rules, AI tool terms, deployer duties (710 tests)
 1. **Halvard quality rules on plant data**: five business rules on material number, bill of materials, plant, batch and yield, two of them measured by technical rules in the MDM hub and the MES. The demo stays messy: health 38 (was 40), 50 findings (was 48), 7 critical. Nordvik stays 100 with no findings.
 2. **Measured or typed in**: a business rule with no technical rule says its result is typed in, not measured; the report says how many results are measured and how many typed in.
