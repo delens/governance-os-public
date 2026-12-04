@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 12:10 CET: no cap on "Apply all simple fixes", "Show 50 more" on long lists (537 tests)
+1. **Apply all simple fixes** (`applyAllAutoFixes`): no more 60-fix cap. It applies every fix found, looks again, and stops when no fix is left or a round no longer reduces the findings. Test: a 300-row import.
+2. **Show 50 more.** Long lists show the first 50 rows, then "Show 50 more" or "Show all N" (back to 50 on a new search or filter; hidden in print). Applied to Catalogue terms and systems, Design critical-data-element ownership and Roles, and the RACI "By process" cards. Code: `lib/paging.ts`, `components/gov/paging.tsx`.
+
 ### 4 December, 11:45 CET: AI rules linked to data elements, responsibility matrix by process (531 tests)
 From a design review (private #15). Demo edition → `2026-12-04.4`.
 1. **AI rules ↔ critical data elements.** A rule names the critical data elements it covers (`cdeIds`). The rule form, the rules table and the Catalogue lineage tab show the links ("AI rules that apply"). Review has a new check, "No critical data elements linked", for rules that allow sensitive data. Deleting a data element removes it from every rule; older saved models migrate with an empty link list.
