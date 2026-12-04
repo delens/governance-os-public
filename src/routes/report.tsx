@@ -120,15 +120,19 @@ function ReportPage() {
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
         </Section>
 
-        <Section n={5} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
+        <Section n={5} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
+          <T head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
+        </Section>
+
+        <Section n={6} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
           <T head={["Data source", "AI use", "Risk band", "Logged", "Tools", "Last review"]} empty="No AI usage rules recorded yet." rows={r.aiRules.map((a) => [a.source, a.permission, a.risk, a.logged ? "Yes" : "No", a.tools, a.review])} />
         </Section>
 
-        <Section n={6} title="Open decisions" note="What the committee or a named owner needs to decide.">
+        <Section n={7} title="Open decisions" note="What the committee or a named owner needs to decide.">
           <T head={["Decision", "Who"]} empty="Nothing waiting for a decision." rows={r.decisions.map((d) => [d.what, d.who])} />
         </Section>
 
-        <Section n={7} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
+        <Section n={8} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
           <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
           {planCapped && (
             <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 print:hidden" aria-expanded={fullPlan} onClick={() => setFullPlan((v) => !v)}>

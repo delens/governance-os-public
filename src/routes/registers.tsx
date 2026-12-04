@@ -12,25 +12,27 @@ import { tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { DOMAINS, LAWFUL_BASES } from "@/domain/types";
-import type { CodeList, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity } from "@/domain/types";
+import type { CodeList, DataContract, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "@/domain/types";
 import {
-  codeListOverdue, codeLists, duplicatesOverTolerance, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, personalDataSystemsWithoutRecord, processingActivities,
+  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, emptyContract, failingCdesOf, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
+  personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
+import { flowLineage } from "@/domain/engine/lineage";
 
 export const Route = createFileRoute("/registers")({
   validateSearch: tabSearch,
   head: () => ({ meta: [
-    { title: "Master & reference data · Governance OS" },
-    { name: "description", content: "Master data entities, reference code lists and GDPR Article 30 processing records, each with an owner and the systems that carry it." },
-    { property: "og:title", content: "Master & reference data · Governance OS" },
-    { property: "og:description", content: "Master data entities, reference code lists and GDPR Article 30 processing records, each with an owner and the systems that carry it." },
+    { title: "Registers · Governance OS" },
+    { name: "description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports and data contracts, each with an owner and the systems that carry it." },
+    { property: "og:title", content: "Registers · Governance OS" },
+    { property: "og:description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports and data contracts, each with an owner and the systems that carry it." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
   component: Registers,
 });
 
-const TABS = ["master", "reference", "processing"] as const;
+const TABS = ["master", "reference", "processing", "retention", "reports", "contracts"] as const;
 const NONE = "__none";
 
 function Registers() {
@@ -40,16 +42,22 @@ function Registers() {
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "master";
   return (
     <div className="space-y-4">
-      <PageHeader title="Master & reference data" desc="Registers for master data entities, reference code lists and records of processing." />
+      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports and data contracts." />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="master">Master data ({masterEntities(m).length})</TabsTrigger>
           <TabsTrigger value="reference">Code lists ({codeLists(m).length})</TabsTrigger>
           <TabsTrigger value="processing">Processing records ({processingActivities(m).length})</TabsTrigger>
+          <TabsTrigger value="retention">Retention ({retentionRules(m).length})</TabsTrigger>
+          <TabsTrigger value="reports">Reports ({reportAssets(m).length})</TabsTrigger>
+          <TabsTrigger value="contracts">Data contracts ({(m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length})</TabsTrigger>
         </TabsList>
         <TabsContent value="master"><MasterTab /></TabsContent>
         <TabsContent value="reference"><ReferenceTab /></TabsContent>
         <TabsContent value="processing"><ProcessingTab /></TabsContent>
+        <TabsContent value="retention"><RetentionTab /></TabsContent>
+        <TabsContent value="reports"><ReportsTab /></TabsContent>
+        <TabsContent value="contracts"><ContractsTab /></TabsContent>
       </Tabs>
     </div>
   );
@@ -95,7 +103,7 @@ function IdChips({ ids, options, onChange, addLabel, label }: { ids: string[]; o
   );
 }
 
-function useUpdater<K extends "masterEntities" | "codeLists" | "processingActivities">(key: K) {
+function useUpdater<K extends "masterEntities" | "codeLists" | "processingActivities" | "retentionRules" | "reports">(key: K) {
   const edit = useGov((s) => s.edit);
   type T = NonNullable<ModelState[K]>[number];
   return {
@@ -251,6 +259,192 @@ function ProcessingTab() {
           </CardContent>
         </Card>
       ))}
+    </div>
+  );
+}
+
+const ACTIONS: { id: RetentionRule["action"]; label: string }[] = [
+  { id: "delete", label: "Delete" }, { id: "anonymise", label: "Anonymise" }, { id: "archive", label: "Archive, then delete" }, { id: "review", label: "Review case by case" },
+];
+
+function RetentionTab() {
+  const m = useModel();
+  const { upd, add, remove } = useUpdater("retentionRules");
+  const list = retentionRules(m);
+  const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
+  const acts = processingActivities(m).map((a) => ({ id: a.id, name: a.name }));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-3xl text-xs text-muted-foreground">How long each class of records is kept, what starts the clock and what happens at the end. Personal data may be kept no longer than needed (GDPR Art. 5(1)(e)); a legal hold stops disposal. Record each disposal run as evidence.</p>
+        <Button size="sm" onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>
+      </div>
+      {list.length === 0 && <EmptyState title="No retention rules yet" body="Start with accounting records, customer contacts, employee files and analytics extracts." action={<Button onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>} />}
+      {list.map((r: RetentionRule) => {
+        const late = disposalOverdue(r);
+        return (
+          <Card key={r.id}>
+            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+              <CommitInput label={`Record class ${r.id}`} className="h-8 max-w-sm text-sm font-medium" value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} />
+              <Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>
+              <OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Kept for (months)"><CommitInput type="number" min={0} label={`Months kept for ${r.recordClass}`} value={r.months} onCommit={(v) => upd(r.id, (t) => { t.months = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
+              <Field label="Clock starts at"><CommitInput label={`Trigger for ${r.recordClass}`} placeholder="e.g. end of the contract" value={r.trigger} onCommit={(v) => upd(r.id, (t) => { t.trigger = v; })} /></Field>
+              <Field label="At the end">
+                <Select value={r.action} onValueChange={(v) => upd(r.id, (t) => { t.action = v as RetentionRule["action"]; })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`End action for ${r.recordClass}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{ACTIONS.map((a) => <SelectItem key={a.id} value={a.id}>{a.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              <Field label="Owner"><RoleSelect m={m} value={r.ownerRoleId} allowNone label={`Owner of ${r.recordClass}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
+              <Field label="Why this period" className="sm:col-span-2"><CommitInput label={`Basis for ${r.recordClass}`} placeholder="e.g. accounting law, limitation period" value={r.basis} onCommit={(v) => upd(r.id, (t) => { t.basis = v; })} /></Field>
+              <Field label="Last disposal run">
+                <CommitInput label={`Last disposal of ${r.recordClass}`} placeholder="YYYY-MM-DD" className={cn(late && "border-destructive")} value={r.lastDisposal.slice(0, 10)} onCommit={(v) => upd(r.id, (t) => { t.lastDisposal = v; })} />
+              </Field>
+              <Field label="Legal hold">
+                <Select value={r.legalHold ? "yes" : "no"} onValueChange={(v) => upd(r.id, (t) => { t.legalHold = v === "yes"; })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Legal hold on ${r.recordClass}`}><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="no">No hold</SelectItem><SelectItem value="yes">On hold: do not dispose</SelectItem></SelectContent>
+                </Select>
+              </Field>
+              <Field label="Systems that hold the records" className="sm:col-span-2"><IdChips label={r.recordClass} ids={r.systemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(r.id, (t) => { t.systemIds = ids; })} /></Field>
+              <Field label="Processing records it serves" className="sm:col-span-2"><IdChips label={`${r.recordClass} processing`} ids={r.processingActivityIds} options={acts} addLabel="Link processing record" onChange={(ids) => upd(r.id, (t) => { t.processingActivityIds = ids; })} /></Field>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+const AUDIENCES: { id: ReportAsset["audience"]; label: string }[] = [
+  { id: "board", label: "Board" }, { id: "regulator", label: "Regulator" }, { id: "external", label: "External (auditors, investors, customers)" }, { id: "management", label: "Management" }, { id: "operational", label: "Operational" },
+];
+const STATUSES: { id: ReportAsset["status"]; label: string }[] = [
+  { id: "certified", label: "Certified" }, { id: "in-review", label: "In review" }, { id: "not-certified", label: "Not certified" },
+];
+
+function ReportsTab() {
+  const m = useModel();
+  const { upd, add, remove } = useUpdater("reports");
+  const list = reportAssets(m);
+  const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-3xl text-xs text-muted-foreground">Reports and dashboards that decisions rely on. Certifying a report means its owner signs off the definitions, the quality results and the lineage of the critical data behind it, and repeats this before the certificate expires.</p>
+        <Button size="sm" onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>
+      </div>
+      {list.length === 0 && <EmptyState title="No reports yet" body="Start with what goes to the board, regulators and auditors." action={<Button onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>} />}
+      {list.map((r: ReportAsset) => {
+        const failing = failingCdesOf(m, r);
+        const expired = recertificationOverdue(r);
+        const exposed = HIGH_STAKES.includes(r.audience) && r.status !== "certified";
+        return (
+          <Card key={r.id}>
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
+              <CommitInput label={`Name of report ${r.id}`} className="h-8 max-w-xs text-sm font-medium" value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
+              <div className="ml-auto flex flex-wrap gap-1">
+                <Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-[11px]">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>
+                {failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-[11px]">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}
+              </div>
+              <OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Audience">
+                <Select value={r.audience} onValueChange={(v) => upd(r.id, (t) => { t.audience = v as ReportAsset["audience"]; })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Audience of ${r.name}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{AUDIENCES.map((a) => <SelectItem key={a.id} value={a.id}>{a.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              <Field label="Certification">
+                <Select value={r.status} onValueChange={(v) => upd(r.id, (t) => {
+                  t.status = v as ReportAsset["status"];
+                  if (t.status === "certified") { t.certifiedOn = new Date().toISOString().slice(0, 10); t.recertifyDue = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10); }
+                })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Certification of ${r.name}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{STATUSES.map((a) => <SelectItem key={a.id} value={a.id}>{a.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              <Field label="Owner"><RoleSelect m={m} value={r.ownerRoleId} allowNone label={`Owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
+              <Field label="Built in"><SystemSelect m={m} label={`System of ${r.name}`} value={r.systemId} onChange={(v) => upd(r.id, (t) => { t.systemId = v; })} /></Field>
+              <Field label="Certified on / recertify by">
+                <div className="flex gap-1">
+                  <CommitInput label={`Certified on, ${r.name}`} placeholder="YYYY-MM-DD" value={r.certifiedOn.slice(0, 10)} onCommit={(v) => upd(r.id, (t) => { t.certifiedOn = v; })} />
+                  <CommitInput label={`Recertify by, ${r.name}`} placeholder="YYYY-MM-DD" className={cn(expired && "border-destructive")} value={r.recertifyDue.slice(0, 10)} onCommit={(v) => upd(r.id, (t) => { t.recertifyDue = v; })} />
+                </div>
+              </Field>
+              <Field label="Critical data it uses" className="sm:col-span-2 lg:col-span-3"><IdChips label={r.name} ids={r.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(r.id, (t) => { t.cdeIds = ids; })} /></Field>
+              {failing.length > 0 && <p className="text-xs text-destructive sm:col-span-2 lg:col-span-4">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p>}
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+const CONTRACT_STATUS: { id: DataContract["status"]; label: string }[] = [
+  { id: "none", label: "No contract" }, { id: "draft", label: "Draft" }, { id: "agreed", label: "Agreed" },
+];
+
+function ContractsTab() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const crit = new Set(criticalFlows(m).map((f) => f.id));
+  const sys = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  const rules = m.dqRules.filter((r) => r.kind !== "technical").map((r) => ({ id: r.id, name: r.name }));
+  const updContract = (flowId: string, fn: (c: DataContract) => void) => edit((x) => {
+    const f = x.flows.find((y) => y.id === flowId);
+    if (!f) return;
+    f.contract ??= emptyContract();
+    fn(f.contract);
+  });
+  if (!m.flows.length) return <EmptyState title="No data flows yet" body="Document the hops between systems in the catalogue's lineage view first; each hop can then carry a data contract." />;
+  return (
+    <div className="space-y-3">
+      <p className="max-w-3xl text-xs text-muted-foreground">A data contract is what the sending side promises the receiving side: the layout, how fresh the data is, which quality rules it passes, and how a change is announced. Flows that carry critical data come first. Lineage coverage of each CDE is worked out from these hops: reaching from a source to a report, and how many hops have a reconciliation control.</p>
+      {[...m.flows].sort((a, b) => Number(crit.has(b.id)) - Number(crit.has(a.id))).map((f) => {
+        const c = f.contract;
+        const gaps = contractGaps(c);
+        return (
+          <Card key={f.id}>
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
+              <CardTitle className="text-sm">{sys(f.from)} → {sys(f.to)}</CardTitle>
+              <span className="text-[11px] text-muted-foreground">{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · {f.cdeIds.length} CDE{f.cdeIds.length === 1 ? "" : "s"}</span>
+              <div className="ml-auto flex gap-1">
+                {crit.has(f.id) && <Badge variant="outline" className="text-[11px]">Critical data</Badge>}
+                <Badge variant={c?.status === "agreed" ? (gaps.length ? "destructive" : "secondary") : crit.has(f.id) ? "destructive" : "outline"} className="text-[11px]">{c?.status === "agreed" ? (gaps.length ? "Agreed, incomplete" : "Agreed") : c?.status === "draft" ? "Draft" : "No contract"}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Contract">
+                <Select value={c?.status ?? "none"} onValueChange={(v) => updContract(f.id, (t) => { t.status = v as DataContract["status"]; })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Contract status ${sys(f.from)} to ${sys(f.to)}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{CONTRACT_STATUS.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              {c && c.status !== "none" && (
+                <>
+                  <Field label="Producer owner"><RoleSelect m={m} value={c.producerRoleId} allowNone label={`Producer owner ${sys(f.from)} to ${sys(f.to)}`} onChange={(v) => updContract(f.id, (t) => { t.producerRoleId = v ?? null; })} /></Field>
+                  <Field label="Consumer owner"><RoleSelect m={m} value={c.consumerRoleId} allowNone label={`Consumer owner ${sys(f.from)} to ${sys(f.to)}`} onChange={(v) => updContract(f.id, (t) => { t.consumerRoleId = v ?? null; })} /></Field>
+                  <Field label="Fresh within (hours)"><CommitInput type="number" min={0} label={`Freshness ${sys(f.from)} to ${sys(f.to)}`} value={c.freshnessHours ?? ""} onCommit={(v) => updContract(f.id, (t) => { t.freshnessHours = v === "" ? null : Math.max(0, Number(v) || 0); })} /></Field>
+                  <Field label="Layout / schema" className="sm:col-span-2"><CommitInput label={`Schema ${sys(f.from)} to ${sys(f.to)}`} placeholder="Where the layout is described" value={c.schema} onCommit={(v) => updContract(f.id, (t) => { t.schema = v; })} /></Field>
+                  <Field label="Change notice" className="sm:col-span-2"><CommitInput label={`Change notice ${sys(f.from)} to ${sys(f.to)}`} placeholder="e.g. 30 days' notice to the consumer owner" value={c.changeNotice} onCommit={(v) => updContract(f.id, (t) => { t.changeNotice = v; })} /></Field>
+                  <Field label="Quality rules checked on delivery" className="sm:col-span-2 lg:col-span-3"><IdChips label={`rules ${sys(f.from)} to ${sys(f.to)}`} ids={c.ruleIds} options={rules} addLabel="Add rule" onChange={(ids) => updContract(f.id, (t) => { t.ruleIds = ids; })} /></Field>
+                  <Field label="Version"><CommitInput label={`Version ${sys(f.from)} to ${sys(f.to)}`} value={c.version} onCommit={(v) => updContract(f.id, (t) => { t.version = v; })} /></Field>
+                </>
+              )}
+              <div className="text-[11px] text-muted-foreground sm:col-span-2 lg:col-span-4">
+                Carries: {f.cdeIds.map((id) => { const cde = m.cdes.find((x) => x.id === id); const l = flowLineage(m, id); return cde ? `${cde.name}${l ? ` (lineage ${l.coverage}%)` : ""}` : id; }).join(", ") || "no CDEs"}
+                {gaps.length > 0 && <span className="text-destructive"> · Missing: {gaps.join(", ")}</span>}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

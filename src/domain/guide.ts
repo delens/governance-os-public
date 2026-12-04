@@ -88,9 +88,9 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   },
   "/registers": {
     phase: "design",
-    purpose: "Keep one version of shared business objects, one list of allowed codes and a record of what you do with personal data.",
-    todo: "Name the system of record, owner and match rules for each master entity, give every code list an owner and review date, then list the systems behind each processing activity.",
-    get: "Fewer duplicates, codes that mean the same everywhere, and a GDPR Article 30 record linked to real systems.",
+    purpose: "Keep the registers a data office is asked for: master data, code lists, records of processing, retention, certified reports and data contracts.",
+    todo: "Give every entry an owner, link it to the systems that carry it, and close the gaps the badges show: overdue reviews, disposal without evidence, reports without a valid certificate, flows without an agreed contract.",
+    get: "Fewer duplicates, codes that mean the same everywhere, a GDPR Article 30 record and retention schedule tied to real systems, and reports you can stand behind.",
     refs: ['gdpr', 'iso-8000']
   },
   "/dq-issues": {
