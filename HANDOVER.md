@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 11:45 CET: AI rules linked to data elements, responsibility matrix by process (531 tests)
+From a design review (private #15). Demo edition → `2026-12-04.4`.
+1. **AI rules ↔ critical data elements.** A rule names the critical data elements it covers (`cdeIds`). The rule form, the rules table and the Catalogue lineage tab show the links ("AI rules that apply"). Review has a new check, "No critical data elements linked", for rules that allow sensitive data. Deleting a data element removes it from every rule; older saved models migrate with an empty link list.
+2. **Responsibility matrix.** Design → RACI opens on "By process": one card per process with a menu per role, add and remove, and plain warnings. "All roles table" is still there.
+3. **Demo.** Halvard rules are linked to data elements, except Meeting recordings, left unlinked on purpose so the new check has something to show: 48 findings (`DEMO_SHIPPED.findings`). Nordvik's completed example is fully linked with no AI gap.
+
 ### 4 December, 11:10 CET: demo edition 2026-12-04.3
 `DEMO_EDITION` → `2026-12-04.3` (private #53). Browsers holding a demo saved before the SLA time-of-day fix are offered a refresh. The r8 story test was updated to match.
 
@@ -451,7 +457,7 @@ A generic module any company can use to decide which of its data AI tools may us
 8. **Still open from round 2, now done**: Pro tags on an empty own model (links under the empty dashboard), and the favicon (now `public/favicon.svg`, so no binary file is needed).
 
 ### Still open
-- Rules are not linked to catalogue CDEs. Linking a system suggests a sensitivity once, when a new rule is created; after that it is chosen by hand and never follows the system.
+- Linking a system suggests a sensitivity once, when a new rule is created; after that it is chosen by hand and never follows the system.
 - Existing manual measures and controls on custom processes stay "Not linked" until a mission is chosen (new ones still default to Decide). They are now listed by name on Controls & KPIs with an in-place mission picker.
 - `npm install` on Node 22 (`edgesOut` error) was not reproduced; Bun or Node 24 work.
 
