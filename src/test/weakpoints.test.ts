@@ -12,23 +12,23 @@ import { isPublicPath } from "@/lib/cloud/paths";
 import { PAGE_GUIDE } from "@/domain/guide";
 import type { ModelState } from "@/domain/types";
 
-const ACT = "dq-a2"; // a practice under way in the demo
+const ACT = "metadata-a1"; // a practice under way in the demo
 const named = (m: ModelState) => { m.roles.push({ id: "r-rev", name: "Head of Data Governance", bodyId: m.bodies[0]?.id ?? "b", holder: "Ana Ruiz", capacity: 50 }); return m; };
 const own = () => { const m = createBlankModel(); m.kind = "own"; return m; };
 
 describe("evidence review", () => {
   it("puts a delivered Done item in the review queue and counts it as in progress until approved", () => {
     const m = createSeed();
-    const before = activityPct(m, "dq");
+    const before = activityPct(m, "metadata");
     deliverFully(m, ACT);
     expect(requestActivityStatus(m, ACT, "done").ok).toBe(true);
     expect(effectiveActivity(m, ACT)).toBe("awaiting_review");
     expect(reviewQueue(m).some((q) => q.id === ACT)).toBe(true);
-    const waiting = activityPct(m, "dq");
+    const waiting = activityPct(m, "metadata");
     const reviewer = reviewerOptions(m, ACT)[0]!;
     expect(approveItem(m, ACT, reviewer.id).ok).toBe(true);
     expect(effectiveActivity(m, ACT)).toBe("done");
-    expect(activityPct(m, "dq")).toBeGreaterThan(waiting);
+    expect(activityPct(m, "metadata")).toBeGreaterThan(waiting);
     expect(waiting).toBeGreaterThanOrEqual(before);
     expect(m.delivery![ACT]!.review).toMatchObject({ state: "approved", reviewerRoleId: reviewer.id });
   });
