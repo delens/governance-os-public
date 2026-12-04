@@ -13,6 +13,7 @@ import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./hel
 import { reviewCounts, reviewQueue } from "./delivery";
 import { horizonLabel, ninetyDayPlan } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
+import { registerSummary, type RegisterSummaryRow } from "./registers";
 import { bandStatus, bandSummary, businessRules, effectivePassRate, linkBands, technicalRules } from "./dq";
 
 const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
@@ -30,6 +31,8 @@ export interface ReportData {
   issues: { title: string; severity: Severity; stage: string; owner: string; due: string }[];
   /** Business rule results against their target / acceptable / minimum levels, per CDE; amber and red first. */
   dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
+  /** Master data, code lists, processing records, retention, certified reports and data contracts. */
+  registers: RegisterSummaryRow[];
   aiRules: { source: string; permission: string; risk: string; logged: boolean; tools: string; owner: string; review: string }[];
   decisions: { what: string; who: string }[];
   next90: { when: string; title: string; why: string }[];
@@ -112,6 +115,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     people: { roles: m.roles.length, named: m.roles.filter((r) => r.holder).length, vacant, unnamed, cdesWithoutOwner },
     issues,
     dq,
+    registers: registerSummary(m, now),
     aiRules,
     decisions: decisions.slice(0, 12),
     next90,

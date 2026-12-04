@@ -3,7 +3,7 @@ import { checkRaciRow } from "./raci";
 import { workflowWarnings } from "./workflow";
 import { gapList } from "./maturity";
 import { catalogWeaknesses } from "./knowledge";
-import { registerWeaknesses } from "./registers";
+import { lifecycleWeaknesses, registerWeaknesses } from "./registers";
 import { activityPct } from "./practice";
 import { effectiveArtefact } from "./delivery";
 import { getRole, isVacant, clamp, defaultRoleIds } from "./helpers";
@@ -162,6 +162,7 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
 
   for (const w of catalogWeaknesses(m, now)) add(w);
   for (const w of registerWeaknesses(m, now)) add(w);
+  for (const w of lifecycleWeaknesses(m, now)) add(w);
   const ethicsApproved = (m.ethicsReviews ?? []).filter((r) => r.status === "Approved").length;
   if (m.aiDatasets.length > 0 && ethicsApproved === 0)
     add({ category: "Ethics", severity: "high", title: "AI datasets are in use without an approved ethics review", evidence: `${m.aiDatasets.length} AI dataset${m.aiDatasets.length > 1 ? "s" : ""} recorded; no review in the register is approved.`, impact: "Significant uses of data reach production without anyone having examined their effects.", fix: "Log a review for each significant AI use on the Responsible use page and take it to a decision.", link: { to: "/protect" } });

@@ -30,6 +30,9 @@ export function roleReferences(m: ModelState, id: string): RoleReference[] {
   for (const e of m.masterEntities ?? []) if (e.ownerRoleId === id || e.stewardRoleId === id) out.push({ kind: "Master data entity", label: e.name });
   for (const c of m.codeLists ?? []) if (c.ownerRoleId === id) out.push({ kind: "Code list", label: c.name });
   for (const a of m.processingActivities ?? []) if (a.ownerRoleId === id) out.push({ kind: "Processing record", label: a.name });
+  for (const r of m.retentionRules ?? []) if (r.ownerRoleId === id) out.push({ kind: "Retention rule", label: r.recordClass });
+  for (const r of m.reports ?? []) if (r.ownerRoleId === id) out.push({ kind: "Report", label: r.name });
+  for (const f of m.flows ?? []) if (f.contract && (f.contract.producerRoleId === id || f.contract.consumerRoleId === id)) out.push({ kind: "Data contract", label: `${f.from} → ${f.to}` });
   return out;
 }
 
