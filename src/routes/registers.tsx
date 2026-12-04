@@ -120,12 +120,19 @@ function useUpdater<K extends "masterEntities" | "codeLists" | "processingActivi
   };
 }
 
+/** Search words for a record's owner, so "no owner" or a role name finds the right rows. */
+function ownerWordsFor(m: { roles: { id: string; name: string }[] }) {
+  const names = new Map(m.roles.map((r) => [r.id, r.name]));
+  return (id: string | null | undefined): string[] => (id ? [names.get(id) ?? ""] : ["no owner"]);
+}
+
 function MasterTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("masterEntities");
   const list = masterEntities(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.domain], qUrl);
+  const f = useFilteredList(list, (x) => [x.name, x.domain, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   return (
@@ -176,10 +183,11 @@ function MasterTab() {
 
 function ReferenceTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("codeLists");
   const list = codeLists(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.standard], qUrl);
+  const f = useFilteredList(list, (x) => [x.name, x.standard, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -226,10 +234,11 @@ const DPIA: { id: ProcessingActivity["dpia"]; label: string }[] = [
 
 function ProcessingTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("processingActivities");
   const list = processingActivities(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.purpose, x.dataCategories], qUrl);
+  const f = useFilteredList(list, (x) => [x.name, x.purpose, x.dataCategories, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const uncovered = personalDataSystemsWithoutRecord(m);
   return (
@@ -288,10 +297,11 @@ const ACTIONS: { id: RetentionRule["action"]; label: string }[] = [
 
 function RetentionTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("retentionRules");
   const list = retentionRules(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.recordClass, x.basis], qUrl);
+  const f = useFilteredList(list, (x) => [x.recordClass, x.basis, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const acts = processingActivities(m).map((a) => ({ id: a.id, name: a.name }));
   return (
@@ -351,10 +361,11 @@ const STATUSES: { id: ReportAsset["status"]; label: string }[] = [
 
 function ReportsTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("reports");
   const list = reportAssets(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.audience], qUrl);
+  const f = useFilteredList(list, (x) => [x.name, x.audience, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -485,10 +496,11 @@ const STATUS_LABEL: Record<DocumentRecord["status"], string> = { draft: "Draft",
 
 function DocumentsTab() {
   const m = useModel();
+  const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("documents");
   const list = documents(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.title, x.kind], qUrl);
+  const f = useFilteredList(list, (x) => [x.title, x.kind, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">

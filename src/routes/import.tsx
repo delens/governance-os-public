@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
+import { nextAfterImport } from "@/domain/engine/after-import";
 import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
 import { toast } from "sonner";
@@ -107,7 +108,19 @@ function ImportPage() {
             ? <Link to="/catalog" className="font-medium text-primary underline-offset-2 hover:underline">Open the Catalogue →</Link>
             : <Link to="/design" className="font-medium text-primary underline-offset-2 hover:underline">Open the Operating model →</Link>}
           {done.roles > 0 && <> Created {done.roles} {done.roles === 1 ? "role" : "roles"} with no person yet: <Link to="/design" search={{ tab: "roles" }} className="font-medium text-primary underline-offset-2 hover:underline" data-testid="import-roles-link">name the people in Roles →</Link></>}
-          <span className="text-muted-foreground"> Review shows what still needs an owner or a definition.</span>
+          <div className="mt-3" data-testid="import-next">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">What to do next</div>
+            <ol className="mt-1.5 space-y-1.5">
+              {nextAfterImport(m, done.kind).map((st) => (
+                <li key={st.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span>{st.text}</span>
+                  {st.importKind
+                    ? <Button type="button" size="sm" variant="outline" className="h-7 text-xs" data-testid={`import-next-${st.id}`} onClick={() => { setKind(st.importKind!); setDone(null); setText(""); window.scrollTo({ top: 0 }); }}>Import {st.importKind === "terms" ? "terms" : "data elements"}</Button>
+                    : st.link && <Link to={st.link.to} {...(st.link.search ? { search: st.link.search } : {})} className="font-medium text-primary underline-offset-2 hover:underline" data-testid={`import-next-${st.id}`}>{st.link.label} →</Link>}
+                </li>
+              ))}
+            </ol>
+          </div>
         </CardContent></Card>
       )}
       {preview && (
