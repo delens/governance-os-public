@@ -165,6 +165,10 @@ export interface DQRuleLink {
  */
 export type DQRuleKind = "business" | "technical";
 
+/** What a data quality failure costs the business, for the cost-of-poor-quality estimate. */
+export const COST_DRIVERS = ["scrap", "returns", "late deliveries", "rework", "write-offs", "manual effort", "penalties"] as const;
+export type CostDriver = (typeof COST_DRIVERS)[number];
+
 export interface DQRule {
   id: string;
   name: string;
@@ -196,6 +200,9 @@ export interface DQRule {
   field?: string;
   /** Technical rule: the technical owner (role id). */
   technicalOwnerRoleId?: string | null;
+  /** Business rule: estimated monthly cost (EUR) while the rule is below its minimum. */
+  costPerMonth?: number;
+  costDriver?: CostDriver;
 }
 
 /** Training/validation/test dataset of an AI system, with group outcome rates for a bias screen. */
@@ -321,6 +328,9 @@ export interface DQIssue {
   /** DQ rules that detected or govern the issue. */
   ruleIds?: string[];
   history: { at: string; stage: DQStage; note: string }[];
+  /** Estimated monthly cost (EUR) while the issue is open. */
+  costPerMonth?: number;
+  costDriver?: CostDriver;
 }
 
 export type FixRoute = "/ai-rules" | "/design" | "/configure" | "/assess" | "/simulate" | "/dq-issues" | "/catalog" | "/missions" | "/change" | "/protect" | "/registers";
@@ -656,6 +666,59 @@ export interface ProcessingActivity {
   dpia: "done" | "needed" | "not-needed" | "not-assessed";
 }
 
+/** A governed document: policy, standard, procedure, guideline or a kept record. */
+export interface DocumentRecord {
+  id: string;
+  title: string;
+  kind: "policy" | "standard" | "procedure" | "guideline" | "record";
+  version: string;
+  ownerRoleId: string | null;
+  /** Who signs it off. Should not be the owner (four eyes). */
+  approverRoleId: string | null;
+  status: "draft" | "in-review" | "approved" | "retired";
+  /** ISO date of the last approval, "" if never. */
+  approvedOn: string;
+  /** ISO date of the next review, "" if not set. */
+  reviewDue: string;
+  /** Where the document lives: an address or a path. */
+  location: string;
+  summary: string;
+}
+export const DOCUMENT_KINDS: DocumentRecord["kind"][] = ["policy", "standard", "procedure", "guideline", "record"];
+export const DOCUMENT_STATUSES: DocumentRecord["status"][] = ["draft", "in-review", "approved", "retired"];
+
+/** One line in the change log. Written automatically on every edit. */
+export interface AuditEntry {
+  id: string;
+  /** ISO timestamp. */
+  at: string;
+  /** Model version after the change. */
+  version: number;
+  kind: "change" | "approval" | "period-close";
+  /** Which part of the model, e.g. "Business rules". */
+  area: string;
+  action: "added" | "changed" | "removed" | "approved" | "sent back" | "closed period";
+  /** The thing that changed, by name. */
+  label: string;
+  /** Short detail, e.g. "stage: Analysis → Remediation". */
+  detail?: string;
+}
+
+/** What the model looked like at a period close, kept so the next steering report can say what moved. */
+export interface PeriodSnapshot {
+  id: string;
+  /** ISO timestamp of the close. */
+  at: string;
+  label: string;
+  health: number;
+  kpis: Record<string, number>;
+  openIssueIds: string[];
+  /** Findings by title (titles name the object, so they are stable enough to compare). */
+  findings: string[];
+  /** Monthly cost of failure at the close, in the model currency. */
+  exposure?: number;
+}
+
 export interface ModelState {
   schemaVersion: string;
   /** "own" for a model the person started blank; missing or "demo" for the Halvard Group demo. */
@@ -700,6 +763,12 @@ export interface ModelState {
   retentionRules?: RetentionRule[];
   /** Certified reports register. */
   reports?: ReportAsset[];
+  /** Documents and records register (demo and new models). */
+  documents?: DocumentRecord[];
+  /** Change log, newest last, capped. */
+  auditLog?: AuditEntry[];
+  /** Period closes, oldest first. */
+  periods?: PeriodSnapshot[];
   terms: GlossaryTerm[];
   systems: DataSystem[];
   flows: DataFlow[];

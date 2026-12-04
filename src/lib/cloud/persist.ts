@@ -93,6 +93,7 @@ export async function loadWorkspace(id: string): Promise<{ summary: Omit<Workspa
   const { data, error } = await sb.from("workspaces").select("id, name, schema_version, updated_at, model").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Workspace not found");
+  rememberStamp(data.id, data.updated_at);
   return {
     summary: { id: data.id, name: data.name, schemaVersion: data.schema_version, updatedAt: data.updated_at },
     model: modelFromWorkspace(data.model),
@@ -110,10 +111,42 @@ export async function createWorkspace(input: { userId: string; name: string; mod
     created_by: input.userId,
   }).select("id, name, schema_version, updated_at").single();
   if (error) throw friendlyWorkspaceError(error);
+  rememberStamp(data.id, data.updated_at);
   return { id: data.id, name: data.name, schemaVersion: data.schema_version, updatedAt: data.updated_at, role: "owner" };
 }
 
-export async function saveWorkspace(id: string, model: ModelState, name?: string): Promise<void> {
+/**
+ * Optimistic concurrency. The row's updated_at (set by the database on every write) is the version
+ * we last saw for each workspace. A save only succeeds if the row still carries that stamp; otherwise
+ * someone else (another tab, another editor) saved in between and we stop instead of overwriting them.
+ */
+const seenStamp = new Map<string, string>();
+/** Saves to one workspace run one after another, so our own back-to-back saves never conflict with each other. */
+const saveQueue = new Map<string, Promise<unknown>>();
+
+export const CONFLICT_MESSAGE = "Someone else saved this workspace after you opened it. Your latest change is not saved yet: reload to see their version, or keep yours and save over it.";
+
+export class SaveConflictError extends Error {
+  readonly conflict = true;
+  constructor() { super(CONFLICT_MESSAGE); this.name = "SaveConflictError"; }
+}
+export const isSaveConflict = (e: unknown): e is SaveConflictError => e instanceof Error && (e as { conflict?: boolean }).conflict === true;
+
+/** Remember the version just loaded or created. */
+export function rememberStamp(id: string, updatedAt: string | null | undefined): void {
+  if (updatedAt) seenStamp.set(id, updatedAt); else seenStamp.delete(id);
+}
+export const stampFor = (id: string) => seenStamp.get(id);
+/** "Keep mine": the next save writes over whatever is in the cloud. */
+export function forgetStamp(id: string): void { seenStamp.delete(id); }
+
+export function saveWorkspace(id: string, model: ModelState, name?: string): Promise<void> {
+  const run = (saveQueue.get(id) ?? Promise.resolve()).catch(() => undefined).then(() => saveNow(id, model, name));
+  saveQueue.set(id, run);
+  return run;
+}
+
+async function saveNow(id: string, model: ModelState, name?: string): Promise<void> {
   const sb = getSupabase();
   if (!sb) throw new Error("Cloud is not configured");
   const payload = workspacePayload(model);
@@ -122,8 +155,18 @@ export async function saveWorkspace(id: string, model: ModelState, name?: string
     model: payload.model as unknown as Json,
   };
   if (name) patch.name = name.slice(0, 120);
-  const { error } = await sb.from("workspaces").update(patch).eq("id", id);
+  const expected = seenStamp.get(id);
+  let q = sb.from("workspaces").update(patch).eq("id", id);
+  if (expected) q = q.eq("updated_at", expected);
+  const { data, error } = await q.select("updated_at");
   if (error) throw friendlyWorkspaceError(error);
+  const row = Array.isArray(data) ? data[0] : undefined;
+  if (!row) {
+    // Nothing matched: either the stamp moved (a concurrent save) or the row is gone / not ours.
+    if (expected) throw new SaveConflictError();
+    throw new Error("Could not save the workspace: it was not found or you no longer have access.");
+  }
+  rememberStamp(id, row.updated_at);
 }
 
 export { hasLocalEdits };

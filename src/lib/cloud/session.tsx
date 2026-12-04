@@ -13,6 +13,8 @@ import {
   rememberedWorkspaceId,
   rememberWorkspaceId,
   saveWorkspace,
+  forgetStamp,
+  isSaveConflict,
   type ProfileSummary,
   type WorkspaceSummary,
 } from "./persist";
@@ -28,6 +30,10 @@ type AuthContextValue = {
   current: WorkspaceSummary | null;
   saving: boolean;
   saveError: string | null;
+  /** Set when a save was refused because the workspace changed in the cloud since we loaded it. */
+  saveConflict: boolean;
+  /** Reload the cloud version (drops the unsaved change) or keep ours and save over it. */
+  resolveConflict: (choice: "reload" | "keep") => Promise<void>;
   importOpen: boolean;
   setImportOpen: (open: boolean) => void;
   importLocalAsWorkspace: (name: string) => Promise<void>;
@@ -49,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<WorkspaceSummary | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<{ workspaceId: string } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const importModel = useGov((s) => s.importModel);
   const skipSave = useRef(false);
@@ -155,6 +162,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setImportOpen(false);
   }, [createAndOpen]);
 
+  const resolveConflict = useCallback(async (choice: "reload" | "keep") => {
+    const c = conflict;
+    if (!c) return;
+    if (choice === "reload") {
+      await openWorkspace(c.workspaceId);
+    } else {
+      forgetStamp(c.workspaceId);
+      setSaving(true);
+      try { await saveWorkspace(c.workspaceId, useGov.getState().model); }
+      finally { setSaving(false); }
+    }
+    setConflict(null);
+    setSaveError(null);
+  }, [conflict, openWorkspace]);
+
   const signOut = useCallback(async () => {
     const sb = getSupabase();
     if (sb) await sb.auth.signOut();
@@ -172,8 +194,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const plan: PlanId = user ? (profile?.plan ?? "free") : "demo";
   const value = useMemo<AuthContextValue>(() => ({
     ready, cloudEnabled, user, profile, plan, workspaces, current, saving, saveError,
+    saveConflict: conflict !== null, resolveConflict,
     importOpen, setImportOpen, importLocalAsWorkspace, openWorkspace, createAndOpen, signOut, refresh,
-  }), [ready, cloudEnabled, user, profile, plan, workspaces, current, saving, saveError, importOpen, importLocalAsWorkspace, openWorkspace, createAndOpen, signOut, refresh]);
+  }), [ready, cloudEnabled, user, profile, plan, workspaces, current, saving, saveError, conflict, resolveConflict, importOpen, importLocalAsWorkspace, openWorkspace, createAndOpen, signOut, refresh]);
 
   return (
     <AuthContext.Provider value={value}>
@@ -184,19 +207,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         skipSave={skipSave}
         onSaving={setSaving}
         onError={setSaveError}
+        onConflict={setConflict}
       />
     </AuthContext.Provider>
   );
 }
 
 export function CloudSync({
-  workspaceId, canSave, skipSave, onSaving, onError,
+  workspaceId, canSave, skipSave, onSaving, onError, onConflict,
 }: {
   workspaceId: string | null;
   canSave: boolean;
   skipSave: React.MutableRefObject<boolean>;
   onSaving: (v: boolean) => void;
   onError: (v: string | null) => void;
+  /** Called when the cloud copy moved on since we loaded it; the save was not written. */
+  onConflict?: (c: { workspaceId: string }) => void;
 }) {
   const model = useGov((s) => s.model);
   const timer = useRef<number | null>(null);
@@ -204,8 +230,8 @@ export function CloudSync({
   // The change waiting for the debounce: which workspace and which model, captured when it was made,
   // so a workspace switch, unmount or page close can still save it to the right place.
   const pending = useRef<{ workspaceId: string; model: ModelState } | null>(null);
-  const callbacks = useRef({ onSaving, onError });
-  callbacks.current = { onSaving, onError };
+  const callbacks = useRef({ onSaving, onError, onConflict });
+  callbacks.current = { onSaving, onError, onConflict };
 
   const flush = useCallback(() => {
     if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
@@ -215,7 +241,10 @@ export function CloudSync({
     callbacks.current.onSaving(true);
     void saveWorkspace(p.workspaceId, p.model)
       .then(() => callbacks.current.onError(null))
-      .catch((err: unknown) => callbacks.current.onError(err instanceof Error ? err.message : "Could not save"))
+      .catch((err: unknown) => {
+        if (isSaveConflict(err)) callbacks.current.onConflict?.({ workspaceId: p.workspaceId });
+        callbacks.current.onError(err instanceof Error ? err.message : "Could not save");
+      })
       .finally(() => callbacks.current.onSaving(false));
   }, []);
 
