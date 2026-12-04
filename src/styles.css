@@ -213,4 +213,9 @@
   body.print-team #who-answers .team-table th, body.print-team #who-answers .team-table td { padding: 2px 4px; white-space: normal; }
   body.print-team #who-answers .team-table th { vertical-align: bottom; }
   body.print-team #who-answers a { color: inherit; text-decoration: none; }
+  /* Committee pack: matrix headers run upward so twenty columns fit a portrait page. */
+  .pack-vh { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; }
+  .pack-matrix { font-size: 8pt; }
 }
+
+.pack-vh { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; max-height: 9rem; }

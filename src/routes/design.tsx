@@ -5,7 +5,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { csvFileName, exportCdesCsv } from "@/domain/engine/sheet-export";
-import { DownloadCsvButton } from "@/components/gov/ListControls";
+import { DownloadCsvButton, FacetSelect } from "@/components/gov/ListControls";
+import { matchResponsible, responsibleOptions, urlOwner, useOwnerFacet } from "@/lib/list-facets";
 import { urlQuery, useUrlQuery } from "@/lib/url-query";
 import { matchesQuery } from "@/domain/engine/search";
 import { FilterBox } from "@/components/gov/FilterBox";
@@ -28,13 +29,13 @@ import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/rac
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
 import { removeRoleFrom, roleItems, roleItemsCsv, roleReferences, type RoleItem, type RoleReference } from "@/domain/engine/roles";
 import { download } from "@/lib/gov-utils";
-import { teamView, teamViewCsv } from "@/domain/engine/team-view";
+import { ownerListLink, teamView, teamViewCsv } from "@/domain/engine/team-view";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
 
 export const Route = createFileRoute("/design")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
   head: () => ({ meta: [
     { title: "Operating model · Governance OS" },
     { name: "description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
@@ -114,19 +115,20 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
 
 function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
-  const { q: qUrl } = Route.useSearch();
+  const { q: qUrl, owner: ownerUrl } = Route.useSearch();
   const [cdeQ, setCdeQ] = useUrlQuery(qUrl);
+  const [cdeOwner, setCdeOwner] = useOwnerFacet(ownerUrl);
   const [noOwnerOnly, setNoOwnerOnly] = useState(false);
   const isUnowned = (c: ModelState["cdes"][number]) => !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
   const unownedCount = m.cdes.filter(isUnowned).length;
-  const cdeRows = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain, c.regulatoryReports.join(" ")) && (!noOwnerOnly || isUnowned(c)));
-  const cdePaged = usePaged(cdeRows, `${cdeQ}|${noOwnerOnly}`);
+  const cdeRows = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain, c.regulatoryReports.join(" ")) && (!noOwnerOnly || isUnowned(c)) && matchResponsible(c.ownerRoleId, c.stewardRoleId, cdeOwner));
+  const cdePaged = usePaged(cdeRows, `${cdeQ}|${noOwnerOnly}|${cdeOwner}`);
   // Arriving from Quick search: wait for the router to finish its own scroll reset, then show the filtered table.
   useEffect(() => {
-    if (!qUrl) return;
+    if (!qUrl && !ownerUrl) return;
     const t = window.setTimeout(() => document.getElementById("cde-ownership")?.scrollIntoView({ block: "start" }), 120);
     return () => window.clearTimeout(t);
-  }, [qUrl]);
+  }, [qUrl, ownerUrl]);
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
@@ -204,8 +206,9 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
           <div className="flex flex-wrap items-center gap-3">
-            {(m.cdes.length > 6 || cdeQ) && (
+            {(m.cdes.length > 6 || cdeQ || cdeOwner !== "all") && (
               <>
+                <FacetSelect label="Owner or steward" testId="filter-owner" value={cdeOwner} onChange={setCdeOwner} options={responsibleOptions(m.cdes, m.roles, cdeOwner)} />
                 {unownedCount > 0 && <label className="flex items-center gap-2 text-xs"><Switch checked={noOwnerOnly} onCheckedChange={setNoOwnerOnly} />Without an owner ({unownedCount})</label>}
                 <FilterBox value={cdeQ} onChange={setCdeQ} label="Search data elements" placeholder="Search data elements" />
               </>
@@ -238,7 +241,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             </TableBody>
           </Table>
           )}
-          {m.cdes.length > 0 && cdeRows.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="cde-no-match">No data element matches. <button type="button" className="underline" onClick={() => { setCdeQ(""); setNoOwnerOnly(false); }}>Clear the search</button></p>}
+          {m.cdes.length > 0 && cdeRows.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="cde-no-match">No data element matches. <button type="button" className="underline" onClick={() => { setCdeQ(""); setNoOwnerOnly(false); setCdeOwner("all"); }}>Clear the search</button></p>}
           <ShowMore paged={cdePaged} noun="data elements" />
         </CardContent>
       </Card>
@@ -385,7 +388,10 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
           <div data-testid="team-view-detail" className="rounded-md border bg-muted/30 p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="font-medium">{selName}{sel.kind ? <> · {sel.kind}</> : <> · everything</>} <span className="font-normal text-muted-foreground">({detail.length})</span></div>
-              <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSel(null)}>Close</Button>
+              <div className="flex items-center gap-1">
+                {sel.kind && ownerListLink(sel.kind, sel.who) && <Link to={ownerListLink(sel.kind, sel.who)!.to} search={ownerListLink(sel.kind, sel.who)!.search} data-testid="team-view-open-list" className="text-xs font-medium text-primary underline-offset-2 hover:underline">Open the filtered list →</Link>}
+                <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSel(null)}>Close</Button>
+              </div>
             </div>
             <ul className="mt-1.5 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
               {detail.map((i, k) => (

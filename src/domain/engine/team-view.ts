@@ -54,3 +54,22 @@ export function teamViewCsv(v: TeamView): string {
   for (const u of v.unowned) lines.push([u.kind, u.label]);
   return "\uFEFF" + lines.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
+
+const LIST_PAGES: Record<string, { to: string; tab: string }> = {
+  "Critical data element": { to: "/design", tab: "model" },
+  "Glossary term": { to: "/catalog", tab: "glossary" },
+  "Master data entity": { to: "/registers", tab: "master" },
+  "Code list": { to: "/registers", tab: "reference" },
+  "Processing record": { to: "/registers", tab: "processing" },
+  "Retention rule": { to: "/registers", tab: "retention" },
+  "Report": { to: "/registers", tab: "reports" },
+};
+
+/**
+ * The page that lists this type of thing, already filtered to one owner (`who` is a role id, or "none" for no owner).
+ * Null for types whose page has no owner filter; their items still link one by one.
+ */
+export function ownerListLink(kind: string, who: string): { to: string; search: { tab: string; owner: string } } | null {
+  const page = LIST_PAGES[kind];
+  return page ? { to: page.to, search: { tab: page.tab, owner: who } } : null;
+}

@@ -26,6 +26,7 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as KnowledgeAreasRouteImport } from './routes/knowledge-areas'
 import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as PackRouteImport } from './routes/pack'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProtectRouteImport } from './routes/protect'
 import { Route as RegistersRouteImport } from './routes/registers'
@@ -124,6 +125,11 @@ const OverviewRoute = OverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PackRoute = PackRouteImport.update({
+  id: '/pack',
+  path: '/pack',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -203,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
+  '/pack': typeof PackRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
   '/registers': typeof RegistersRoute
@@ -234,6 +241,7 @@ export interface FileRoutesByTo {
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
+  '/pack': typeof PackRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
   '/registers': typeof RegistersRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
+  '/pack': typeof PackRoute
   '/privacy': typeof PrivacyRoute
   '/protect': typeof ProtectRoute
   '/registers': typeof RegistersRoute
@@ -299,6 +308,7 @@ export interface FileRouteTypes {
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
+    | '/pack'
     | '/privacy'
     | '/protect'
     | '/registers'
@@ -330,6 +340,7 @@ export interface FileRouteTypes {
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
+    | '/pack'
     | '/privacy'
     | '/protect'
     | '/registers'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
+    | '/pack'
     | '/privacy'
     | '/protect'
     | '/registers'
@@ -393,6 +405,7 @@ export interface RootRouteChildren {
   KnowledgeAreasRoute: typeof KnowledgeAreasRoute
   MissionsRoute: typeof MissionsRoute
   OverviewRoute: typeof OverviewRoute
+  PackRoute: typeof PackRoute
   PrivacyRoute: typeof PrivacyRoute
   ProtectRoute: typeof ProtectRoute
   RegistersRoute: typeof RegistersRoute
@@ -528,6 +541,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pack': {
+      id: '/pack'
+      path: '/pack'
+      fullPath: '/pack'
+      preLoaderRoute: typeof PackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -633,6 +653,7 @@ const rootRouteChildren: RootRouteChildren = {
   KnowledgeAreasRoute: KnowledgeAreasRoute,
   MissionsRoute: MissionsRoute,
   OverviewRoute: OverviewRoute,
+  PackRoute: PackRoute,
   PrivacyRoute: PrivacyRoute,
   ProtectRoute: ProtectRoute,
   RegistersRoute: RegistersRoute,

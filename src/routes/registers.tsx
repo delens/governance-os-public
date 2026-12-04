@@ -27,13 +27,13 @@ import { useState } from "react";
 import { useFilteredList } from "@/lib/filtered-list";
 import { urlQuery } from "@/lib/url-query";
 import { FacetSelect, ListMore, ListTools } from "@/components/gov/ListControls";
-import { ownerFacetOptions, useOwnerStatus } from "@/lib/list-facets";
+import { ownerFacetOptions, urlOwner, useOwnerStatus } from "@/lib/list-facets";
 import { REGISTER_CSV, csvFileName, exportContractsCsv } from "@/domain/engine/sheet-export";
 import { TraceabilityView } from "@/components/gov/TraceabilityView";
 import { traceChains } from "@/domain/engine/traceability";
 
 export const Route = createFileRoute("/registers")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
   head: () => ({ meta: [
     { title: "Registers · Governance OS" },
     { name: "description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports, data contracts and governed documents, each with an owner, plus a log of every change." },
@@ -134,7 +134,7 @@ function MasterTab() {
   const { upd, add, remove } = useUpdater("masterEntities");
   const list = masterEntities(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.name, x.domain, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
@@ -192,7 +192,7 @@ function ReferenceTab() {
   const { upd, add, remove } = useUpdater("codeLists");
   const list = codeLists(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.name, x.standard, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
@@ -246,7 +246,7 @@ function ProcessingTab() {
   const { upd, add, remove } = useUpdater("processingActivities");
   const list = processingActivities(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.name, x.purpose, x.dataCategories, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const uncovered = personalDataSystemsWithoutRecord(m);
@@ -312,7 +312,7 @@ function RetentionTab() {
   const { upd, add, remove } = useUpdater("retentionRules");
   const list = retentionRules(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.recordClass, x.basis, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const acts = processingActivities(m).map((a) => ({ id: a.id, name: a.name }));
@@ -379,7 +379,7 @@ function ReportsTab() {
   const { upd, add, remove } = useUpdater("reports");
   const list = reportAssets(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.name, x.audience, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
@@ -530,7 +530,7 @@ function DocumentsTab() {
   const { upd, add, remove } = useUpdater("documents");
   const list = documents(m);
   const { q: qUrl } = Route.useSearch();
-  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.title, x.kind, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   return (
     <div className="space-y-3">

@@ -148,6 +148,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={openTour}>Take the tour</DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to="/pack">Committee pack (print)</Link></DropdownMenuItem>
           <DropdownMenuItem asChild><Link to="/report">Steering committee report</Link></DropdownMenuItem>
           {canExport && <DropdownMenuItem onClick={() => saveModelFile(model)}>Save to file</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem onClick={() => setOpenFile(true)}>Open from file…</DropdownMenuItem>}

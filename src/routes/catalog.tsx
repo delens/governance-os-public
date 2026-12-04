@@ -8,7 +8,8 @@ import { usePaged } from "@/lib/paging";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
 import { csvFileName, exportTermsCsv } from "@/domain/engine/sheet-export";
-import { DownloadCsvButton } from "@/components/gov/ListControls";
+import { DownloadCsvButton, FacetSelect } from "@/components/gov/ListControls";
+import { matchResponsible, responsibleOptions, urlOwner, useOwnerFacet } from "@/lib/list-facets";
 import { FILTER_FROM } from "@/lib/filtered-list";
 import { FilterBox } from "@/components/gov/FilterBox";
 import { matchesQuery } from "@/domain/engine/search";
@@ -32,7 +33,7 @@ import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, 
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
 
 export const Route = createFileRoute("/catalog")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"].slice(0, 80) } : {}) }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"].slice(0, 80) } : {}), ...urlOwner(s) }),
   head: () => ({ meta: [
     { title: "Catalogue & lineage · Governance OS" },
     { name: "description", content: "Business glossary with term lifecycle, system catalogue and CDE lineage for Halvard Group." },
@@ -86,11 +87,12 @@ function Glossary() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [q, setQ] = useSearchBox();
+  const [owner, setOwner] = useOwnerFacet(Route.useSearch().owner);
   const [status, setStatus] = useState<"all" | TermStatus>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const rows = m.terms.filter((t) => (status === "all" || t.status === status) && (t.name + " " + t.definition + " " + t.synonyms.join(" ")).toLowerCase().includes(q.toLowerCase()));
-  const paged = usePaged(rows, `${q}|${status}`);
+  const rows = m.terms.filter((t) => (status === "all" || t.status === status) && matchResponsible(t.ownerRoleId, t.stewardRoleId, owner) && (t.name + " " + t.definition + " " + t.synonyms.join(" ")).toLowerCase().includes(q.toLowerCase()));
+  const paged = usePaged(rows, `${q}|${status}|${owner}`);
   const sel = m.terms.find((t) => t.id === open);
   const role = (id: string | null) => m.roles.find((r) => r.id === id)?.name;
   const move = (t: GlossaryTerm, to: TermStatus, note: string) => edit((x) => {
@@ -107,6 +109,7 @@ function Glossary() {
           <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">All statuses</SelectItem>{TERM_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
         </Select>
+        <FacetSelect label="Owner or steward" testId="filter-owner" value={owner} onChange={setOwner} options={responsibleOptions(m.terms, m.roles, owner)} />
         <div className="flex-1" />
         <DownloadCsvButton fileName={csvFileName(m, "glossary")} csv={exportTermsCsv(m)} disabled={m.terms.length === 0} testId="export-glossary" />
         <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>

@@ -27,6 +27,7 @@ export const PAGE_HITS: readonly (SearchHit & { words: string })[] = [
   { id: "p-simulate", title: "Stress-test", where: "Page", to: "/simulate", words: "scenario simulation incident" },
   { id: "p-review", title: "Review", where: "Page", to: "/validate", words: "findings health check validation gaps" },
   { id: "p-blueprint", title: "Blueprint", where: "Page", to: "/implement", words: "policy charter document" },
+  { id: "p-pack", title: "Committee pack", where: "Page", to: "/pack", words: "print committee pack health findings what changed who answers for what" },
   { id: "p-report", title: "Steering committee report", where: "Page", to: "/report", words: "board print summary" },
   { id: "p-import", title: "Import from a spreadsheet", where: "Page", to: "/import", words: "excel csv upload template" },
   { id: "p-export", title: "Export model", where: "Page", to: "/export", words: "json download backup file collibra purview openmetadata" },
