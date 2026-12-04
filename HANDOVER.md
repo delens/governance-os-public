@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 18:25 CET: update-in-place import (opt-in), clickable "Who answers for what", print view (651 tests)
+1. **Update existing** on the Import page (glossary terms, data elements) and on the Registers card (processing records, retention rules, master data, code lists, reports, documents). Rows are matched by name. The preview reads "N to add, M to update (F fields changed), K unchanged" and, with the toggle on, lists old value to new value per field. The toggle is off by default: matching rows are skipped as before. Only columns present in the sheet with a filled cell are compared; an empty cell never clears a field; an unknown owner, status or data element keeps the old value with a note. Data contracts stay add-only. An export of the same model re-imports as nothing to update (tested for every kind). Code: `src/domain/engine/update-plan.ts`, `planUpdate` in `sheet-import.ts`, `planRegisterUpdate` / `applyRegisterUpdates` in `register-import.ts`, `src/components/gov/UpdateOptIn.tsx`.
+2. **Who answers for what**: each number in the matrix (role by type, row total, "No owner") opens the list of those items in place, each a link.
+3. **Print** button on that card prints only the card (landscape, whole matrix, full list of unowned items, company and date line); plain print CSS, no PDF library (`print-team` rules in `src/styles.css`).
+4. Mirror script copies every changed file (not only `src`); HANDOVER is pushed last.
+
 ### 4 December, 17:40 CET: import processing, retention and contracts; grouped import notes; "Who answers for what" (633 tests)
 1. **Registers import** now also takes processing records, retention rules and data contracts. Processing and retention use the export columns (lawful basis by id or label, DPIA and disposal action values, retention rules linked to processing records by name, so import processing first). A contract is set on an existing flow (From and To systems) that has no contract yet; rows with status none, an unknown flow or a flow that already has a contract are skipped with the reason. The downloaded contract template names a real flow of the current model (`registerTemplate` in `src/domain/engine/register-import.ts`).
 2. **Grouped notes**: a repeated note on both importers becomes one line with its rows ("Owner X matches no role (rows 2, 3 and 7)"; `src/domain/engine/import-notes.ts`). The summary counts distinct notes.
