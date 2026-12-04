@@ -1,0 +1,59 @@
+import type { CostDriver, ModelState } from "../types";
+import { businessRules, effectivePassRate } from "./dq";
+
+export interface ExposureItem { kind: "issue" | "rule"; id: string; label: string; driver: CostDriver | "unspecified"; cost: number }
+export interface Exposure { total: number; items: ExposureItem[]; byDriver: { driver: CostDriver | "unspecified"; cost: number; count: number }[] }
+
+const isOpen = (stage: string) => stage !== "Closed";
+const cost = (n: number | undefined): number => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
+
+/** True when any business rule or issue carries a cost estimate. */
+export const hasCostEstimates = (m: ModelState): boolean =>
+  m.dqRules.some((r) => cost(r.costPerMonth) > 0) || m.dqIssues.some((i) => cost(i.costPerMonth) > 0);
+
+/**
+ * Estimated monthly cost of poor data quality: every open issue's estimate, plus every business rule below its
+ * minimum that has no open issue linked to it (a rule with an open issue is already counted through the issue).
+ */
+export function dqExposure(m: ModelState): Exposure {
+  const items: ExposureItem[] = [];
+  const open = m.dqIssues.filter((i) => isOpen(i.stage));
+  for (const i of open) {
+    const c = cost(i.costPerMonth);
+    if (c) items.push({ kind: "issue", id: i.id, label: `${i.id} ${i.title}`, driver: i.costDriver ?? "unspecified", cost: c });
+  }
+  const covered = new Set(open.flatMap((i) => i.ruleIds ?? []));
+  for (const r of businessRules(m)) {
+    const c = cost(r.costPerMonth);
+    if (!c || covered.has(r.id) || effectivePassRate(m, r) >= r.threshold) continue;
+    items.push({ kind: "rule", id: r.id, label: r.name, driver: r.costDriver ?? "unspecified", cost: c });
+  }
+  items.sort((a, b) => b.cost - a.cost);
+  const drivers = new Map<ExposureItem["driver"], { cost: number; count: number }>();
+  for (const it of items) {
+    const d = drivers.get(it.driver) ?? { cost: 0, count: 0 };
+    drivers.set(it.driver, { cost: d.cost + it.cost, count: d.count + 1 });
+  }
+  return {
+    total: items.reduce((a, it) => a + it.cost, 0),
+    items,
+    byDriver: [...drivers].map(([driver, v]) => ({ driver, ...v })).sort((a, b) => b.cost - a.cost),
+  };
+}
+
+/** Exposure for period snapshots: undefined when nothing carries an estimate. */
+export const exposureTotal = (m: ModelState): number | undefined => (hasCostEstimates(m) ? dqExposure(m).total : undefined);
+
+export const formatEur = (n: number): string => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+
+export interface CostValue { costPerMonth?: number | undefined; costDriver?: CostDriver | undefined }
+
+/** Applies a cost edit to a rule or issue: an empty or zero amount clears the estimate. */
+export function applyCost<T extends CostValue>(t: T, patch: { amount?: string; driver?: CostDriver }): void {
+  if (patch.amount !== undefined) {
+    const n = Math.round(Number(patch.amount));
+    if (Number.isFinite(n) && n > 0) t.costPerMonth = Math.min(n, 100_000_000);
+    else { delete t.costPerMonth; delete t.costDriver; }
+  }
+  if (patch.driver !== undefined) t.costDriver = patch.driver;
+}
