@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { findWeaknesses, healthScore, SEV_ORDER } from "@/domain/engine/validation";
 import { findingsForOwner, ownerFromParam, ownerOfFinding, ownerParam } from "@/domain/engine/owner-focus";
+import { groupFindings, namesLine, type ReviewItem } from "@/domain/engine/review-groups";
 import { SCENARIOS } from "@/domain/scenarios";
 import type { Severity } from "@/domain/types";
 import { toast } from "sonner";
@@ -149,16 +150,49 @@ const REVIEW_GROUP_PREVIEW = 5;
 
 function SeverityGroup({ severity, list, ownerOf }: { severity: Severity; list: Weakness[]; ownerOf: (w: Weakness) => { param: string; name: string } | undefined }) {
   const [open, setOpen] = useState(false);
-  const visible = open ? list : list.slice(0, REVIEW_GROUP_PREVIEW);
-  const hidden = list.length - visible.length;
+  const items = useMemo(() => groupFindings(list), [list]);
+  const visible = open ? items : items.slice(0, REVIEW_GROUP_PREVIEW);
+  const hidden = items.length - visible.length;
   return (
     <div className="mb-3">
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{severity} ({list.length})</div>
-      {visible.map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} />)}
-      {(hidden > 0 || open) && list.length > REVIEW_GROUP_PREVIEW && (
+      {visible.map((it) => it.kind === "one" ? <WeaknessRow key={it.w.id} w={it.w} owner={ownerOf(it.w)} /> : <FindingGroup key={it.key} g={it} ownerOf={ownerOf} />)}
+      {(hidden > 0 || open) && items.length > REVIEW_GROUP_PREVIEW && (
         <Button type="button" variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Show fewer" : `Show all ${list.length} ${severity}`}
         </Button>
+      )}
+    </div>
+  );
+}
+
+/** Rows shown inside an opened group before "Show more". */
+const GROUP_PAGE = 20;
+
+/** Many findings with the same pattern, shown as one row that opens into the individual findings. */
+function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }>; ownerOf: (w: Weakness) => { param: string; name: string } | undefined }) {
+  const [shown, setShown] = useState(0);
+  const first = g.items[0]!;
+  return (
+    <div className="border-b py-2.5 last:border-0" data-testid="finding-group">
+      <div className="flex flex-wrap items-start gap-3">
+        <SevBadge s={first.severity} />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">{g.title} <Badge variant="secondary" className="ml-1 align-middle font-mono">×{g.items.length}</Badge></div>
+          <div className="text-xs text-muted-foreground">{namesLine(g.names)}.</div>
+          <div className="text-xs italic text-muted-foreground">Impact: {first.impact}</div>
+          <div className="text-xs">Fix: {first.fix}</div>
+        </div>
+        <div className="flex gap-1.5 print:hidden">
+          <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-expanded={shown > 0} data-testid="finding-group-toggle"
+            onClick={() => setShown((n) => (n > 0 ? 0 : GROUP_PAGE))}>{shown > 0 ? "Hide" : `Show the ${g.items.length}`}</Button>
+        </div>
+      </div>
+      {shown > 0 && (
+        <div className="ml-3 mt-1 border-l pl-3">
+          {g.items.slice(0, shown).map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} />)}
+          {shown < g.items.length && <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setShown((n) => n + GROUP_PAGE * 5)}>Show {Math.min(GROUP_PAGE * 5, g.items.length - shown)} more</Button>}
+        </div>
       )}
     </div>
   );
