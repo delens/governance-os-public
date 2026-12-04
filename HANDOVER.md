@@ -120,6 +120,14 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 22:20 CET: review round B1, ways in and phone tables (690 tests)
+1. **Start here**: three equal ways in, side by side: the messy Halvard demo, the finished Nordvik example, and your own company (the 3-minute check or an empty model). The one open now is marked. On a phone each is one line.
+2. **After the check**: an own model with answers and no critical data is offered, once, starter processes and critical data elements for its weakest area (owners left empty on purpose so Review asks for them).
+3. **Phone**: business and technical rules, controls, KPIs, data quality issues, stress-test runs, ethics reviews, the communication plan and the scorecard become one card per row; column names are copied onto each value.
+4. **Consistency**: Protect and Change use the shared section header, empty state and status pill. The demo banner is one short line; the Demo tag in the header is gone (the subtitle says it).
+5. **Registers**: three groups of three: Shared data (master data, code lists, data contracts), Privacy and records, Proof (certified reports, traceability, change log).
+6. **Live**: Lighthouse phone 85 / desktop 100 / accessibility 100, 489 KiB. Live e2e 14/14, zero console errors on 34 pages on desktop and phone.
+
 ### 4 December, 21:42 CET: review round A, fixes and facts (683 tests)
 1. **Rules**: a technical rule's owner now sits in the "System · technical owner" column. A CDE whose minimum / acceptable / target levels are out of order is flagged on the rule and in Review ("Levels out of order").
 2. **Facts**: customer and supplier processing records give the same retention as the schedule (contact details 6 years after the contract, invoices 10 years). NIS2 scope wording follows Article 2(1) (size cap with partner and linked companies) and names the size-independent cases of Article 2(2).
