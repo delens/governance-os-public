@@ -67,7 +67,7 @@ function normalizeReviews(m: ModelState): ModelState {
 }
 
 function normalizeModel(m: ModelState): ModelState {
-  return normalizeReviews(normalizeDelivery(normalizeStructuredModel(normalizeAiModel(normalizeDqRules(m)))));
+  return withSyncedLineage(normalizeReviews(normalizeDelivery(normalizeStructuredModel(normalizeAiModel(normalizeDqRules(m))))));
 }
 
 /**
@@ -96,7 +96,8 @@ export function normalizeDqRules(m: ModelState): ModelState {
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
 import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, Workflow } from "./types";
-import { seedCodeLists, seedMasterEntities, seedProcessingActivities } from "./seed-registers";
+import { seedCodeLists, seedMasterEntities, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
+import { syncLineage, withSyncedLineage } from "./engine/lineage";
 
 export const SCHEMA_VERSION = "govos/3.0";
 /** Demo dates are relative to today (09:00 UTC) so SLA status stays meaningful whenever the demo is opened or reset. The newest logged issue is dated today so the 6-month issue trend always has activity in the current month, including on the 1st. */
@@ -413,6 +414,9 @@ export function withDemoAdditions(old: ModelState): ModelState {
       dqRules: [...(next.dqRules ?? []), ...seed.dqRules.filter((r) => !have(next.dqRules, r.id))],
     };
   }
+  if (old.retentionRules === undefined && old.reports === undefined) {
+    next = { ...next, retentionRules: seed.retentionRules ?? [], reports: seed.reports ?? [], flows: (next.flows ?? []).map((f) => (f.contract ? f : { ...f, ...(seed.flows.find((s) => s.id === f.id && s.from === f.from && s.to === f.to)?.contract ? { contract: seed.flows.find((s) => s.id === f.id)!.contract! } : {}) })) };
+  }
   if ((next.kpis ?? []).some((k) => !k.metric && seed.kpis.some((s) => s.id === k.id && s.metric && s.name === k.name)))
     next = { ...next, kpis: next.kpis.map((k) => (!k.metric ? (seed.kpis.find((s) => s.id === k.id && s.metric && s.name === k.name) ?? k) : k)) };
   return next;
@@ -562,8 +566,10 @@ export function createSeed(): ModelState {
     aiTools: structuredClone(AI_TOOLS),
     terms: structuredClone(TERMS),
     systems: structuredClone(SYSTEMS),
-    flows: structuredClone(FLOWS),
+    flows: withSeedContracts(structuredClone(FLOWS)),
     masterEntities: seedMasterEntities(),
+    retentionRules: seedRetentionRules(),
+    reports: seedReports(CDES),
     codeLists: seedCodeLists(),
     processingActivities: seedProcessingActivities(),
     artefacts: { ...ARTEFACTS, ...EXTRA_ARTEFACTS },
@@ -578,6 +584,7 @@ export function createSeed(): ModelState {
     diagnosticConfidence: { "d-dispute": "high", "d-quality": "medium", "d-ethics": "medium", "d-measure": "low" },
     diagnosticMode: "full",
   });
+  syncLineage(seed);
   alignKpiHistory(seed);
   return seed;
 }
@@ -606,6 +613,8 @@ export function createBlankModel(): ModelState {
   m.masterEntities = [];
   m.codeLists = [];
   m.processingActivities = [];
+  m.retentionRules = [];
+  m.reports = [];
   m.artefacts = {};
   m.activityStatus = {};
   m.delivery = {};

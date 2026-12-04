@@ -137,6 +137,16 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "f7", from: "s-dwh", to: "s-bi", cdeIds: ["cde-rev", "cde-margin", "cde-stock", "cde-leadtime"], mode: "Automated", controlled: true },
   ];
 
+  // ---- data contracts on every flow, retention schedule and certified reports
+  m.retentionRules = [
+    { id: "rr-accounting", recordClass: "Accounting records", basis: "Accounting law: 10 years", months: 120, trigger: "End of the financial year", action: "archive", systemIds: ["s-erp", "s-dwh", "s-etl"], processingActivityIds: ["pa-customers"], ownerRoleId: "r-fin-owner", legalHold: false, lastDisposal: day(-40) },
+    { id: "rr-customers", recordClass: "Customer contacts", basis: "Contract; removed once the relationship ends", months: 36, trigger: "End of the customer contract", action: "delete", systemIds: ["s-crm"], processingActivityIds: ["pa-customers"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: day(-25) },
+    { id: "rr-hr", recordClass: "Employee files and payroll", basis: "Employment and tax law", months: 60, trigger: "End of employment", action: "delete", systemIds: ["s-hr"], processingActivityIds: ["pa-employees"], ownerRoleId: "r-hr-owner", legalHold: false, lastDisposal: day(-60) },
+    { id: "rr-contracts", recordClass: "Supplier contracts", basis: "Limitation period for claims", months: 120, trigger: "End of the contract", action: "archive", systemIds: ["s-files"], processingActivityIds: ["pa-suppliers"], ownerRoleId: "r-sc-owner", legalHold: false, lastDisposal: day(-90) },
+  ];
+  const reportNames = [...new Set(m.cdes.flatMap((c) => c.regulatoryReports))];
+  m.reports = reportNames.map((name, i) => ({ id: `rp-${i + 1}`, name, systemId: "s-bi", ownerRoleId: m.cdes.find((c) => c.regulatoryReports.includes(name))!.ownerRoleId, audience: "management" as const, cdeIds: m.cdes.filter((c) => c.regulatoryReports.includes(name)).map((c) => c.id), status: "certified" as const, certifiedOn: day(-30), recertifyDue: day(335) }));
+
   // ---- master data, code lists and processing records, all owned and complete
   m.masterEntities = [
     { id: "me-customer", name: "Customer", domain: "Sales", systemOfRecordId: "s-crm", hubSystemId: "s-mdm", consumerSystemIds: ["s-erp", "s-dwh", "s-bi"], ownerRoleId: "r-sales-owner", stewardRoleId: "r-sales-steward", cdeIds: ["cde-cust-id"],
@@ -343,5 +353,9 @@ export function buildNordvik(base: ModelState): ModelState {
   PRACTICE_ACTIVITIES.forEach((a, idx) => { requestActivityStatus(m, a.id, "done"); approve(a.id, idx); });
   let idx = 0;
   for (const area of KNOWLEDGE_AREAS) for (const art of area.artefacts) { requestArtefactStatus(m, art.id, "Approved"); approve(art.id, idx++); }
+  // ---- data contracts on every flow, checking the business rules on the CDEs it carries
+  const rulesFor = (cdeIds: string[]) => m.dqRules.filter((r) => r.kind !== "technical" && r.links.some((l) => cdeIds.includes(l.cdeId))).map((r) => r.id);
+  m.flows = m.flows.map((f) => ({ ...f, contract: { status: "agreed" as const, producerRoleId: "r-custodian", consumerRoleId: "r-hodg", schema: `Interface specification ${f.id.toUpperCase()} in the integration catalogue`, freshnessHours: 24, ruleIds: rulesFor(f.cdeIds).length ? rulesFor(f.cdeIds) : [m.dqRules[0]!.id], version: "2.0", changeNotice: "30 days' notice to the consumer owner" } }));
+
   return m;
 }

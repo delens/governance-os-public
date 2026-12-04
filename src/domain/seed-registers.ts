@@ -1,4 +1,4 @@
-import type { CodeList, MasterEntity, ProcessingActivity } from "./types";
+import type { CodeList, DataContract, DataElement, DataFlow, MasterEntity, ProcessingActivity, ReportAsset, RetentionRule } from "./types";
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
@@ -41,3 +41,45 @@ export const seedProcessingActivities = (): ProcessingActivity[] => [
     dataSubjects: "Contact persons at suppliers", dataCategories: "Name, work email, phone, payment account of sole traders", recipients: "Payment provider, auditors", transfers: "None",
     retention: "Contract term plus 6 years", security: "Role-based access, dual approval for payment detail changes", systemIds: ["s-erp", "s-mdm"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
 ];
+
+/** Halvard retention schedule. Gaps: marketing data never disposed of; the analytics lake extract has no owner. */
+export const seedRetentionRules = (): RetentionRule[] => [
+  { id: "rr-accounting", recordClass: "Accounting records and invoices", basis: "Accounting and tax law (period differs by country; the longest one applies)", months: 120, trigger: "End of the financial year", action: "archive", systemIds: ["s-erp", "s-dwh", "s-stat"], processingActivityIds: ["pa-customers", "pa-suppliers"], ownerRoleId: "r-fin-owner", legalHold: false, lastDisposal: day(-80) },
+  { id: "rr-contacts", recordClass: "Customer contact details", basis: "Contract; no longer needed once the customer relationship ends", months: 72, trigger: "End of the customer contract", action: "delete", systemIds: ["s-crm", "s-mdm"], processingActivityIds: ["pa-customers"], ownerRoleId: "r-cust-owner", legalHold: false, lastDisposal: day(-30) },
+  { id: "rr-delivery", recordClass: "Delivery and shipping records", basis: "Contract and limitation period for claims", months: 72, trigger: "Delivery date", action: "delete", systemIds: ["s-erp", "s-etl"], processingActivityIds: ["pa-orders"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: day(-150) },
+  { id: "rr-marketing", recordClass: "Campaign and segmentation data", basis: "Legitimate interests; no longer needed after two campaign cycles", months: 24, trigger: "Last campaign response", action: "anonymise", systemIds: ["s-crm", "s-dwh"], processingActivityIds: ["pa-marketing"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: "" },
+  { id: "rr-batch", recordClass: "Batch and lot traceability records", basis: "Product liability and recall: product lifetime plus the claim period", months: 180, trigger: "Batch release", action: "archive", systemIds: ["s-erp"], processingActivityIds: [], ownerRoleId: "r-ops-owner", legalHold: true, lastDisposal: "" },
+  { id: "rr-lake", recordClass: "Analytics lake extracts", basis: "Working copies for analysis; the source keeps the record", months: 12, trigger: "Extract date", action: "delete", systemIds: ["s-lake"], processingActivityIds: [], ownerRoleId: null, legalHold: false, lastDisposal: day(-200) },
+];
+
+const REPORT_META: Record<string, Omit<ReportAsset, "id" | "name" | "cdeIds">> = {
+  "Annual financial statements": { systemId: "s-stat", ownerRoleId: "r-fin-owner", audience: "external", status: "certified", certifiedOn: day(-120), recertifyDue: day(245) },
+  "Statutory accounts": { systemId: "s-stat", ownerRoleId: "r-fin-owner", audience: "regulator", status: "certified", certifiedOn: day(-385), recertifyDue: day(-20) },
+  "Board KPI pack": { systemId: "s-board", ownerRoleId: "r-sales-owner", audience: "board", status: "in-review", certifiedOn: "", recertifyDue: "" },
+  "Management dashboard": { systemId: "s-board", ownerRoleId: "r-coo", audience: "management", status: "certified", certifiedOn: day(-60), recertifyDue: day(305) },
+  "Inventory report": { systemId: "s-inv", ownerRoleId: "r-ops-owner", audience: "operational", status: "not-certified", certifiedOn: "", recertifyDue: "" },
+  "Supplier scorecard": { systemId: "s-inv", ownerRoleId: "r-sc-owner", audience: "management", status: "not-certified", certifiedOn: "", recertifyDue: "" },
+  "Production yield report": { systemId: "s-board", ownerRoleId: "r-ops-owner", audience: "management", status: "in-review", certifiedOn: "", recertifyDue: "" },
+  "Production cost report": { systemId: "s-dwh", ownerRoleId: "r-fin-owner", audience: "management", status: "certified", certifiedOn: day(-90), recertifyDue: day(275) },
+  "Traceability report": { systemId: "s-erp", ownerRoleId: "r-ops-owner", audience: "regulator", status: "in-review", certifiedOn: "", recertifyDue: "" },
+};
+
+/** The demo's reports register, built from the reports its CDEs feed. */
+export function seedReports(cdes: DataElement[]): ReportAsset[] {
+  return Object.entries(REPORT_META).map(([name, meta]) => ({
+    id: `rp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, ...meta, cdeIds: cdes.filter((c) => c.regulatoryReports.includes(name)).map((c) => c.id),
+  }));
+}
+
+/** Data contracts on the demo flows: the finance chain is agreed, customer master flows are in draft. */
+export function withSeedContracts(flows: DataFlow[]): DataFlow[] {
+  const agreed = (producer: string, consumer: string, schema: string, hours: number, ruleIds: string[]): DataContract => ({ status: "agreed", producerRoleId: producer, consumerRoleId: consumer, schema, freshnessHours: hours, ruleIds, version: "1.2", changeNotice: "30 days' notice to the consumer owner; breaking changes approved in the data council" });
+  const c: Record<string, DataContract> = {
+    f1: agreed("r-fin-owner", "r-custodian", "ERP sales and finance extract, schema in the integration repository", 24, ["amount_populated", "record_id_populated"]),
+    f6: agreed("r-custodian", "r-fin-steward", "Warehouse sales and finance model v3", 24, ["amount_populated", "record_id_unique"]),
+    f7: agreed("r-fin-steward", "r-fin-owner", "Consolidation input file layout v5", 48, ["amount_non_negative"]),
+    f2: { ...agreed("r-sales-owner", "r-cust-owner", "", 24, []), status: "draft" },
+    f5: { ...agreed("r-cust-owner", "r-custodian", "", 24, []), status: "draft" },
+  };
+  return flows.map((f) => (c[f.id] ? { ...f, contract: c[f.id]! } : f));
+}
