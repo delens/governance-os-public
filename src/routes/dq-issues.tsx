@@ -1,11 +1,11 @@
 import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, X } from "lucide-react";
 import { PageHeader, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { EmptyState } from "@/components/gov/help";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,12 +22,13 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { bandStatus, closeBlocker, effectivePassRate, linkBands, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
 import { getRole, roleLabel } from "@/domain/engine/helpers";
+import { issueOwnerOf, ownerFromParam } from "@/domain/engine/owner-focus";
 import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAUSES, type IssueRootCause } from "@/domain/types";
 import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 
 export const Route = createFileRoute("/dq-issues")({
-  validateSearch: tabSearch,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string } => ({ ...tabSearch(s), ...(typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}) }),
   head: () => ({ meta: [
     { title: "Quality · Governance OS" },
     { name: "description", content: "Track data quality issues on critical data elements through their lifecycle and SLAs." },
@@ -48,17 +49,20 @@ function slaStatus(i: DQIssue, now = Date.now()): { label: string; tone: "ok" | 
 }
 const TONE = { ok: "text-success", warn: "text-warning-foreground font-semibold", bad: "text-destructive font-semibold", done: "text-muted-foreground" };
 /** Effective owner: the issue's owner, otherwise the CDE's accountable owner. */
-const ownerOf = (m: ModelState, i: DQIssue) => i.ownerRoleId ?? m.cdes.find((c) => c.id === i.cdeId)?.ownerRoleId ?? null;
+const ownerOf = (m: ModelState, i: DQIssue) => issueOwnerOf(m, i);
 
 function DqIssues() {
   const m = useModel();
-  const { tab } = Route.useSearch();
+  const { tab, owner: ownerP } = Route.useSearch();
+  const ownerId = ownerP !== undefined ? ownerFromParam(ownerP) : undefined;
+  const ownerName = ownerId === undefined ? "" : ownerId === null ? "No owner" : m.roles.find((r) => r.id === ownerId)?.name ?? ownerId;
   const navigate = Route.useNavigate();
   const advance = useGov((s) => s.advanceIssue);
   const [open, setOpen] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [sev, setSev] = useState<"all" | Severity>("all");
-  const issues = useMemo(() => m.dqIssues.filter((i) => sev === "all" || i.severity === sev), [m, sev]);
+  const issues = useMemo(() => m.dqIssues.filter((i) => (sev === "all" || i.severity === sev) && (ownerId === undefined || ownerOf(m, i) === ownerId)), [m, sev, ownerId]);
+  const unowned = m.dqIssues.filter((i) => i.stage !== "Closed" && !ownerOf(m, i)).length;
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
   const cde = (id: string) => m.cdes.find((c) => c.id === id);
@@ -74,7 +78,15 @@ function DqIssues() {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge variant="outline">{openCount} open</Badge>
         <Badge variant={breached ? "destructive" : "outline"}>{breached} SLA breached</Badge>
-        <Badge variant="outline">{m.dqIssues.filter((i) => i.stage !== "Closed" && !ownerOf(m, i)).length} without owner</Badge>
+        {unowned > 0 && ownerId === undefined
+          ? <Link to="/dq-issues" search={{ owner: "none" }} data-testid="unowned-issues-link" className={cn(badgeVariants({ variant: "outline" }), "border-destructive/40 text-destructive hover:bg-destructive/10")}>{unowned} without owner →</Link>
+          : <Badge variant="outline">{unowned} without owner</Badge>}
+        {ownerId !== undefined && (
+          <button type="button" data-testid="issue-owner-filter" onClick={() => void navigate({ search: tab ? { tab } : {}, replace: true })} aria-label={`Clear the owner filter: ${ownerName}`}
+            className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20">
+            Owner: {ownerName} <X className="h-3 w-3" />
+          </button>
+        )}
         <div className="ml-auto flex items-center gap-2"><span className="text-xs text-muted-foreground">Severity</span>
           <Select value={sev} onValueChange={(v) => setSev(v as typeof sev)}>
             <SelectTrigger className="h-8 w-32 text-xs" aria-label="Filter by severity"><SelectValue /></SelectTrigger>
@@ -82,7 +94,7 @@ function DqIssues() {
           </Select>
         </div>
       </div>
-      <Tabs value={tab === "board" || tab === "scorecard" ? tab : "table"} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
+      <Tabs value={tab === "board" || tab === "scorecard" ? tab : "table"} onValueChange={(v) => void navigate({ search: ownerP ? { tab: v, owner: ownerP } : { tab: v }, replace: true })}>
         <TabsList><TabsTrigger value="table">Table</TabsTrigger><TabsTrigger value="board">Kanban</TabsTrigger><TabsTrigger value="scorecard">Scorecard</TabsTrigger></TabsList>
         <TabsContent value="scorecard"><DqScorecard m={m} /></TabsContent>
         <TabsContent value="table">

@@ -15,6 +15,8 @@ import { horizonLabel, ninetyDayPlan } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
 import { registerSummary, type RegisterSummaryRow } from "./registers";
 import { recallDrills } from "./traceability";
+import { ownerOfFinding, ownerParam } from "./owner-focus";
+import type { Weakness } from "../types";
 import { sinceLastPeriod, type SincePeriod } from "./periods";
 import { dqExposure, hasCostEstimates, type Exposure } from "./cost";
 import { bandStatus, bandSummary, businessRules, effectivePassRate, linkBands, technicalRules } from "./dq";
@@ -36,6 +38,10 @@ export interface ReportData {
   dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
   /** Master data, code lists, processing records, retention, certified reports and data contracts. */
   registers: RegisterSummaryRow[];
+  /** Open findings per owner (worst first), each linking to Review filtered to that owner. */
+  findingsByOwner: { param: string; owner: string; total: number; critical: number; high: number }[];
+  /** Findings that point at no single owner (model-wide gaps). */
+  findingsUnattributed: number;
   /** The last three recorded recall drills, newest first. */
   recallDrills: { date: string; label: string; detail: string }[];
   /** What moved since the last period close; undefined until a period has been closed. */
@@ -125,6 +131,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     issues,
     dq,
     registers: registerSummary(m, now),
+    ...findingsByOwnerOf(m, ws),
     recallDrills: recallDrills(m).slice(0, 3).map((d) => ({ date: d.at.slice(0, 10), label: d.label, detail: d.detail ?? "" })),
     sincePeriod: sinceLastPeriod(m),
     exposure: hasCostEstimates(m) ? dqExposure(m) : undefined,
@@ -136,6 +143,26 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
 }
 
 export const NEXT90_PER_PERIOD = 2;
+
+/** Group findings by the owner they point at (same attribution as the owner panel and the Review filter). */
+export function findingsByOwnerOf(m: ModelState, ws: Weakness[]): Pick<ReportData, "findingsByOwner" | "findingsUnattributed"> {
+  const groups = new Map<string | null, Weakness[]>();
+  let unattributed = 0;
+  for (const w of ws) {
+    const o = ownerOfFinding(m, w);
+    if (o === undefined) { unattributed++; continue; }
+    groups.set(o, [...(groups.get(o) ?? []), w]);
+  }
+  const rows = [...groups.entries()].map(([o, list]) => ({
+    param: ownerParam(o),
+    owner: o === null ? "No owner" : m.roles.find((r) => r.id === o)?.name ?? o,
+    total: list.length,
+    critical: list.filter((w) => w.severity === "critical").length,
+    high: list.filter((w) => w.severity === "high").length,
+  }));
+  rows.sort((a, b) => b.critical - a.critical || b.high - a.high || b.total - a.total || a.owner.localeCompare(b.owner));
+  return { findingsByOwner: rows, findingsUnattributed: unattributed };
+}
 
 /** Keep the first `perPeriod` items of each period ("First 30 days", …), preserving order. */
 export function previewByPeriod<T extends { when: string }>(items: T[], perPeriod: number): T[] {

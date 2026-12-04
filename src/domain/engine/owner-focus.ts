@@ -1,4 +1,4 @@
-import type { ModelState, Severity, Weakness } from "../types";
+import type { DQIssue, ModelState, Severity, Weakness } from "../types";
 import { dqExposure, exposureOwnerOf, type ExposureItem } from "./cost";
 import { itemOwnerRoleId, reviewQueue, type ReviewItem } from "./delivery";
 import { findWeaknesses } from "./validation";
@@ -23,15 +23,22 @@ export interface OwnerFocus {
 }
 
 
+/** Who answers for a DQ issue: its own owner, else the owner of its critical data element, else nobody (null). */
+export function issueOwnerOf(m: ModelState, i: DQIssue): string | null {
+  return i.ownerRoleId ?? (i.cdeId ? m.cdes.find((c) => c.id === i.cdeId)?.ownerRoleId ?? null : null);
+}
+
+/** DQ issues that sit with one owner (or with nobody), in log order; open ones only when asked. */
+export function issuesForOwner(m: ModelState, ownerRoleId: string | null, openOnly = false): DQIssue[] {
+  return m.dqIssues.filter((i) => (!openOnly || i.stage !== "Closed") && issueOwnerOf(m, i) === ownerRoleId);
+}
+
 /** Everything that sits with one owner, or with nobody: cost, open issues, critical data, findings, reviews. */
 export function ownerFocus(m: ModelState, ownerRoleId: string | null, now = Date.now()): OwnerFocus {
   const role = ownerRoleId ? m.roles.find((r) => r.id === ownerRoleId) : undefined;
   const owner = ownerRoleId ? role?.name ?? ownerRoleId : "No owner";
   const costItems = dqExposure(m).items.filter((it) => exposureOwnerOf(m, it) === ownerRoleId).sort((a, b) => b.cost - a.cost);
-  const cdeOwner = (id: string | undefined) => (id ? m.cdes.find((c) => c.id === id)?.ownerRoleId ?? null : null);
-  const issues = m.dqIssues
-    .filter((i) => i.stage !== "Closed" && (i.ownerRoleId ?? cdeOwner(i.cdeId)) === ownerRoleId)
-    .map((i) => ({ id: i.id, title: i.title, stage: i.stage }));
+  const issues = issuesForOwner(m, ownerRoleId, true).map((i) => ({ id: i.id, title: i.title, stage: i.stage }));
   const cdes = m.cdes.filter((c) => (c.ownerRoleId ?? null) === ownerRoleId).map((c) => ({ id: c.id, name: c.name }));
   const findings = findingsForOwner(m, ownerRoleId, findWeaknesses(m, now))
     .map((w) => ({ title: w.title, severity: w.severity }));
