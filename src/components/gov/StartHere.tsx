@@ -6,6 +6,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CURRENCIES, type Currency } from "@/domain/types";
 import { PHASES } from "@/domain/guide";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { computeJourney } from "@/domain/engine/journey";
@@ -155,7 +157,14 @@ export function CompanyDetails() {
           <span className="font-medium">Team that runs data governance</span>
           <CommitInput value={m.officeName ?? ""} placeholder={officeLabel(m)} onCommit={(v) => set("officeName", v)} />
         </label>
-        <p className="text-xs text-muted-foreground sm:col-span-2">Used in the blueprint, roadmap, policies and file names.</p>
+        <label className="space-y-1 text-xs">
+          <span className="font-medium">Currency for cost estimates</span>
+          <Select value={m.currency ?? "EUR"} onValueChange={(v) => edit((d) => { d.currency = v as Currency; })}>
+            <SelectTrigger className="h-9" aria-label="Currency for cost estimates"><SelectValue /></SelectTrigger>
+            <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </label>
+        <p className="self-end text-xs text-muted-foreground">Names are used in the blueprint, roadmap, policies and file names. Costs are shown, not converted, in this currency.</p>
       </CardContent>
     </Card>
   );

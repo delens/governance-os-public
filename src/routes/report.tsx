@@ -4,13 +4,16 @@ import { Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
 import { cn } from "@/lib/utils";
-import { exposureByOwner, formatEur, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
+import { exposureByOwner, formatMoney, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
 import { buildReport, unattributedLine } from "@/domain/engine/report";
 import { healthReadiness } from "@/domain/engine/health-readiness";
 import type { Severity } from "@/domain/types";
 import type { ReportData } from "@/domain/engine/report";
+
+/** Money in the open model's currency (read at render; components here re-render when the model changes). */
+const money = (n: number): string => formatMoney(useGov.getState().model, n);
 
 export const Route = createFileRoute("/report")({
   head: () => ({ meta: [
@@ -139,7 +142,7 @@ function ReportPage() {
         <Section n={5} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
           {r.dq.total > 0 ? (
             <>
-              <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{r.dq.technical ? ` (measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"})` : ""}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
+              <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{` (${r.dq.measured} measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"}, ${r.dq.business - r.dq.measured} typed in by hand)`}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
               {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("whitespace-nowrap font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="whitespace-nowrap font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
             </>
           ) : <p className="text-sm text-muted-foreground">No business quality rules are linked to critical data yet.</p>}
@@ -192,7 +195,7 @@ function SinceLastPeriod({ r }: { r: ReportData }) {
   return (
     <div className="space-y-3 text-sm" data-testid="since-last-period">
       <p>Model health <strong>{p.health.before} → {p.health.now}</strong> ({dh >= 0 ? "+" : ""}{dh}). {p.kpis.length ? `${up} measure${up === 1 ? "" : "s"} improved, ${down} got worse.` : "No measure moved."} {p.issuesOpened.length} issue{p.issuesOpened.length === 1 ? "" : "s"} opened and {p.issuesClosed.length} closed. {p.findingsFixed.length} gap{p.findingsFixed.length === 1 ? "" : "s"} fixed and {p.findingsNew.length} new. {p.changes.total} change{p.changes.total === 1 ? "" : "s"} in the log{p.changes.approvals ? `, ${p.changes.approvals} approval${p.changes.approvals === 1 ? "" : "s"}` : ""}.</p>
-      {p.exposure && <p>Monthly cost of data failures <strong>{formatEur(p.exposure.before)} → {formatEur(p.exposure.now)}</strong>.</p>}
+      {p.exposure && <p>Monthly cost of data failures <strong>{money(p.exposure.before)} → {money(p.exposure.now)}</strong>.</p>}
       {p.kpis.length > 0 && <T head={["Measure", "Then", "Now", ""]} empty="" rows={p.kpis.map((k) => [k.name, <span key="b" className="font-mono">{fmt(k.before, k.unit)}</span>, <span key="n" className="font-mono">{fmt(k.now, k.unit)}</span>, <span key="d" className={k.better ? "text-success" : "text-destructive"}>{k.better ? "better" : "worse"}</span>])} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <MiniList title="Issues opened" items={p.issuesOpened.map((i) => `${i.id} ${i.title}`)} />
@@ -208,10 +211,10 @@ function SinceLastPeriod({ r }: { r: ReportData }) {
 function CostExposure({ e, owners }: { e: Exposure; owners: OwnerExposure[] }) {
   return (
     <div className="mt-3 space-y-2 text-sm" data-testid="report-exposure">
-      <p>Estimated cost of these failures: <strong>{formatEur(e.total)} a month</strong>{e.byDriver.length ? `, mostly ${e.byDriver.slice(0, 2).map((d) => d.driver).join(" and ")}` : ""}. Owners' estimates, counted once per failure.</p>
-      <T head={["Top cost drivers", "Per month", "Items"]} empty="" rows={e.byDriver.slice(0, 5).map((d) => [<span key="d" className="capitalize">{d.driver}</span>, <span key="c" className="font-mono">{formatEur(d.cost)}</span>, <span key="n" className="font-mono">{d.count}</span>])} />
-      <T head={["Accountable owner", "Per month", "Items"]} empty="" rows={owners.slice(0, 6).map((o) => [o.ownerRoleId ? o.owner : <span key="o" className="text-destructive">{o.owner}</span>, <span key="c" className="font-mono">{formatEur(o.cost)}</span>, <span key="n" className="font-mono">{o.count}</span>])} />
-      <p className="text-xs text-muted-foreground">Largest single items: {e.items.slice(0, 3).map((i) => `${i.label} (${formatEur(i.cost)})`).join("; ")}.</p>
+      <p>Estimated cost of these failures: <strong>{money(e.total)} a month</strong>{e.byDriver.length ? `, mostly ${e.byDriver.slice(0, 2).map((d) => d.driver).join(" and ")}` : ""}. Owners' estimates, counted once per failure.</p>
+      <T head={["Top cost drivers", "Per month", "Items"]} empty="" rows={e.byDriver.slice(0, 5).map((d) => [<span key="d" className="capitalize">{d.driver}</span>, <span key="c" className="font-mono">{money(d.cost)}</span>, <span key="n" className="font-mono">{d.count}</span>])} />
+      <T head={["Accountable owner", "Per month", "Items"]} empty="" rows={owners.slice(0, 6).map((o) => [o.ownerRoleId ? o.owner : <span key="o" className="text-destructive">{o.owner}</span>, <span key="c" className="font-mono">{money(o.cost)}</span>, <span key="n" className="font-mono">{o.count}</span>])} />
+      <p className="text-xs text-muted-foreground">Largest single items: {e.items.slice(0, 3).map((i) => `${i.label} (${money(i.cost)})`).join("; ")}.</p>
     </div>
   );
 }

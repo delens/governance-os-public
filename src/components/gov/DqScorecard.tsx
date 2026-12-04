@@ -6,8 +6,12 @@ import { cn } from "@/lib/utils";
 import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
-import { dqExposure, exposureTrend, formatEur, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
+import { dqExposure, exposureTrend, formatMoney, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
 import { StackTable } from "@/components/gov/StackTable";
+import { useGov } from "@/store/model";
+
+/** Money in the open model's currency (read at render; components here re-render when the model changes). */
+const money = (n: number): string => formatMoney(useGov.getState().model, n);
 
 /** Data quality scorecard: pass rate by dimension against threshold, breaches and issue trend. */
 export function DqScorecard({ m }: { m: ModelState }) {
@@ -95,14 +99,14 @@ function CostCard({ e, trend }: { e: Exposure | undefined; trend: ExposurePoint[
       <CardHeader className="pb-1"><CardTitle>Cost of poor data quality</CardTitle></CardHeader>
       <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]">
         <div>
-          <div className="font-mono text-2xl font-semibold">{formatEur(e.total)}</div>
+          <div className="font-mono text-2xl font-semibold">{money(e.total)}</div>
           <div className="text-xs text-muted-foreground">estimated per month: {plural(e.items.filter((i) => i.kind === "issue").length, "open issue")} and {plural(e.items.filter((i) => i.kind === "rule").length, "breached rule")} without an issue. A breached rule with an open issue is counted once, through the issue.</div>
         </div>
         <div className="space-y-1.5">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Top cost drivers</div>
           {e.byDriver.slice(0, 5).map((d) => (
             <div key={d.driver} className="text-xs">
-              <div className="flex justify-between gap-2"><span className="capitalize">{d.driver}</span><span className="font-mono">{formatEur(d.cost)}</span></div>
+              <div className="flex justify-between gap-2"><span className="capitalize">{d.driver}</span><span className="font-mono">{money(d.cost)}</span></div>
               <div className="mt-0.5 h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-[var(--chart-4)]" style={{ width: `${Math.max(4, (d.cost / max) * 100)}%` }} /></div>
             </div>
           ))}
@@ -110,7 +114,7 @@ function CostCard({ e, trend }: { e: Exposure | undefined; trend: ExposurePoint[
         <div className="space-y-1">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Largest items</div>
           <ol className="space-y-1 text-xs">{e.items.slice(0, 5).map((i) => (
-            <li key={`${i.kind}-${i.id}`} className="flex justify-between gap-2"><span className="min-w-0 truncate" title={i.label}>{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
+            <li key={`${i.kind}-${i.id}`} className="flex justify-between gap-2"><span className="min-w-0 truncate" title={i.label}>{i.label}</span><span className="shrink-0 font-mono">{money(i.cost)}</span></li>
           ))}</ol>
         </div>
         {trend.length > 1 && <CostTrend points={trend} />}
@@ -130,13 +134,13 @@ function CostTrend({ points }: { points: ExposurePoint[] }) {
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Trend at each period close</span>
         <span className={cn("text-xs", delta < 0 ? "text-[var(--success)]" : delta > 0 ? "text-destructive" : "text-muted-foreground")}>
-          {delta === 0 ? "No change" : `Monthly cost ${delta < 0 ? "down" : "up"} ${formatEur(Math.abs(delta))} since ${points[0]!.label}`}
+          {delta === 0 ? "No change" : `Monthly cost ${delta < 0 ? "down" : "up"} ${money(Math.abs(delta))} since ${points[0]!.label}`}
         </span>
       </div>
       <ol className="flex items-end gap-2" aria-label="Monthly cost of poor data quality">
         {points.map((p) => (
           <li key={`${p.month}-${p.current}`} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-[11px]">
-            <span className="font-mono">{formatEur(p.exposure)}</span>
+            <span className="font-mono">{money(p.exposure)}</span>
             <div className={cn("w-full max-w-16 rounded-t", p.current ? "bg-[var(--chart-4)]" : "bg-muted-foreground/30")} style={{ height: `${Math.max(6, (p.exposure / max) * 64)}px` }} />
             <span className="text-muted-foreground">{p.label}</span>
           </li>

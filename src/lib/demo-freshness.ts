@@ -3,8 +3,8 @@
  * model type does not change: a demo saved before the current edition shows a one-click refresh.
  */
 /** Bump whenever the demo data changes, so browsers holding an older copy are offered a refresh. */
-export const DEMO_EDITION = "2026-12-04.4";
-export const DEMO_EDITION_LABEL = "4 December 2026";
+export const DEMO_EDITION = "2026-12-05.1";
+export const DEMO_EDITION_LABEL = "5 December 2026";
 const KEY = "govos-demo-edition";
 const STATE_KEY = "govos-state-v1";
 

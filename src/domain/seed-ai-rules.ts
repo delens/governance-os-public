@@ -5,10 +5,10 @@ const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOSt
 
 /** Managed list of AI tools the Halvard Group has approved for some uses. */
 export const AI_TOOLS: AiTool[] = [
-  { id: "tool-halvard-assistant", name: "Halvard Assistant" },
-  { id: "tool-notebooks", name: "Analytics notebooks" },
-  { id: "tool-planning", name: "Planning copilot" },
-  { id: "tool-approved-public", name: "Approved public tools" },
+  { id: "tool-halvard-assistant", name: "Halvard Assistant", dpa: "signed", training: "no", retention: "30 days, EU data centre" },
+  { id: "tool-notebooks", name: "Analytics notebooks", dpa: "signed", training: "no", retention: "Runs inside our cloud account" },
+  { id: "tool-planning", name: "Planning copilot", dpa: "in-progress", training: "unknown", retention: "" },
+  { id: "tool-approved-public", name: "Approved public tools", dpa: "none", training: "yes", retention: "Vendor default" },
 ];
 
 /** AI data usage rules of the Halvard Group demo. A few gaps are left on purpose so the page has something to fix. */

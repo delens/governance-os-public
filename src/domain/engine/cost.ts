@@ -1,4 +1,4 @@
-import type { CostDriver, ModelState } from "../types";
+import type { CostDriver, ModelState, Currency } from "../types";
 import { businessRules, effectivePassRate } from "./dq";
 
 export interface ExposureItem { kind: "issue" | "rule"; id: string; label: string; driver: CostDriver | "unspecified"; cost: number }
@@ -44,7 +44,11 @@ export function dqExposure(m: ModelState): Exposure {
 /** Exposure for period snapshots: undefined when nothing carries an estimate. */
 export const exposureTotal = (m: ModelState): number | undefined => (hasCostEstimates(m) ? dqExposure(m).total : undefined);
 
-export const formatEur = (n: number): string => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+/** Money in the model's currency (EUR when not set), whole units. Amounts are never converted: they are entered in this currency. */
+export const formatEur = (n: number, currency: Currency = "EUR"): string => new Intl.NumberFormat("en-GB", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+export const formatMoney = (m: Pick<ModelState, "currency">, n: number): string => formatEur(n, m.currency ?? "EUR");
+/** The short sign shown next to a cost field. */
+export const currencySign = (c: Currency = "EUR"): string => new Intl.NumberFormat("en-GB", { style: "currency", currency: c }).formatToParts(0).find((x) => x.type === "currency")?.value ?? c;
 
 export interface CostValue { costPerMonth?: number | undefined; costDriver?: CostDriver | undefined }
 

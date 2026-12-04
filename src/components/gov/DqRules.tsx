@@ -101,7 +101,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
           <CardContent className="space-y-2 text-xs">
             <div className="flex items-baseline justify-between"><span className="text-muted-foreground">CDEs with ≥ 1 business rule</span><span className="font-mono text-lg font-semibold">{ruleCoveragePct(m)}%</span></div>
             {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-[10px] font-normal">{c.name}</Badge>)}</div></div>}
-            <div className="flex items-baseline justify-between"><span className="text-muted-foreground">Business rules with a technical rule</span><span className="font-mono">{biz.filter((r) => rollup(m, r).rolledUp).length} / {biz.length}</span></div>
+            <div className="flex items-baseline justify-between"><span className="text-muted-foreground" title="The others carry a pass rate typed in by hand">Business rules measured by a technical rule</span><span className="font-mono">{biz.filter((r) => rollup(m, r).rolledUp).length} / {biz.length}</span></div>
           </CardContent>
         </Card>
         <Card>
@@ -189,7 +189,10 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                               <div className="text-[10px] text-muted-foreground">from {ru.from.length} technical rule{ru.from.length === 1 ? "" : "s"}; weakest: {ru.weakest?.name}</div>
                             </div>
                           ) : (
-                            <CommitInput type="number" step="0.1" label={`Measured pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />
+                            <div className="space-y-1">
+                              <CommitInput type="number" step="0.1" label={`Measured pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />
+                              <div className="max-w-40 text-[10px] leading-snug text-warning-foreground" data-testid="pass-manual">Typed in, not measured: no technical rule runs it yet.</div>
+                            </div>
                           )}
                         </TableCell>
                         <TableCell>

@@ -28,6 +28,9 @@ const AI_IMPACT: Record<AiGapKind, string> = {
   conditions: "People know data must be anonymised, but not which fields to strip.",
   tools: "People pick their own tools, including ones the company has not checked.",
   logging: "If something goes wrong, nobody can see what was shared.",
+  tool_dpa: "The vendor has no written duty to protect this data, delete it or tell you about a breach.",
+  deployer_duties: "A high-risk system runs without the safeguards the AI Act asks of the company using it.",
+  tool_training: "What people type may end up in the vendor's next model.",
   review: "The rule may no longer match the tools or the data.",
   high_risk: "A high-risk use is missing logging or a named owner.",
   no_cdes: "Data owners cannot see that AI tools may use their sensitive data, so the rule is easy to miss when the data changes.",
@@ -153,7 +156,7 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
 
   for (const g of aiRuleGaps(m, now)) {
     const canFix = g.action.kind !== "edit";
-    add({ category: "AI data rules", severity: g.severity, title: `${g.source}: ${g.title.toLowerCase()}`, evidence: g.title + ".", impact: AI_IMPACT[g.kind], fix: g.fix, link: { to: "/ai-rules" }, ...(canFix ? { autoFix: { kind: "fixAiRule", ruleId: g.ruleId, gapId: g.id } } : {}) });
+    add({ category: "AI data rules", severity: g.severity, title: `${g.source}: ${g.title.charAt(0).toLowerCase() + g.title.slice(1)}`, evidence: g.title + ".", impact: AI_IMPACT[g.kind], fix: g.fix, link: { to: "/ai-rules" }, ...(canFix ? { autoFix: { kind: "fixAiRule", ruleId: g.ruleId, gapId: g.id } } : {}) });
   }
 
   for (const i of m.dqIssues) {

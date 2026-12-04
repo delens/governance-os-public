@@ -19,7 +19,7 @@ import { ownerOfFinding, ownerParam } from "./owner-focus";
 import type { Weakness } from "../types";
 import { sinceLastPeriod, type SincePeriod } from "./periods";
 import { dqExposure, hasCostEstimates, type Exposure } from "./cost";
-import { bandStatus, bandSummary, businessRules, effectivePassRate, linkBands, technicalRules } from "./dq";
+import { bandStatus, bandSummary, businessRules, effectivePassRate, linkBands, rollup, technicalRules } from "./dq";
 
 const SEV_ORDER: Severity[] = ["critical", "high", "medium", "low"];
 
@@ -35,7 +35,7 @@ export interface ReportData {
   people: { roles: number; named: number; vacant: { role: string; area: string }[]; unnamed: number; cdesWithoutOwner: string[] };
   issues: { title: string; severity: Severity; stage: string; owner: string; due: string }[];
   /** Business rule results against their target / acceptable / minimum levels, per CDE; amber and red first. */
-  dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
+  dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; measured: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
   /** Master data, code lists, processing records, retention, certified reports and data contracts. */
   registers: RegisterSummaryRow[];
   /** Open findings per owner (worst first), each linking to Review filtered to that owner. */
@@ -118,7 +118,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     }
   }
   belowAcceptable.sort((a, b) => (a.status === b.status ? a.result - b.result : a.status === "red" ? -1 : 1));
-  const dq = { ...dqBands, business: businessRules(m).length, technical: technicalRules(m).length, belowAcceptable: belowAcceptable.slice(0, 8) };
+  const dq = { ...dqBands, business: businessRules(m).length, technical: technicalRules(m).length, measured: businessRules(m).filter((r) => rollup(m, r).rolledUp).length, belowAcceptable: belowAcceptable.slice(0, 8) };
 
   return {
     company: companyLabel(m),

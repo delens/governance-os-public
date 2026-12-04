@@ -200,7 +200,7 @@ export interface DQRule {
   field?: string;
   /** Technical rule: the technical owner (role id). */
   technicalOwnerRoleId?: string | null;
-  /** Business rule: estimated monthly cost (EUR) while the rule is below its minimum. */
+  /** Business rule: estimated monthly cost (model currency) while the rule is below its minimum. */
   costPerMonth?: number;
   costDriver?: CostDriver;
 }
@@ -262,7 +262,22 @@ export const AI_ACT_ROLES: { id: AiActRole; label: string; hint: string }[] = [
 export interface AiTool {
   id: string;
   name: string;
+  /** Data processing agreement with the vendor. Missing means nobody has checked. */
+  dpa?: ToolDpa;
+  /** Whether the vendor may use what people type to train its models. */
+  training?: ToolTraining;
+  /** How long the vendor keeps prompts and outputs, in plain words (for example "30 days", "not stored"). */
+  retention?: string;
 }
+
+export type ToolDpa = "signed" | "in-progress" | "none" | "unknown";
+export const TOOL_DPA: { id: ToolDpa; label: string }[] = [
+  { id: "signed", label: "Signed" }, { id: "in-progress", label: "Being negotiated" }, { id: "none", label: "None" }, { id: "unknown", label: "Not checked" },
+];
+export type ToolTraining = "no" | "yes" | "unknown";
+export const TOOL_TRAINING: { id: ToolTraining; label: string }[] = [
+  { id: "no", label: "No, excluded by contract" }, { id: "yes", label: "Yes" }, { id: "unknown", label: "Not checked" },
+];
 
 /** What AI tools may do with a source. A missing value means no decision has been taken yet. */
 export type AiPermission = "Allowed" | "Allowed if anonymised" | "Internal AI tools only" | "Not allowed";
@@ -296,7 +311,22 @@ export interface AiRule {
   logged: boolean;
   /** ISO date (yyyy-mm-dd) of the last review, or null if never reviewed. */
   reviewed: string | null;
+  /** EU AI Act deployer duties already in place, for high-risk uses. */
+  duties?: DeployerDuty[];
 }
+
+export type DeployerDuty = "instructions" | "oversight" | "input" | "monitor" | "logs" | "workers" | "informed" | "fria";
+/** Deployer duties for high-risk AI systems, Regulation (EU) 2024/1689 Article 26 and Article 27. */
+export const DEPLOYER_DUTIES: { id: DeployerDuty; label: string; ref: string }[] = [
+  { id: "instructions", label: "Used as the provider's instructions for use say", ref: "Art. 26(1)" },
+  { id: "oversight", label: "Human oversight given to named people with the competence, training and authority", ref: "Art. 26(2)" },
+  { id: "input", label: "Input data we control is relevant and sufficiently representative", ref: "Art. 26(4)" },
+  { id: "monitor", label: "Operation monitored; provider told about risks and serious incidents", ref: "Art. 26(5)" },
+  { id: "logs", label: "Logs under our control kept for at least six months", ref: "Art. 26(6)" },
+  { id: "workers", label: "Workers and their representatives told before use at work", ref: "Art. 26(7)" },
+  { id: "informed", label: "People subject to its decisions are told it is used", ref: "Art. 26(11)" },
+  { id: "fria", label: "Fundamental rights impact assessment done, or recorded as not required", ref: "Art. 27" },
+];
 
 export type Severity = "critical" | "high" | "medium" | "low";
 
@@ -330,7 +360,7 @@ export interface DQIssue {
   /** DQ rules that detected or govern the issue. */
   ruleIds?: string[];
   history: { at: string; stage: DQStage; note: string }[];
-  /** Estimated monthly cost (EUR) while the issue is open. */
+  /** Estimated monthly cost (model currency) while the issue is open. */
   costPerMonth?: number;
   costDriver?: CostDriver;
 }
@@ -680,6 +710,12 @@ export interface ProcessingActivity {
   transferSafeguard?: TransferSafeguard;
 }
 
+export type Currency = "EUR" | "PLN" | "SEK" | "NOK" | "GBP" | "CHF";
+export const CURRENCIES: { id: Currency; label: string }[] = [
+  { id: "EUR", label: "Euro (EUR)" }, { id: "PLN", label: "Polish zloty (PLN)" }, { id: "SEK", label: "Swedish krona (SEK)" },
+  { id: "NOK", label: "Norwegian krone (NOK)" }, { id: "GBP", label: "Pound sterling (GBP)" }, { id: "CHF", label: "Swiss franc (CHF)" },
+];
+
 export type ProcessingRole = "controller" | "joint-controller" | "processor";
 export const PROCESSING_ROLES: { id: ProcessingRole; label: string }[] = [
   { id: "controller", label: "Controller" }, { id: "joint-controller", label: "Joint controller" }, { id: "processor", label: "Processor (for a customer)" },
@@ -812,6 +848,8 @@ export interface ModelState {
   starterRolesDeclined?: boolean;
   /** The person declined (or already added) the starter processes and critical data for their weakest area. */
   starterPackDone?: boolean;
+  /** Currency for cost-of-failure estimates and the board pack. EUR when not set. */
+  currency?: Currency;
   /** Delivery checks (ticked criteria and linked evidence) per checklist item or output id. */
   delivery?: Record<string, ItemDelivery>;
 }

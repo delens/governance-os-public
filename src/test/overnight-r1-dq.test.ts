@@ -50,9 +50,9 @@ describe("threshold bands", () => {
 
 describe("business and technical rules in the Halvard demo", () => {
   const m = createSeed();
-  it("has 16 business rules with a business owner and 12 technical rules", () => {
-    expect(businessRules(m)).toHaveLength(16);
-    expect(technicalRules(m)).toHaveLength(12);
+  it("has 21 business rules with a business owner and 14 technical rules", () => {
+    expect(businessRules(m)).toHaveLength(21);
+    expect(technicalRules(m)).toHaveLength(14);
     for (const r of businessRules(m)) expect(m.roles.some((x) => x.id === r.ownerRoleId), r.id).toBe(true);
     for (const t of technicalRules(m)) {
       expect(t.links).toEqual([]);
@@ -132,8 +132,8 @@ describe("migration of saved models", () => {
     const { masterEntities: _me, codeLists: _cl, processingActivities: _pa, ...before } = seed;
     const old = { ...before, schemaVersion: SCHEMA_VERSION, dqRules: legacyRules(seed).filter((r) => r.id !== "price_populated" && r.id !== "leadtime_unit_valid") } as unknown as ModelState;
     const up = upgradeModel(old);
-    expect(businessRules(up)).toHaveLength(16);
-    expect(technicalRules(up)).toHaveLength(12);
+    expect(businessRules(up)).toHaveLength(21);
+    expect(technicalRules(up)).toHaveLength(14);
     const grade = up.dqRules.find((r) => r.id === "grade_domain")!;
     expect([grade.target, grade.acceptable, grade.threshold]).toEqual([99, 98.5, 98]);
     expect(grade.ownerRoleId).toBe("r-sales-owner");
@@ -165,8 +165,8 @@ describe("outputs", () => {
   });
   it("the report shows green / amber / red and lists results below acceptable, red first", () => {
     const r = buildReport(m);
-    expect(r.dq.business).toBe(16);
-    expect(r.dq.technical).toBe(12);
+    expect(r.dq.business).toBe(21);
+    expect(r.dq.technical).toBe(14);
     expect(r.dq.red).toBe(2);
     expect(r.dq.belowAcceptable[0]!.status).toBe("red");
     expect(src("routes/report.tsx")).toContain("r.dq.belowAcceptable");

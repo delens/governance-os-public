@@ -1,5 +1,6 @@
 import type { AiPermission, AiRule, AiTool, Classification, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
 import { AI_RULES, AI_TOOLS } from "../seed-ai-rules";
+import { DEPLOYER_DUTIES } from "../types";
 import { getRole, needsPerson } from "./helpers";
 import { newId } from "./ids";
 
@@ -9,7 +10,7 @@ const DAY = 86400000;
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk" | "no_cdes";
+export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk" | "no_cdes" | "tool_dpa" | "tool_training" | "deployer_duties";
 
 /** What the Fix button does for a gap. "edit" opens the rule so the person can decide. */
 export type AiGapAction =
@@ -246,6 +247,21 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       fix: "Switch logging on so you can check later what was shared.", fixLabel: "Switch logging on", action: { kind: "logOn" } });
     if (r.aiActRisk === "high-risk" && (ownerMissing(m, r) || !r.logged)) add({ kind: "high_risk", severity: "high", title: "High-risk use is missing logging or a named owner",
       fix: "Name the owner and switch logging on before this use continues.", fixLabel: "Complete the rule", action: { kind: "edit" } });
+    if (permits(r) && sensitive(r.sensitivity)) {
+      const tools = (r.toolIds ?? []).map((id) => (m.aiTools ?? []).find((t) => t.id === id)).filter((t): t is AiTool => Boolean(t));
+      const noDpa = tools.filter((t) => t.dpa !== "signed");
+      if (noDpa.length) add({ kind: "tool_dpa", severity: "high", title: `No signed data processing agreement for ${noDpa.map((t) => t.name).join(", ")}`,
+        fix: `${r.sensitivity} goes to a tool without a signed data processing agreement. Sign one with the vendor, or remove the tool from this rule until it is signed.`, fixLabel: "Review the tools", action: { kind: "edit" } });
+      const trains = tools.filter((t) => t.training !== "no");
+      if (trains.length) add({ kind: "tool_training", severity: "medium", title: `Vendor of ${trains.map((t) => t.name).join(", ")} may train on this data`,
+        fix: "Check the vendor terms. Use the tool for this data only where training on your inputs is switched off by contract.", fixLabel: "Review the tools", action: { kind: "edit" } });
+    }
+    if (permits(r) && r.aiActRisk === "high-risk" && (r.actRole === "deployer" || r.actRole === "both")) {
+      const done = new Set(r.duties ?? []);
+      const open = DEPLOYER_DUTIES.filter((d) => !done.has(d.id));
+      if (open.length) add({ kind: "deployer_duties", severity: "high", title: `${open.length} of ${DEPLOYER_DUTIES.length} deployer duties not confirmed`,
+        fix: `Confirm the EU AI Act duties for this high-risk use: ${open.map((d) => `${d.label.charAt(0).toLowerCase() + d.label.slice(1)} (${d.ref})`).join("; ")}.`, fixLabel: "Confirm the duties", action: { kind: "edit" } });
+    }
     if (reviewOverdue(r, now)) {
       const d = daysSinceReview(r, now);
       add({ kind: "review", severity: "medium", title: d === null ? "Never reviewed" : `Review overdue (${d} days)`,

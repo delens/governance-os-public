@@ -286,9 +286,9 @@ export function buildNordvik(base: ModelState): ModelState {
 
   // ---- AI usage rules
   m.aiTools = [
-    { id: "tool-copilot", name: "Microsoft 365 Copilot (Nordvik tenant)" },
-    { id: "tool-notebooks", name: "Analytics notebooks" },
-    { id: "tool-vision", name: "Visual inspection model" },
+    { id: "tool-copilot", name: "Microsoft 365 Copilot (Nordvik tenant)", dpa: "signed", training: "no", retention: "Kept in the Nordvik tenant" },
+    { id: "tool-notebooks", name: "Analytics notebooks", dpa: "signed", training: "no", retention: "Runs inside our cloud account" },
+    { id: "tool-vision", name: "Visual inspection model", dpa: "signed", training: "no", retention: "Images kept 90 days on site" },
   ];
   m.aiRules = [
     { id: "air-mail", source: "Sales and support mailboxes", systemId: null, cdeIds: ["cde-cust-id"], ownerRoleId: "r-sales-owner", sensitivity: "Personal data", permission: "Internal AI tools only", tools: "Microsoft 365 Copilot (Nordvik tenant)", toolIds: ["tool-copilot"], purpose: "support", aiActRisk: "limited", actRole: "deployer", conditions: "Summaries and draft replies only; a person reads every reply before it is sent. HR and legal mailboxes are excluded.", notes: "", logged: true, reviewed: day(-40) },

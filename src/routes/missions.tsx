@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionCoverage } from "@/domain/engine/knowledge";
-import { exposureByOwner, formatEur, hasCostEstimates } from "@/domain/engine/cost";
+import { exposureByOwner, formatMoney, hasCostEstimates } from "@/domain/engine/cost";
 import { ownerFocus, ownerFromParam, ownerParam } from "@/domain/engine/owner-focus";
 import { activityPct, metricCurrent, metricRag } from "@/domain/engine/practice";
 import { getRole } from "@/domain/engine/helpers";
@@ -28,6 +28,9 @@ import type { ArtefactStatus } from "@/domain/types";
 import { artefactApprovedWithoutEvidence, deliveryState, effectiveActivity, effectiveArtefact, isAwaitingReview, isReviewApproved, requestActivityStatus, requestArtefactStatus, reviewQueue, type StatusResult } from "@/domain/engine/delivery";
 import { KNOWLEDGE_AREAS } from "@/domain/knowledge";
 import { accountabilityGuideId, capabilityGuideId, policyGuideId } from "@/domain/item-guides";
+
+/** Money in the open model's currency (read at render; components here re-render when the model changes). */
+const money = (n: number): string => formatMoney(useGov.getState().model, n);
 
 export const Route = createFileRoute("/missions")({
   head: () => ({ meta: [
@@ -337,7 +340,7 @@ function OwnerCost() {
                 className={cn("w-full rounded-md border p-3 text-left text-xs transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5")}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
-                  <span className="shrink-0 font-mono text-sm font-semibold">{formatEur(o.cost)}</span>
+                  <span className="shrink-0 font-mono text-sm font-semibold">{money(o.cost)}</span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded bg-muted"><div className={cn("h-1.5 rounded", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
                 <div className="mt-1 text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""} · <span className="text-foreground underline-offset-2 hover:underline">{on ? "Hide" : "Show"} details</span></div>
@@ -367,10 +370,10 @@ function OwnerFocusPanel({ ownerRoleId, onClose }: { ownerRoleId: string | null;
         <h3 className="text-sm font-semibold">{none ? "Nobody answers for these" : <>{f.owner}{f.holder ? <span className="font-normal text-muted-foreground"> · {f.holder}</span> : <span className="font-normal text-destructive"> · vacant</span>}</>}</h3>
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Close</Button>
       </div>
-      <p className="mt-0.5 text-xs text-muted-foreground">{none ? "Cost, issues and data with no accountable owner. Naming one owner closes several of these at once." : (f.cost ? `${formatEur(f.cost)} a month in open issues and failing rules, plus the data, findings and reviews that sit with this role.` : "No monthly cost in open issues or failing rules. The data, findings and reviews that sit with this role are below.")}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{none ? "Cost, issues and data with no accountable owner. Naming one owner closes several of these at once." : (f.cost ? `${money(f.cost)} a month in open issues and failing rules, plus the data, findings and reviews that sit with this role.` : "No monthly cost in open issues or failing rules. The data, findings and reviews that sit with this role are below.")}</p>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <List title="Cost items" empty="No costed items.">{f.costItems.map((i) => (
-          <li key={i.kind + i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0">{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
+          <li key={i.kind + i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0">{i.label}</span><span className="shrink-0 font-mono">{money(i.cost)}</span></li>
         ))}</List>
         <List title="Open issues" empty="No open issues." more={<Link to="/dq-issues" search={{ owner: ownerParam(f.ownerRoleId), open: true }} data-testid="owner-issues-link" className="text-xs underline-offset-2 hover:underline">See these on Quality →</Link>}>{f.issues.map((i) => (
           <li key={i.id}><span className="font-mono text-muted-foreground">{i.id}</span> {i.title} <span className="text-muted-foreground">· {i.stage}</span></li>

@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, linkedCdeIds, newAiRule, permits, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
-import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
+import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, DEPLOYER_DUTIES, SENSITIVITIES, TOOL_DPA, TOOL_TRAINING, type AiPermission, type AiRule, type AiTool, type ToolDpa, type ToolTraining } from "@/domain/types";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 
@@ -239,20 +239,39 @@ function ToolsManager() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle>Approved AI tools</CardTitle>
-        <p className="text-xs text-muted-foreground">A managed list. Rules can only name tools from this list — not free text.</p>
+        <p className="text-xs text-muted-foreground">A managed list. Rules can only name tools from this list — not free text. Record the vendor terms: personal or confidential data should only go to tools with a signed data processing agreement and no training on your inputs.</p>
       </CardHeader>
       <CardContent className="space-y-3">
         {tools.length === 0 ? <p className="text-sm text-muted-foreground">No tools yet. Add the tools your company has actually approved.</p> : (
-          <ul className="flex flex-wrap gap-2">
-            {tools.map((t) => (
-              <li key={t.id} className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
-                {t.name}
-                <Button type="button" size="icon" variant="ghost" className="h-5 w-5" aria-label={`Remove ${t.name}`} disabled={used.has(t.id)}
-                  onClick={() => edit((x) => { x.aiTools = (x.aiTools ?? []).filter((y) => y.id !== t.id); })}>
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </li>
-            ))}
+          <ul className="divide-y rounded-md border">
+            {tools.map((t) => {
+              const setTool = (patch: Partial<AiTool>) => edit((x) => { const y = (x.aiTools ?? []).find((z) => z.id === t.id); if (y) Object.assign(y, patch); });
+              const risky = t.dpa !== "signed" || t.training !== "no";
+              return (
+                <li key={t.id} className="grid gap-2 p-2 text-xs sm:grid-cols-[minmax(10rem,1fr)_11rem_12rem_minmax(8rem,1fr)_auto] sm:items-center" data-testid={`ai-tool-${t.id}`}>
+                  <div className="font-medium">{t.name}{risky && <span className="ml-1.5 text-[10px] font-normal text-warning-foreground">· terms to check</span>}</div>
+                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Data processing agreement</span>
+                    <Select value={t.dpa ?? "unknown"} onValueChange={(v) => setTool({ dpa: v as ToolDpa })}>
+                      <SelectTrigger className="h-8 text-xs" aria-label={`Data processing agreement for ${t.name}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>{TOOL_DPA.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </label>
+                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Vendor trains on our inputs</span>
+                    <Select value={t.training ?? "unknown"} onValueChange={(v) => setTool({ training: v as ToolTraining })}>
+                      <SelectTrigger className="h-8 text-xs" aria-label={`Vendor trains on inputs to ${t.name}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>{TOOL_TRAINING.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </label>
+                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Vendor keeps prompts for</span>
+                    <Input className="h-8 text-xs" maxLength={60} aria-label={`How long the vendor of ${t.name} keeps prompts`} placeholder="e.g. 30 days" defaultValue={t.retention ?? ""} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (t.retention ?? "")) setTool({ retention: v }); }} />
+                  </label>
+                  <Button type="button" size="icon" variant="ghost" className="h-8 w-8 justify-self-end" aria-label={`Remove ${t.name}`} disabled={used.has(t.id)}
+                    onClick={() => edit((x) => { x.aiTools = (x.aiTools ?? []).filter((y) => y.id !== t.id); })}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <div className="flex max-w-md gap-2">
@@ -381,6 +400,21 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
               <FieldError>{err("actRole")}</FieldError>
             </div>
           </div>
+          {r.aiActRisk === "high-risk" && (r.actRole === "deployer" || r.actRole === "both") && (
+            <fieldset className="space-y-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="deployer-duties">
+              <legend className="px-1 text-sm font-medium">Deployer duties for a high-risk use</legend>
+              <p className="text-xs text-muted-foreground">Tick what is already in place. The open ones show as a finding until they are done. Annex III uses apply from 2 December 2027.</p>
+              {DEPLOYER_DUTIES.map((d) => {
+                const on = (r.duties ?? []).includes(d.id);
+                return (
+                  <label key={d.id} className="flex items-start gap-2 text-xs">
+                    <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 accent-primary" checked={on} onChange={(e) => set({ duties: e.target.checked ? [...(r.duties ?? []), d.id] : (r.duties ?? []).filter((x) => x !== d.id) })} />
+                    <span>{d.label} <span className="text-muted-foreground">({d.ref})</span></span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium">Approved AI tools</legend>
             <FieldHelp>Choose from the managed list on this page. Add a tool there first if it is missing.</FieldHelp>
