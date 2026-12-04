@@ -134,6 +134,7 @@ function MasterTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("masterEntities");
+  const { sysName, roleName } = useNames(m);
   const list = masterEntities(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
@@ -153,17 +154,17 @@ function MasterTab() {
       {f.paged.shown.map((e: MasterEntity) => {
         const over = duplicatesOverTolerance(e);
         return (
-          <Card key={e.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CommitInput label={`Name of master entity ${e.id}`} className="h-8 max-w-xs text-sm font-medium" value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} />
-              <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
-                <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Domain of ${e.name}`}><SelectValue /></SelectTrigger>
-                <SelectContent>{DOMAINS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-              </Select>
-              <Badge variant={over ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{e.duplicatePct}% duplicates · tolerance {e.duplicateTolerancePct}%</Badge>
-              <OverflowMenu label={`Actions for ${e.name}`} items={[{ label: "Delete master entity", destructive: true, onClick: () => remove(e.id) }]} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ReadFirstCard key={e.id} testId="master-row" title={e.name} badge={<Badge variant={over ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{e.duplicatePct}% duplicates · tolerance {e.duplicateTolerancePct}%</Badge>}
+            menu={<OverflowMenu label={`Actions for ${e.name}`} items={[{ label: "Delete master entity", destructive: true, onClick: () => remove(e.id) }]} />}
+            facts={[["System of record", sysName(e.systemOfRecordId), !e.systemOfRecordId], ["Domain", e.domain], ["Owner", roleName(e.ownerRoleId), !e.ownerRoleId], ["Steward", roleName(e.stewardRoleId), !e.stewardRoleId], ["Golden records", e.records.toLocaleString("en-GB")], ["Match rule", e.matchRule.trim() || "Not written", !e.matchRule.trim()]]}
+            gaps={[!e.ownerRoleId && "owner", !e.systemOfRecordId && "system of record", !e.matchRule.trim() && "match rule", !e.survivorship.trim() && "survivorship rule", over && "duplicates above tolerance"]} description="Master data entity. Each field saves when you leave it.">
+              <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of master entity ${e.id}`} value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} /></Field>
+              <Field label="Domain">
+                <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Domain of ${e.name}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{DOMAINS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
               <Field label="System of record"><SystemSelect m={m} label={`System of record for ${e.name}`} value={e.systemOfRecordId} onChange={(v) => upd(e.id, (t) => { t.systemOfRecordId = v; })} /></Field>
               <Field label="Matching hub (optional)"><SystemSelect m={m} label={`Matching hub for ${e.name}`} value={e.hubSystemId ?? null} onChange={(v) => upd(e.id, (t) => { t.hubSystemId = v; })} /></Field>
               <Field label="Business owner"><RoleSelect m={m} value={e.ownerRoleId} allowNone label={`Owner of ${e.name}`} onChange={(v) => upd(e.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
@@ -179,8 +180,7 @@ function MasterTab() {
               </Field>
               <Field label="Critical data it carries"><IdChips label={e.name} ids={e.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(e.id, (t) => { t.cdeIds = ids; })} /></Field>
               <Field label="Systems that use it"><IdChips label={`${e.name} consumers`} ids={e.consumerSystemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(e.id, (t) => { t.consumerSystemIds = ids; })} /></Field>
-            </CardContent>
-          </Card>
+            </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="master entities" />
@@ -192,6 +192,7 @@ function ReferenceTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("codeLists");
+  const { sysName, roleName } = useNames(m);
   const list = codeLists(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
@@ -210,13 +211,11 @@ function ReferenceTab() {
       {f.paged.shown.map((c: CodeList) => {
         const late = codeListOverdue(c);
         return (
-          <Card key={c.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CommitInput label={`Name of code list ${c.id}`} className="h-8 max-w-xs text-sm font-medium" value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} />
-              <Badge variant={late ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>
-              <OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ReadFirstCard key={c.id} testId="code-list-row" title={c.name} badge={<Badge variant={late ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>}
+            menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />}
+            facts={[["Standard", c.standard || "Internal"], ["Owner", roleName(c.ownerRoleId), !c.ownerRoleId], ["Maintained in", sysName(c.systemId), !c.systemId], ["Values", c.values.toLocaleString("en-GB")], ["Next review", c.reviewDue.slice(0, 10) || "Not set", late], ["Change process", c.changeProcess.trim() || "Not written", !c.changeProcess.trim()]]}
+            gaps={[!c.ownerRoleId && "owner", !c.changeProcess.trim() && "change process", late && "review"]} description="Code list. Each field saves when you leave it.">
+              <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of code list ${c.id}`} value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Standard"><CommitInput label={`Standard for ${c.name}`} placeholder="e.g. ISO 4217, or Internal" value={c.standard} onCommit={(v) => upd(c.id, (t) => { t.standard = v || "Internal"; })} /></Field>
               <Field label="Owner"><RoleSelect m={m} value={c.ownerRoleId} allowNone label={`Owner of ${c.name}`} onChange={(v) => upd(c.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
               <Field label="Maintained in"><SystemSelect m={m} label={`System that maintains ${c.name}`} value={c.systemId} onChange={(v) => upd(c.id, (t) => { t.systemId = v; })} /></Field>
@@ -229,8 +228,7 @@ function ReferenceTab() {
                 </div>
               </Field>
               <Field label="Critical data that uses it"><IdChips label={c.name} ids={c.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(c.id, (t) => { t.cdeIds = ids; })} /></Field>
-            </CardContent>
-          </Card>
+            </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="code lists" />
@@ -314,6 +312,49 @@ function recordGaps(a: ProcessingActivity): string[] {
   ].filter(Boolean) as string[];
 }
 
+/** Plain names for ids on a read-first card. */
+function useNames(m: ModelState) {
+  return {
+    sysName: (id: string | null | undefined) => (id ? m.systems.find((x) => x.id === id)?.name ?? id : "None"),
+    roleName: (id: string | null | undefined) => (id ? m.roles.find((x) => x.id === id)?.name ?? id : "None"),
+  };
+}
+
+type Fact = [label: string, value: ReactNode, warn?: boolean];
+
+/** A register record shown read-first: the facts that matter and what is missing; every field is edited in a side drawer. */
+function ReadFirstCard({ title, badge, menu, facts, gaps, description, sub, testId, children }: { title: string; badge?: ReactNode; menu?: ReactNode; facts: Fact[]; gaps: (string | false | null | undefined)[]; description: string; sub?: ReactNode; testId: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const missing = gaps.filter(Boolean) as string[];
+  return (
+    <Card data-testid={testId}>
+      <CardContent className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2"><CardTitle className="text-base">{title}</CardTitle>{badge}</div>
+          {sub}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs lg:grid-cols-3">
+            {facts.map(([label, value, warn]) => <ReadField key={label} label={label} warn={!!warn}>{value}</ReadField>)}
+          </dl>
+          {missing.length > 0 && <p className="text-xs text-warning-foreground" data-testid="record-gaps">To complete: {missing.join(", ")}.</p>}
+        </div>
+        <div className="flex items-center gap-1 sm:justify-end">
+          <Button size="sm" variant="outline" aria-label={`Edit ${title}`} onClick={() => setOpen(true)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
+          {menu}
+        </div>
+      </CardContent>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>{title}</SheetTitle>
+            <SheetDescription>{description}</SheetDescription>
+          </SheetHeader>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
+        </SheetContent>
+      </Sheet>
+    </Card>
+  );
+}
+
 function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -388,6 +429,7 @@ function RetentionTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("retentionRules");
+  const { roleName } = useNames(m);
   const list = retentionRules(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
@@ -407,13 +449,11 @@ function RetentionTab() {
       {f.paged.shown.map((r: RetentionRule) => {
         const late = disposalOverdue(r);
         return (
-          <Card key={r.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CommitInput label={`Record class ${r.id}`} className="h-8 max-w-sm text-sm font-medium" value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} />
-              <Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>
-              <OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>}
+            menu={<OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />}
+            facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], ["Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
+            gaps={[!r.ownerRoleId && "owner", !r.basis.trim() && "why this period", !r.trigger.trim() && "what starts the clock", late && !r.legalHold && "disposal evidence"]} description="Retention rule. Each field saves when you leave it.">
+              <Field label="Record class" className="sm:col-span-2"><CommitInput label={`Record class ${r.id}`} value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} /></Field>
               <Field label="Kept for (months)"><CommitInput type="number" min={0} label={`Months kept for ${r.recordClass}`} value={r.months} onCommit={(v) => upd(r.id, (t) => { t.months = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
               <Field label="Clock starts at"><CommitInput label={`Trigger for ${r.recordClass}`} placeholder="e.g. end of the contract" value={r.trigger} onCommit={(v) => upd(r.id, (t) => { t.trigger = v; })} /></Field>
               <Field label="At the end">
@@ -435,8 +475,7 @@ function RetentionTab() {
               </Field>
               <Field label="Systems that hold the records" className="sm:col-span-2"><IdChips label={r.recordClass} ids={r.systemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(r.id, (t) => { t.systemIds = ids; })} /></Field>
               <Field label="Processing records it serves" className="sm:col-span-2"><IdChips label={`${r.recordClass} processing`} ids={r.processingActivityIds} options={acts} addLabel="Link processing record" onChange={(ids) => upd(r.id, (t) => { t.processingActivityIds = ids; })} /></Field>
-            </CardContent>
-          </Card>
+            </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="retention rules" />
@@ -455,6 +494,7 @@ function ReportsTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("reports");
+  const { sysName, roleName } = useNames(m);
   const list = reportAssets(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status, Route.useSearch().owner);
@@ -476,16 +516,11 @@ function ReportsTab() {
         const expired = recertificationOverdue(r);
         const exposed = HIGH_STAKES.includes(r.audience) && r.status !== "certified";
         return (
-          <Card key={r.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CommitInput label={`Name of report ${r.id}`} className="h-8 max-w-xs text-sm font-medium" value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
-              <div className="ml-auto flex flex-wrap gap-1">
-                <Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-[11px]">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>
-                {failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-[11px]">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}
-              </div>
-              <OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ReadFirstCard key={r.id} testId="report-row" title={r.name} badge={<><Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-[11px]">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>{failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-[11px]">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}</>}
+            menu={<OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />}
+            facts={[["Audience", AUDIENCES.find((a) => a.id === r.audience)?.label ?? r.audience], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Built in", sysName(r.systemId), !r.systemId], ["Recertify by", r.recertifyDue.slice(0, 10) || "Not set", expired], ["Critical data", r.cdeIds.length ? `${r.cdeIds.length} linked: ${r.cdeIds.slice(0, 3).map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}${r.cdeIds.length > 3 ? ` and ${r.cdeIds.length - 3} more` : ""}` : "None linked", !r.cdeIds.length]]}
+            gaps={[!r.ownerRoleId && "owner", !r.cdeIds.length && "critical data it uses", exposed && "certification"]} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
+              <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of report ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Audience">
                 <Select value={r.audience} onValueChange={(v) => upd(r.id, (t) => { t.audience = v as ReportAsset["audience"]; })}>
                   <SelectTrigger className="h-8 text-xs" aria-label={`Audience of ${r.name}`}><SelectValue /></SelectTrigger>
@@ -509,10 +544,9 @@ function ReportsTab() {
                   <CommitInput label={`Recertify by, ${r.name}`} placeholder="YYYY-MM-DD" className={cn(expired && "border-destructive")} value={r.recertifyDue.slice(0, 10)} onCommit={(v) => upd(r.id, (t) => { t.recertifyDue = v; })} />
                 </div>
               </Field>
-              <Field label="Critical data it uses" className="sm:col-span-2 lg:col-span-3"><IdChips label={r.name} ids={r.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(r.id, (t) => { t.cdeIds = ids; })} /></Field>
-              {failing.length > 0 && <p className="text-xs text-destructive sm:col-span-2 lg:col-span-4">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p>}
-            </CardContent>
-          </Card>
+              <Field label="Critical data it uses" className="sm:col-span-2"><IdChips label={r.name} ids={r.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(r.id, (t) => { t.cdeIds = ids; })} /></Field>
+              {failing.length > 0 && <p className="text-xs text-destructive sm:col-span-2">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p>}
+            </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="reports" />
@@ -606,6 +640,7 @@ function DocumentsTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
   const { upd, add, remove } = useUpdater("documents");
+  const { roleName } = useNames(m);
   const list = documents(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status, Route.useSearch().owner);
@@ -625,13 +660,11 @@ function DocumentsTab() {
         const late = documentReviewOverdue(d);
         const selfApproved = !!d.ownerRoleId && d.ownerRoleId === d.approverRoleId;
         return (
-          <Card key={d.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CommitInput label={`Title of ${d.id}`} className="h-8 max-w-md text-sm font-medium" value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} />
-              <Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="ml-auto whitespace-nowrap text-[11px]">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>
-              <OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ReadFirstCard key={d.id} testId="document-row" title={d.title} badge={<Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-[11px]">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>}
+            menu={<OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />}
+            facts={[["Type", d.kind.charAt(0).toUpperCase() + d.kind.slice(1)], ["Owner", roleName(d.ownerRoleId), !d.ownerRoleId], ["Approver", roleName(d.approverRoleId), !d.approverRoleId || selfApproved], ["Approved on", d.approvedOn.slice(0, 10) || "Not yet"], ["Next review", d.reviewDue.slice(0, 10) || "Not set", late], ["Where it lives", d.location.trim() || "Not recorded", !d.location.trim()]]}
+            gaps={[!d.ownerRoleId && "owner", (!d.approverRoleId || selfApproved) && "a different approver", !d.location.trim() && "where it lives", late && "review"]} description="Document. Each field saves when you leave it.">
+              <Field label="Title" className="sm:col-span-2"><CommitInput label={`Title of ${d.id}`} value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} /></Field>
               <Field label="Type">
                 <Select value={d.kind} onValueChange={(v) => upd(d.id, (t) => { t.kind = v as DocumentRecord["kind"]; })}>
                   <SelectTrigger className="h-8 text-xs capitalize" aria-label={`Type of ${d.title}`}><SelectValue /></SelectTrigger>
@@ -659,10 +692,9 @@ function DocumentsTab() {
               </Field>
               <Field label="Approved on"><CommitInput label={`Approval date of ${d.title}`} placeholder="YYYY-MM-DD" value={d.approvedOn.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.approvedOn = v; })} /></Field>
               <Field label="Where it lives"><CommitInput label={`Location of ${d.title}`} placeholder="Address or path" value={d.location} onCommit={(v) => upd(d.id, (t) => { t.location = v; })} /></Field>
-              <Field label="What it covers" className="sm:col-span-2 lg:col-span-4"><CommitInput label={`Summary of ${d.title}`} value={d.summary} onCommit={(v) => upd(d.id, (t) => { t.summary = v; })} /></Field>
+              <Field label="What it covers" className="sm:col-span-2"><CommitInput label={`Summary of ${d.title}`} value={d.summary} onCommit={(v) => upd(d.id, (t) => { t.summary = v; })} /></Field>
               <DocumentHistory m={m} d={d} />
-            </CardContent>
-          </Card>
+            </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="documents" />

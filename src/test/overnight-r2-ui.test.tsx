@@ -27,7 +27,7 @@ describe("registers page", () => {
     page.tab = "master";
     render(<Registers />);
     expect(screen.getByRole("tab", { name: "Master data (5)" })).toBeTruthy();
-    expect(screen.getByDisplayValue("Material / SKU")).toBeTruthy();
+    expect(screen.getByText("Material / SKU")).toBeTruthy();
     const before = useGov.getState().model.version;
     fireEvent.click(screen.getAllByRole("button", { name: /Add master entity/ })[0]!);
     expect(useGov.getState().model.masterEntities).toHaveLength(6);
