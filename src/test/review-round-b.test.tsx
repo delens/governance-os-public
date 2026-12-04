@@ -56,7 +56,9 @@ describe("phone card tables", () => {
     expect(t.querySelector("td[colspan]")!.hasAttribute("data-label")).toBe(false);
   });
   it("the remaining wide tables use it", () => {
-    for (const f of ["components/gov/DqRules.tsx", "routes/configure.tsx", "routes/dq-issues.tsx", "routes/simulate.tsx", "routes/protect.tsx", "routes/change.tsx", "components/gov/DqScorecard.tsx"]) {
+    // DqRules and configure no longer have wide tables (night round B5: read-first cards with a drawer).
+    for (const f of ["components/gov/DqRules.tsx", "routes/configure.tsx"]) expect(src(f)).not.toMatch(/<Table[ >]/);
+    for (const f of ["routes/dq-issues.tsx", "routes/simulate.tsx", "routes/protect.tsx", "routes/change.tsx", "components/gov/DqScorecard.tsx"]) {
       expect(src(f)).toContain("<StackTable");
       expect(src(f)).not.toMatch(/<Table[ >]/);
     }

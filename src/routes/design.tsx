@@ -124,7 +124,9 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const isUnowned = (c: ModelState["cdes"][number]) => !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
   const unownedCount = m.cdes.filter(isUnowned).length;
   const cdeRows = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain, c.regulatoryReports.join(" ")) && (!noOwnerOnly || isUnowned(c)) && matchResponsible(c.ownerRoleId, c.stewardRoleId, cdeOwner));
-  const cdePaged = usePaged(cdeRows, `${cdeQ}|${noOwnerOnly}|${cdeOwner}`);
+  // What needs a decision first: elements without an owner lead the list (stable order otherwise).
+  const cdeSorted = [...cdeRows.filter(isUnowned), ...cdeRows.filter((c) => !isUnowned(c))];
+  const cdePaged = usePaged(cdeSorted, `${cdeQ}|${noOwnerOnly}|${cdeOwner}`, 20);
   // Arriving from Quick search: wait for the router to finish its own scroll reset, then show the filtered table.
   useEffect(() => {
     if (!qUrl && !ownerUrl) return;
@@ -609,6 +611,11 @@ function RaciTab() {
   const [procQ, setProcQ] = useUrlQuery(qUrl);
   const shown = m.processes.filter((p) => (!onlyProblems || checks[p.id]!.issues.length > 0) && matchesQuery(procQ, p.name, p.description));
   const procPaged = usePaged(shown, `${onlyProblems}|${procQ}`);
+  // The matrix shows the roles that carry a letter somewhere; the others are one tick away.
+  const [showUnused, setShowUnused] = useState(false);
+  const usedRoleIds = new Set(Object.values(m.raci).flatMap((row) => Object.entries(row ?? {}).filter(([, v]) => v).map(([id]) => id)));
+  const unusedRoles = usedRoleIds.size === 0 ? 0 : m.roles.filter((r) => !usedRoleIds.has(r.id)).length;
+  const matrixRoles = showUnused || unusedRoles === 0 ? m.roles : m.roles.filter((r) => usedRoleIds.has(r.id));
   return (
     <Card>
       <CardHeader className="space-y-3 pb-2">
@@ -648,15 +655,22 @@ function RaciTab() {
           <ShowMore paged={procPaged} noun="processes" />
           </>
         ) : (
+        <>
+        {unusedRoles > 0 && (
+          <label className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" checked={showUnused} onChange={(e) => setShowUnused(e.target.checked)} data-testid="raci-show-unused" />
+            Show the {unusedRoles} role{unusedRoles === 1 ? "" : "s"} with no letter yet
+          </label>
+        )}
         <div className="relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:overflow-visible" role="region" aria-label="RACI matrix" tabIndex={0}>
-        <table className="text-xs">
+        <table className="mr-28 text-xs">
           <thead>
             <tr>
               <th className="sticky left-0 z-10 min-w-48 bg-card p-1 text-left font-medium">Process</th>
               <th className="min-w-20 p-1 text-left font-medium">Status</th>
-              {m.roles.map((r) => (
-                <th key={r.id} className="h-36 w-9 p-0 align-bottom font-normal">
-                  <div className={cn("mx-auto w-5 whitespace-nowrap [writing-mode:vertical-rl] rotate-180", isVacant(r) && "text-destructive")}>{r.name}{isVacant(r) && " (vacant)"}</div>
+              {matrixRoles.map((r) => (
+                <th key={r.id} className="relative h-32 w-9 min-w-9 p-0 align-bottom font-normal" title={r.name}>
+                  <div className={cn("absolute bottom-2 left-1/2 w-40 origin-bottom-left -rotate-45 truncate text-left", isVacant(r) && "text-destructive")} data-testid="raci-role-header">{r.name}{isVacant(r) && " (vacant)"}</div>
                 </th>
               ))}
             </tr>
@@ -690,7 +704,7 @@ function RaciTab() {
                     )}
                     {c.issues.length > 0 && <span className="hidden text-[10px] text-destructive print:block">{c.issues.join("; ")}</span>}
                   </td>
-                  {m.roles.map((r) => {
+                  {matrixRoles.map((r) => {
                     const v = m.raci[p.id]?.[r.id] ?? null;
                     return (
                       <td key={r.id} className="p-0.5 text-center">
@@ -705,6 +719,7 @@ function RaciTab() {
           </tbody>
         </table>
         </div>
+        </>
         )}
       </CardContent>
       <AlertDialog open={blockedProc !== null} onOpenChange={(v) => { if (!v) setBlockedProc(null); }}>
@@ -756,7 +771,7 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
               <div className="min-w-0">
                 <div className="text-sm font-medium">{a.roleName}</div>
                 <div className="mt-0.5 flex flex-wrap gap-1">
-                  {a.reasons.map((r) => <span key={r} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{r}</span>)}
+                  {a.reasons.map((r) => <span key={r} className={cn("rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground", !r.startsWith("Held by") && "hidden sm:inline-block print:inline-block")}>{r}</span>)}
                 </div>
                 {a.warning && <div className="mt-1 text-[11px] text-destructive">{a.warning}</div>}
               </div>

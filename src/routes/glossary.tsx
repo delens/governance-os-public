@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/gov/ui";
 import { EmptyState } from "@/components/gov/help";
@@ -24,6 +24,10 @@ function GlossaryPage() {
     const list = [...GLOSSARY].sort((a, b) => a.term.localeCompare(b.term));
     return needle ? list.filter((g) => `${g.term} ${g.short} ${g.more}`.toLowerCase().includes(needle)) : list;
   }, [q]);
+  const searching = q.trim() !== "";
+  const letters = useMemo(() => [...new Set([...GLOSSARY].map((g) => g.term[0]!.toUpperCase()))].sort(), []);
+  const [hash, setHash] = useState("");
+  useEffect(() => { setHash(window.location.hash.slice(1)); }, []);
   return (
     <div className="space-y-5">
       <PageHeader title="Glossary" desc="Plain-English meanings for the terms used in this app." />
@@ -34,15 +38,34 @@ function GlossaryPage() {
       {items.length === 0 ? (
         <EmptyState title="No term matches" body="Try a shorter word, or clear the search to see every term." action={<Button variant="outline" onClick={() => setQ("")}>Clear the search</Button>} />
       ) : (
-        <dl className="grid gap-3 md:grid-cols-2">
-          {items.map((g) => (
-            <div key={g.id} id={g.id} className="rounded-lg border bg-card p-4">
-              <dt className="text-sm font-semibold">{g.term}</dt>
-              <dd className="mt-1 text-sm">{g.short}</dd>
-              <dd className="mt-1 text-xs text-muted-foreground">{g.more}</dd>
-            </div>
-          ))}
-        </dl>
+        <>
+          {!searching && (
+            <nav aria-label="Jump to a letter" className="flex flex-wrap gap-1 text-xs">
+              {letters.map((l) => <a key={l} href={`#letter-${l}`} className="inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 font-medium hover:bg-muted">{l}</a>)}
+            </nav>
+          )}
+          <dl className="grid gap-x-6 md:grid-cols-2">
+            {items.map((g, i) => {
+              const letter = g.term[0]!.toUpperCase();
+              const first = i === 0 || items[i - 1]!.term[0]!.toUpperCase() !== letter;
+              return (
+                <div key={g.id} id={g.id} data-testid="glossary-entry" className="scroll-mt-20 border-b py-2.5">
+                  {first && !searching && <span id={`letter-${letter}`} className="scroll-mt-20" />}
+                  <dt className="text-sm font-semibold">{g.term}</dt>
+                  <dd className="mt-0.5 text-sm">{g.short}</dd>
+                  {g.more && (
+                    <dd className="mt-0.5">
+                      <details open={searching || hash === g.id} className="text-xs text-muted-foreground">
+                        <summary className="cursor-pointer select-none text-primary">More</summary>
+                        <p className="mt-1">{g.more}</p>
+                      </details>
+                    </dd>
+                  )}
+                </div>
+              );
+            })}
+          </dl>
+        </>
       )}
     </div>
   );

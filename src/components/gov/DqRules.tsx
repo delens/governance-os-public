@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
@@ -20,8 +19,11 @@ import {
   BAND_LABEL, RULE_SPLIT_TEXT, bandLabel, deleteDqRule, newBusinessRule, newTechnicalRule, bandStatus, bandSummary, bandsInOrder, businessRules, cdesWithoutRule, linkBands, rollup, ruleBands,
   ruleCoveragePct, ruleSplitFindings, technicalRules, toleranceFindings, type BandStatus,
 } from "@/domain/engine/dq";
-import { StackTable } from "@/components/gov/StackTable";
+import { Field, ReadFirstCard } from "@/components/gov/ReadFirst";
+import { ShowMore } from "@/components/gov/paging";
+import { usePaged } from "@/lib/paging";
 
+const RULE_STEP = 20;
 const clampPct = (v: string) => Math.min(100, Math.max(0, Number(v) || 0));
 const worst = (xs: BandStatus[]): BandStatus => (xs.includes("red") ? "red" : xs.includes("amber") ? "amber" : "green");
 
@@ -72,6 +74,9 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
   const sum = bandSummary(m);
   const cdeName = (id: string) => m.cdes.find((c) => c.id === id)?.name ?? id;
   const sysName = (id?: string) => m.systems.find((s) => s.id === id)?.name ?? "No system";
+  const roleName = (id?: string | null) => (id ? m.roles.find((x) => x.id === id)?.name ?? id : "None");
+  const bizPaged = usePaged(shownBiz, `${q}|${dim}`, RULE_STEP);
+  const techPaged = usePaged(shownTech, `${q}|${dim}`, RULE_STEP);
   const setBand = (r: DQRule, k: keyof DQBands, v: number) => upd(r.id, (t) => {
     if (k === "minimum") {
       // The CDE minimums that followed the rule's minimum move with it.
@@ -93,14 +98,14 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-muted-foreground">{sum.total} rule-to-CDE links; {sum.onTarget} on target.</p>
+            <p className="text-xs text-muted-foreground">{sum.total} rule-to-CDE links; {sum.onTarget} on target.</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle>CDE coverage</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="flex items-baseline justify-between"><span className="text-muted-foreground">CDEs with ≥ 1 business rule</span><span className="font-mono text-lg font-semibold">{ruleCoveragePct(m)}%</span></div>
-            {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-[10px] font-normal">{c.name}</Badge>)}</div></div>}
+            {noRule.length > 0 && <div><div className="mb-1 font-medium">Without a rule ({noRule.length})</div><div className="flex flex-wrap gap-1">{noRule.map((c) => <Badge key={c.id} variant="outline" className="text-xs font-normal">{c.name}</Badge>)}</div></div>}
             <div className="flex items-baseline justify-between"><span className="text-muted-foreground" title="The others carry a pass rate typed in by hand">Business rules measured by a technical rule</span><span className="font-mono">{biz.filter((r) => rollup(m, r).rolledUp).length} / {biz.length}</span></div>
           </CardContent>
         </Card>
@@ -155,135 +160,139 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
               <EmptyState title="No quality rules yet" body="A business rule says what good data means, such as 'every customer has a country'. Link it to critical data elements and agree a target, an acceptable level and a minimum."
                 action={<Button onClick={() => edit((x) => { x.dqRules.push(newBusinessRule(x)); })}><Plus className="h-4 w-4" />Add a business rule</Button>} />
             ) : (
-              <StackTable className="sm:min-w-[980px]">
-                <TableHeader><TableRow>
-                  <TableHead /><TableHead className="w-[30%] min-w-64">Business rule · dimension · business owner</TableHead>
-                  <TableHead><span className="whitespace-nowrap">Target · Acceptable · Minimum %</span></TableHead><TableHead>Result</TableHead><TableHead className="min-w-80">Linked CDEs · their levels %</TableHead><TableHead />
-                </TableRow></TableHeader>
-                <TableBody>
-                  {shownBiz.map((r) => {
-                    const ru = rollup(m, r);
-                    const statuses = r.links.map((l) => bandStatus(ru.passRate, linkBands(r, l)));
-                    const st = r.links.length ? worst(statuses) : bandStatus(ru.passRate, ruleBands(r));
-                    return (
-                      <TableRow key={r.id} className="align-top">
-                        <TableCell className="pt-4"><span title={BAND_LABEL[st]}><RagDot rag={st} /></span></TableCell>
-                        <TableCell>
-                          <CommitInput label={`Name of rule ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
-                          <CommitInput label={`What ${r.name} checks`} className="mt-1 h-7 text-[11px]" value={r.check} onCommit={(v) => upd(r.id, (t) => { t.check = v; })} />
-                          <div className="mt-1 grid grid-cols-[8rem_minmax(0,1fr)] gap-1">
-                            <Select value={r.dimension} onValueChange={(v) => upd(r.id, (t) => { t.dimension = v as DQDimension; })}>
-                              <SelectTrigger className="h-8 text-xs" aria-label={`Dimension of ${r.name}`}><SelectValue /></SelectTrigger>
-                              <SelectContent>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
-                            </Select>
-                            <RoleSelect m={m} value={r.ownerRoleId ?? null} allowNone label={`Business owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} />
+              <div className="space-y-2">
+                {bizPaged.shown.map((r) => {
+                  const ru = rollup(m, r);
+                  const statuses = r.links.map((l) => bandStatus(ru.passRate, linkBands(r, l)));
+                  const st = r.links.length ? worst(statuses) : bandStatus(ru.passRate, ruleBands(r));
+                  const rb = ruleBands(r);
+                  return (
+                    <ReadFirstCard key={r.id} testId="business-rule-row" title={r.name}
+                      lead={<span title={BAND_LABEL[st]}><RagDot rag={st} /></span>}
+                      badge={<Badge variant={st === "red" ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{ru.passRate}% · {BAND_LABEL[st]}</Badge>}
+                      sub={r.check.trim() ? <p className="text-xs text-muted-foreground">{r.check}</p> : undefined}
+                      menu={<OverflowMenu label={`Actions for ${r.name}`} items={[
+                        { label: "Add a technical rule for this", onClick: () => { edit((x) => { x.dqRules.push(newTechnicalRule(x, r.id)); }); setView("technical"); } },
+                        { label: "Delete rule", onClick: () => edit((x) => deleteDqRule(x, r.id)), destructive: true },
+                      ]} />}
+                      facts={[
+                        ["Dimension", r.dimension],
+                        ["Business owner", roleName(r.ownerRoleId), !r.ownerRoleId],
+                        ["Target · acceptable · minimum", `${rb.target} · ${rb.acceptable} · ${rb.minimum}%`],
+                        ["Result", ru.rolledUp ? `Measured by ${ru.from.length} technical rule${ru.from.length === 1 ? "" : "s"}` : <span data-testid="pass-manual">Typed in, not measured</span>, !ru.rolledUp],
+                        ["Linked data", r.links.length ? <span className="flex flex-wrap gap-x-2 gap-y-0.5">{r.links.map((l) => <span key={l.cdeId} className="inline-flex items-center gap-1"><RagDot rag={bandStatus(ru.passRate, linkBands(r, l))} />{cdeName(l.cdeId)}</span>)}</span> : "None", !r.links.length],
+                      ]}
+                      gaps={[!r.ownerRoleId && "business owner", !r.links.length && "linked data", !r.check.trim() && "what it checks", !ru.rolledUp && "a technical rule that measures it"]}
+                      description="Business rule. Each field saves when you leave it.">
+                      <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of rule ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
+                      <Field label="What it checks, in business words" className="sm:col-span-2"><CommitInput label={`What ${r.name} checks`} value={r.check} onCommit={(v) => upd(r.id, (t) => { t.check = v; })} /></Field>
+                      <Field label="Dimension">
+                        <Select value={r.dimension} onValueChange={(v) => upd(r.id, (t) => { t.dimension = v as DQDimension; })}>
+                          <SelectTrigger className="h-8 text-xs" aria-label={`Dimension of ${r.name}`}><SelectValue /></SelectTrigger>
+                          <SelectContent>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </Field>
+                      <Field label="Business owner"><RoleSelect m={m} value={r.ownerRoleId ?? null} allowNone label={`Business owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
+                      <Field label="Target · acceptable · minimum %" className="sm:col-span-2"><BandInputs label={r.name} bands={rb} onChange={(k, v) => setBand(r, k, v)} /></Field>
+                      <Field label="Result" className="sm:col-span-2">
+                        {ru.rolledUp ? (
+                          <div className="text-xs"><span className="font-mono font-semibold">{ru.passRate}%</span> <span className="text-muted-foreground">from {ru.from.length} technical rule{ru.from.length === 1 ? "" : "s"}; weakest: {ru.weakest?.name}</span></div>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CommitInput type="number" step="0.1" label={`Measured pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />
+                            <span className="text-[11px] text-warning-foreground">Typed in, not measured: no technical rule runs it yet.</span>
                           </div>
-                          <CostField className="mt-1" label={r.name} value={r} onChange={(p) => upd(r.id, (t) => applyCost(t, p))} />
-                          <div className="mt-1 font-mono text-[10px] text-muted-foreground">{r.id}</div>
-                        </TableCell>
-                        <TableCell><BandInputs label={r.name} bands={ruleBands(r)} onChange={(k, v) => setBand(r, k, v)} /></TableCell>
-                        <TableCell>
-                          {ru.rolledUp ? (
-                            <div className="text-xs">
-                              <div className="font-mono font-semibold">{ru.passRate}%</div>
-                              <div className="text-[10px] text-muted-foreground">from {ru.from.length} technical rule{ru.from.length === 1 ? "" : "s"}; weakest: {ru.weakest?.name}</div>
-                            </div>
-                          ) : (
-                            <div className="space-y-1">
-                              <CommitInput type="number" step="0.1" label={`Measured pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />
-                              <div className="max-w-40 text-[10px] leading-snug text-warning-foreground" data-testid="pass-manual">Typed in, not measured: no technical rule runs it yet.</div>
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1.5">
-                            {r.links.map((l) => {
-                              const b = linkBands(r, l);
-                              return (
-                                <div key={l.cdeId} className="space-y-0.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="min-w-0 flex-1 truncate text-xs">{cdeName(l.cdeId)}</span>
-                                    <BandPill passRate={ru.passRate} bands={b} />
-                                    <OverflowMenu label="Unlink data" items={[
-                                      { label: "Use the rule's target and acceptable", onClick: () => upd(r.id, (t) => { const x = t.links.find((y) => y.cdeId === l.cdeId); if (x) { delete x.target; delete x.acceptable; } }), hidden: l.target === undefined && l.acceptable === undefined },
-                                      { label: "Unlink this data", onClick: () => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); }), destructive: true },
-                                    ]} />
-                                  </div>
-                                  <BandInputs label={`${r.name} on ${cdeName(l.cdeId)}`} bands={b} onChange={(k, v) => upd(r.id, (t) => {
-                                    const x = t.links.find((y) => y.cdeId === l.cdeId);
-                                    if (!x) return;
-                                    if (k === "minimum") x.tolerance = v; else x[k] = v;
-                                  })} />
+                        )}
+                      </Field>
+                      <Field label="Linked critical data and their levels %" className="sm:col-span-2">
+                        <div className="space-y-1.5">
+                          {r.links.map((l) => {
+                            const b = linkBands(r, l);
+                            return (
+                              <div key={l.cdeId} className="space-y-0.5 rounded border p-2">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="min-w-0 flex-1 truncate text-xs font-medium">{cdeName(l.cdeId)}</span>
+                                  <BandPill passRate={ru.passRate} bands={b} />
+                                  <OverflowMenu label="Unlink data" items={[
+                                    { label: "Use the rule's target and acceptable", onClick: () => upd(r.id, (t) => { const x = t.links.find((y) => y.cdeId === l.cdeId); if (x) { delete x.target; delete x.acceptable; } }), hidden: l.target === undefined && l.acceptable === undefined },
+                                    { label: "Unlink this data", onClick: () => upd(r.id, (t) => { t.links = t.links.filter((y) => y.cdeId !== l.cdeId); }), destructive: true },
+                                  ]} />
                                 </div>
-                              );
-                            })}
-                            <Select value="" onValueChange={(v) => upd(r.id, (t) => { if (!t.links.some((y) => y.cdeId === v)) t.links.push({ cdeId: v, tolerance: t.threshold }); })}>
-                              <SelectTrigger className="h-7 w-full text-xs text-muted-foreground" aria-label={`Link ${r.name} to a CDE`}><SelectValue placeholder="+ Link CDE" /></SelectTrigger>
-                              <SelectContent>{m.cdes.filter((c) => !r.links.some((l) => l.cdeId === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                        </TableCell>
-                        <TableCell><OverflowMenu label="Rule actions" items={[
-                          { label: "Add a technical rule for this", onClick: () => { edit((x) => { x.dqRules.push(newTechnicalRule(x, r.id)); }); setView("technical"); } },
-                          { label: "Delete rule", onClick: () => edit((x) => deleteDqRule(x, r.id)), destructive: true },
-                        ]} /></TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </StackTable>
+                                <BandInputs label={`${r.name} on ${cdeName(l.cdeId)}`} bands={b} onChange={(k, v) => upd(r.id, (t) => {
+                                  const x = t.links.find((y) => y.cdeId === l.cdeId);
+                                  if (!x) return;
+                                  if (k === "minimum") x.tolerance = v; else x[k] = v;
+                                })} />
+                              </div>
+                            );
+                          })}
+                          <Select value="" onValueChange={(v) => upd(r.id, (t) => { if (!t.links.some((y) => y.cdeId === v)) t.links.push({ cdeId: v, tolerance: t.threshold }); })}>
+                            <SelectTrigger className="h-8 w-full text-xs text-muted-foreground" aria-label={`Link ${r.name} to a CDE`}><SelectValue placeholder="+ Link CDE" /></SelectTrigger>
+                            <SelectContent>{m.cdes.filter((c) => !r.links.some((l) => l.cdeId === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                      </Field>
+                      <Field label="Cost of bad data" className="sm:col-span-2"><CostField label={r.name} value={r} onChange={(p) => upd(r.id, (t) => applyCost(t, p))} /></Field>
+                      <div className="font-mono text-[10px] text-muted-foreground sm:col-span-2">{r.id}</div>
+                    </ReadFirstCard>
+                  );
+                })}
+                <ShowMore paged={bizPaged} noun="business rules" />
+              </div>
             )
           ) : tech.length === 0 ? (
             <EmptyState title="No technical rules yet" body="A technical rule is the check that runs in a system, for example 'sales_order.currency_code IN the currency list'. Add one for each place a business rule is enforced; its result rolls up into the business rule."
               action={biz.length ? <Button onClick={() => edit((x) => { x.dqRules.push(newTechnicalRule(x)); })}><Plus className="h-4 w-4" />Add a technical rule</Button> : undefined} />
           ) : (
-            <StackTable className="sm:min-w-[980px]">
-              <TableHeader><TableRow>
-                <TableHead /><TableHead className="min-w-56">Technical rule · implements</TableHead><TableHead className="min-w-48">System · technical owner</TableHead>
-                <TableHead className="w-[38%] min-w-72">Field · expression</TableHead><TableHead>Pass %</TableHead><TableHead />
-              </TableRow></TableHeader>
-              <TableBody>
-                {shownTech.map((r) => {
-                  const parent = m.dqRules.find((x) => x.id === r.implementsRuleId && x.kind !== "technical");
-                  const b = parent ? ruleBands(parent) : ruleBands(r);
-                  return (
-                    <TableRow key={r.id} className="align-top">
-                      <TableCell className="pt-4"><span title={BAND_LABEL[bandStatus(r.passRate, b)]}><RagDot rag={bandStatus(r.passRate, b)} /></span></TableCell>
-                      <TableCell>
-                        <CommitInput label={`Name of technical rule ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} />
-                        <div className="mt-1 font-mono text-[10px] text-muted-foreground">{r.id}</div>
-                        <div className="mt-1">
-                        <Select value={parent?.id ?? ""} onValueChange={(v) => upd(r.id, (t) => {
-                          const p = m.dqRules.find((x) => x.id === v);
-                          t.implementsRuleId = v;
-                          if (p) { t.dimension = p.dimension; t.threshold = p.threshold; t.target = p.target; t.acceptable = p.acceptable; }
-                        })}>
-                          <SelectTrigger className={cn("h-8 w-full text-xs", !parent && "border-warning")} aria-label={`Business rule implemented by ${r.name}`}><SelectValue placeholder="Pick a business rule" /></SelectTrigger>
-                          <SelectContent>{biz.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
-                        </Select>
-                        {parent && <div className="mt-1 text-[10px] text-muted-foreground">{parent.dimension} · levels {parent.target} / {parent.acceptable} / {parent.threshold}%</div>}
-                        </div>
-                      </TableCell>
-                      <TableCell className="space-y-1">
-                        <Select value={r.systemId ?? ""} onValueChange={(v) => upd(r.id, (t) => { t.systemId = v; })}>
-                          <SelectTrigger className={cn("h-8 w-full text-xs", !r.systemId && "border-warning")} aria-label={`System where ${r.name} runs`}><SelectValue placeholder="Pick a system">{sysName(r.systemId)}</SelectValue></SelectTrigger>
-                          <SelectContent>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <RoleSelect m={m} value={r.technicalOwnerRoleId ?? null} allowNone label={`Technical owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.technicalOwnerRoleId = v ?? null; })} />
-                      </TableCell>
-                      <TableCell>
-                        <CommitInput label={`Field checked by ${r.name}`} className="font-mono text-[11px]" placeholder="table.field" value={r.field ?? ""} onCommit={(v) => upd(r.id, (t) => { t.field = v; })} />
-                        <CommitInput label={`Expression of ${r.name}`} className={cn("mt-1 font-mono text-[11px]", !r.expression?.trim() && "border-warning")} placeholder="e.g. field IS NOT NULL" value={r.expression ?? ""} onCommit={(v) => upd(r.id, (t) => { t.expression = v; })} />
-                      </TableCell>
-                      <TableCell><CommitInput type="number" step="0.1" label={`Pass % of ${r.name}`} className={cn("w-20", bandStatus(r.passRate, b) === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} /></TableCell>
-                      <TableCell><OverflowMenu label="Technical rule actions" items={[{ label: "Delete technical rule", onClick: () => edit((x) => deleteDqRule(x, r.id)), destructive: true }]} /></TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </StackTable>
+            <div className="space-y-2">
+              {techPaged.shown.map((r) => {
+                const parent = m.dqRules.find((x) => x.id === r.implementsRuleId && x.kind !== "technical");
+                const b = parent ? ruleBands(parent) : ruleBands(r);
+                const st = bandStatus(r.passRate, b);
+                return (
+                  <ReadFirstCard key={r.id} testId="technical-rule-row" title={r.name}
+                    lead={<span title={BAND_LABEL[st]}><RagDot rag={st} /></span>}
+                    badge={<Badge variant={st === "red" ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.passRate}% · {BAND_LABEL[st]}</Badge>}
+                    menu={<OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete technical rule", onClick: () => edit((x) => deleteDqRule(x, r.id)), destructive: true }]} />}
+                    facts={[
+                      ["Implements", parent?.name ?? "No business rule", !parent],
+                      ["System", sysName(r.systemId), !r.systemId],
+                      ["Technical owner", roleName(r.technicalOwnerRoleId), !r.technicalOwnerRoleId],
+                      ["Field", r.field?.trim() ? <span className="font-mono text-xs">{r.field}</span> : "Not set", !r.field?.trim()],
+                      ["Expression", r.expression?.trim() ? <span className="font-mono text-xs">{r.expression}</span> : "Not written", !r.expression?.trim()],
+                    ]}
+                    gaps={[!parent && "business rule it implements", !r.systemId && "system", !r.technicalOwnerRoleId && "technical owner", !r.expression?.trim() && "expression"]}
+                    description="Technical rule: the check that runs. Each field saves when you leave it.">
+                    <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of technical rule ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
+                    <Field label="Implements the business rule" className="sm:col-span-2">
+                      <Select value={parent?.id ?? ""} onValueChange={(v) => upd(r.id, (t) => {
+                        const p = m.dqRules.find((x) => x.id === v);
+                        t.implementsRuleId = v;
+                        if (p) { t.dimension = p.dimension; t.threshold = p.threshold; t.target = p.target; t.acceptable = p.acceptable; }
+                      })}>
+                        <SelectTrigger className={cn("h-8 w-full text-xs", !parent && "border-warning")} aria-label={`Business rule implemented by ${r.name}`}><SelectValue placeholder="Pick a business rule" /></SelectTrigger>
+                        <SelectContent>{biz.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
+                      </Select>
+                      {parent && <div className="mt-1 text-[10px] text-muted-foreground">{parent.dimension} · levels {parent.target} / {parent.acceptable} / {parent.threshold}%</div>}
+                    </Field>
+                    <Field label="System where it runs">
+                      <Select value={r.systemId ?? ""} onValueChange={(v) => upd(r.id, (t) => { t.systemId = v; })}>
+                        <SelectTrigger className={cn("h-8 w-full text-xs", !r.systemId && "border-warning")} aria-label={`System where ${r.name} runs`}><SelectValue placeholder="Pick a system">{sysName(r.systemId)}</SelectValue></SelectTrigger>
+                        <SelectContent>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Technical owner"><RoleSelect m={m} value={r.technicalOwnerRoleId ?? null} allowNone label={`Technical owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.technicalOwnerRoleId = v ?? null; })} /></Field>
+                    <Field label="Field checked" className="sm:col-span-2"><CommitInput label={`Field checked by ${r.name}`} className="font-mono text-[11px]" placeholder="table.field" value={r.field ?? ""} onCommit={(v) => upd(r.id, (t) => { t.field = v; })} /></Field>
+                    <Field label="Expression" className="sm:col-span-2"><CommitInput label={`Expression of ${r.name}`} className={cn("font-mono text-[11px]", !r.expression?.trim() && "border-warning")} placeholder="e.g. field IS NOT NULL" value={r.expression ?? ""} onCommit={(v) => upd(r.id, (t) => { t.expression = v; })} /></Field>
+                    <Field label="Pass %"><CommitInput type="number" step="0.1" label={`Pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} /></Field>
+                    <div className="font-mono text-[10px] text-muted-foreground sm:col-span-2">{r.id}</div>
+                  </ReadFirstCard>
+                );
+              })}
+              <ShowMore paged={techPaged} noun="technical rules" />
+            </div>
           )}
-          <p className="mt-3 text-[11px] text-muted-foreground">
+          <p className="mt-3 text-xs text-muted-foreground">
             Bands default to a 99% target, 97.5% acceptable and 95% minimum; change them per rule or per CDE. Following ISO 8000-8, each measure states its scale and how it is calculated, and the levels are agreed with the business owner.
             ISO 8000-8 also separates syntactic, semantic and pragmatic quality: technical rules mostly test syntax and values at field level, business rules state the meaning and whether the data is fit for its use.
             Each rule belongs to one of eight dimensions used in everyday practice (completeness, uniqueness, validity, accuracy, consistency, integrity, timeliness, reasonableness); ISO/IEC 25012 names 15 characteristics, including accuracy, completeness, consistency and currentness. See Learn more on this page.

@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, History, Pencil, Plus, X } from "lucide-react";
-import type { ReactNode } from "react";
 import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +31,7 @@ import { FacetSelect, ListMore, ListTools } from "@/components/gov/ListControls"
 import { ownerFacetOptions, urlOwner, useOwnerStatus } from "@/lib/list-facets";
 import { REGISTER_CSV, csvFileName, exportContractsCsv } from "@/domain/engine/sheet-export";
 import { TraceabilityView } from "@/components/gov/TraceabilityView";
+import { Field, ReadField, ReadFirstCard } from "@/components/gov/ReadFirst";
 import { traceChains } from "@/domain/engine/traceability";
 
 export const Route = createFileRoute("/registers")({
@@ -72,10 +72,6 @@ function Registers() {
       </Tabs>
     </div>
   );
-}
-
-function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <div className={cn("space-y-1 text-xs", className)}><div className="font-medium text-muted-foreground">{label}</div>{children}</div>;
 }
 
 function SystemSelect({ m, value, onChange, label, allowNone = true }: { m: ModelState; value: string | null | undefined; onChange: (v: string | null) => void; label: string; allowNone?: boolean }) {
@@ -318,50 +314,6 @@ function useNames(m: ModelState) {
     sysName: (id: string | null | undefined) => (id ? m.systems.find((x) => x.id === id)?.name ?? id : "None"),
     roleName: (id: string | null | undefined) => (id ? m.roles.find((x) => x.id === id)?.name ?? id : "None"),
   };
-}
-
-type Fact = [label: string, value: ReactNode, warn?: boolean];
-
-/** A register record shown read-first: the facts that matter and what is missing; every field is edited in a side drawer. */
-function ReadFirstCard({ title, badge, menu, facts, gaps, description, sub, testId, children }: { title: string; badge?: ReactNode; menu?: ReactNode; facts: Fact[]; gaps: (string | false | null | undefined)[]; description: string; sub?: ReactNode; testId: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const missing = gaps.filter(Boolean) as string[];
-  return (
-    <Card data-testid={testId}>
-      <CardContent className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2"><CardTitle className="text-base">{title}</CardTitle>{badge}</div>
-          {sub}
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs lg:grid-cols-3">
-            {facts.map(([label, value, warn]) => <ReadField key={label} label={label} warn={!!warn}>{value}</ReadField>)}
-          </dl>
-          {missing.length > 0 && <p className="text-xs text-warning-foreground" data-testid="record-gaps">To complete: {missing.join(", ")}.</p>}
-        </div>
-        <div className="flex items-center gap-1 sm:justify-end">
-          <Button size="sm" variant="outline" aria-label={`Edit ${title}`} onClick={() => setOpen(true)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
-          {menu}
-        </div>
-      </CardContent>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-          <SheetHeader>
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
-        </SheetContent>
-      </Sheet>
-    </Card>
-  );
-}
-
-function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className={cn("break-words", warn && "font-medium text-warning-foreground")}>{children}</dd>
-    </div>
-  );
 }
 
 /** The full Article 30 record in a side drawer: every field saves as you leave it. */

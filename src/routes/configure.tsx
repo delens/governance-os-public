@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
@@ -30,7 +29,7 @@ import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types
 import { CONTROL_FREQUENCIES } from "@/domain/types";
 import { ownershipFindings } from "@/domain/engine/dq";
 import { newId } from "@/domain/engine/ids";
-import { StackTable } from "@/components/gov/StackTable";
+import { Field, ReadFirstCard } from "@/components/gov/ReadFirst";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
@@ -232,35 +231,44 @@ function ControlsTab({ q }: { q?: string | undefined }) {
         ) : (
         <>
         <ListSearch f={f} noun="controls" />
-        <StackTable className="sm:min-w-[900px]">
-          <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
-          <TableBody>
-            {f.paged.shown.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="min-w-52"><CommitInput value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></TableCell>
-                <TableCell>
+        <div className="mt-2 space-y-1.5">
+          {f.paged.shown.map((c) => {
+            const owner = getRole(m, c.ownerRoleId);
+            const vacant = isVacant(owner);
+            const proc = m.processes.find((p) => p.id === c.linkedProcessId);
+            const mission = missionForControl(c);
+            return (
+              <ReadFirstCard key={c.id} dense testId="control-row" title={c.name}
+                badge={<Badge variant="outline" className="text-xs font-normal capitalize">{c.type}</Badge>}
+                menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete control", onClick: () => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); }), destructive: true }]} />}
+                facts={[["Every", c.frequency], ["Owner", owner?.name ?? "None", !owner || vacant], ["Process", proc?.name ?? "None", !proc], ["Mission", mission?.short ?? "None", !mission]]}
+                gaps={[vacant && "a person in the owner role", !proc && "process", !mission && "mission"]}
+                description="Control. Each field saves when you leave it.">
+                <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of control ${c.id}`} value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></Field>
+                <Field label="Type">
                   <Select value={c.type} onValueChange={(v) => upd(c.id, (t) => { t.type = v as Control["type"]; })}>
-                    <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-xs" aria-label={`Type of ${c.name}`}><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="preventive">Preventive</SelectItem><SelectItem value="detective">Detective</SelectItem><SelectItem value="corrective">Corrective</SelectItem></SelectContent>
                   </Select>
-                </TableCell>
-                <TableCell><Select value={c.frequency} onValueChange={(v) => upd(c.id, (t) => { t.frequency = v; })}>
-                  <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Frequency of ${c.name}`}><SelectValue /></SelectTrigger>
-                  <SelectContent>{(CONTROL_FREQUENCIES.includes(c.frequency as never) ? CONTROL_FREQUENCIES : [c.frequency, ...CONTROL_FREQUENCIES]).map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
-                </Select></TableCell>
-                <TableCell><RoleSelect m={m} value={c.ownerRoleId} className={isVacant(getRole(m, c.ownerRoleId)) ? "border-destructive" : undefined} onChange={(v) => v && upd(c.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
-                <TableCell>
+                </Field>
+                <Field label="Frequency">
+                  <Select value={c.frequency} onValueChange={(v) => upd(c.id, (t) => { t.frequency = v; })}>
+                    <SelectTrigger className="h-8 text-xs" aria-label={`Frequency of ${c.name}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>{(CONTROL_FREQUENCIES.includes(c.frequency as never) ? CONTROL_FREQUENCIES : [c.frequency, ...CONTROL_FREQUENCIES]).map((fr) => <SelectItem key={fr} value={fr}>{fr}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                <Field label="Owner"><RoleSelect m={m} value={c.ownerRoleId} label={`Owner of ${c.name}`} className={vacant ? "border-destructive" : undefined} onChange={(v) => v && upd(c.id, (t) => { t.ownerRoleId = v; })} /></Field>
+                <Field label="Process it protects">
                   <Select value={c.linkedProcessId} onValueChange={(v) => upd(c.id, (t) => { t.linkedProcessId = v; })}>
-                    <SelectTrigger className="h-8 w-48 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 text-xs" aria-label={`Process for ${c.name}`}><SelectValue /></SelectTrigger>
                     <SelectContent>{m.processes.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
                   </Select>
-                </TableCell>
-                <TableCell><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} className={!missionForControl(c) ? "border-warning" : undefined} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
-                <TableCell><OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete control", onClick: () => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); }), destructive: true }]} /></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </StackTable>
+                </Field>
+                <Field label="Mission" className="sm:col-span-2"><MissionSelect label={`Mission for ${c.name}`} value={c.missionId} autoLabel={derivedMissionForControl(c)?.short} className={!mission ? "border-warning" : undefined} onChange={(v) => upd(c.id, (t) => { if (v) t.missionId = v; else delete t.missionId; })} /></Field>
+              </ReadFirstCard>
+            );
+          })}
+        </div>
         <ListMore f={f} noun="controls" />
         </>
         )}
@@ -310,26 +318,31 @@ function KpisTab({ q }: { q?: string | undefined }) {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle>KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <ListSearch f={f} noun="measures" />
-        <StackTable className="sm:min-w-[900px]">
-          <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead><TableHead /></TableRow></TableHeader>
-          <TableBody>
-            {f.paged.shown.map((k) => (
-              <TableRow key={k.id}>
-                <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
-                <TableCell><CommitInput className="min-w-40 font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></TableCell>
-                <TableCell><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!missionForKpi(k) ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></TableCell>
-                <TableCell className="text-xs text-muted-foreground">{k.formula}</TableCell>
-                <TableCell className="font-mono text-sm">
-                  {k.metric ? <>{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></>
-                    : <CommitInput type="number" className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
-                </TableCell>
-                <TableCell><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
-                <TableCell><Sparkline values={kpiTrend(m, k)} /></TableCell>
-                <TableCell><OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} /></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </StackTable>
+        <div className="mt-2 space-y-1.5">
+          {f.paged.shown.map((k) => {
+            const mission = missionForKpi(k);
+            const cur = k.metric ? kpiCurrent(m, k) : k.current;
+            return (
+              <ReadFirstCard key={k.id} dense testId="kpi-row" title={k.name}
+                lead={<RagDot rag={kpiRag(m, k)} />}
+                badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge>}</span>}
+                sub={<div className="flex items-center gap-3"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={kpiTrend(m, k)} /></div>}
+                menu={<OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />}
+                facts={[["Mission", mission?.short ?? "None", !mission]]}
+                gaps={[!mission && "mission"]}
+                description={k.metric ? "Measure computed from the model. Each field saves when you leave it." : "Measure. Each field saves when you leave it."}>
+                <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of measure ${k.id}`} className="font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></Field>
+                <Field label="Current">
+                  {k.metric ? <div className="font-mono text-sm">{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></div>
+                    : <CommitInput type="number" label={`Current value of ${k.name}`} className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
+                </Field>
+                <Field label="Target"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></Field>
+                <Field label="Mission" className="sm:col-span-2"><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!mission ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></Field>
+                <Field label="How it is calculated" className="sm:col-span-2"><p className="text-xs">{k.formula}</p></Field>
+              </ReadFirstCard>
+            );
+          })}
+        </div>
         <ListMore f={f} noun="measures" />
         {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <h3 className="text-sm font-medium">Measures without a mission</h3>
