@@ -30,7 +30,7 @@ const DESIGN = [
 ] as const;
 const DATA = [
   { to: "/catalog", title: "Catalogue", icon: BookOpen },
-  { to: "/registers", title: "Master & reference", icon: Layers },
+  { to: "/registers", title: "Registers", icon: Layers },
   { to: "/dq-issues", title: "Quality", icon: AlertTriangle },
 ] as const;
 const USAGE = [

@@ -1,3 +1,4 @@
+import { aiSourceOwnerHint } from "@/domain/engine/ai-owner-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Bot, Check, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
@@ -318,6 +319,7 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
               <Label>Owner</Label>
               <RoleSelect m={m} value={r.ownerRoleId} allowNone onChange={(v) => set({ ownerRoleId: v ?? null })} className="h-9" />
               <FieldHelp>The role that decides how AI may use this data. High-risk use needs a named person in the role.</FieldHelp>
+              <OwnerHintLine m={m} source={r.source} systemId={r.systemId ?? null} ownerRoleId={r.ownerRoleId} onUse={(id) => set({ ownerRoleId: id })} />
               <FieldError>{err("ownerRoleId")}</FieldError>
             </div>
             <div className="space-y-1">
@@ -417,5 +419,18 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function OwnerHintLine({ m, source, systemId, ownerRoleId, onUse }: { m: import("@/domain/types").ModelState; source: string; systemId: string | null; ownerRoleId: string | null; onUse: (id: string) => void }) {
+  const hint = aiSourceOwnerHint(m, source, systemId, ownerRoleId);
+  if (!hint) return null;
+  return (
+    <p className="text-xs text-warning-foreground" data-testid="owner-hint">
+      {hint.message}{" "}
+      {hint.suggest && (
+        <button type="button" className="font-medium underline underline-offset-2" onClick={() => onUse(hint.suggest!.id)}>Use {hint.suggest.name}</button>
+      )}
+    </p>
   );
 }

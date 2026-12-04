@@ -1,3 +1,4 @@
+import { syncLineage } from "@/domain/engine/lineage";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createSeed, upgradeModel } from "@/domain/seed";
@@ -37,6 +38,7 @@ export const useGov = create<Store>()(
       const edit = (fn: (m: ModelState) => void) => {
         const m = structuredClone(get().model);
         fn(m);
+        syncLineage(m);
         m.version += 1;
         set({ model: m });
       };
