@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 11:10 CET: demo edition 2026-12-04.3
+`DEMO_EDITION` → `2026-12-04.3` (private #53). Browsers holding a demo saved before the SLA time-of-day fix are offered a refresh. The r8 story test was updated to match.
+
 ### 4 December, 11:07 CET: link preview image, About credit, demo SLA time-of-day fix (515 tests)
 1. **Link preview image.** `public/og-image.png` (1200×630). The home page (`/`) now carries og:image (+ width, height, alt), twitter:card `summary_large_image` and twitter:image, all with absolute URLs to https://governance-os.onrender.com/og-image.png. The root still sets no og:image. Test: `og-about.test.ts`.
 2. **About.** A "Who is behind it" section: "Governance OS is built and maintained by Patrick Lens." No employer and no contact; the page never had one.
