@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PhoneCollapse } from "@/components/gov/PhoneCollapse";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -140,6 +141,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
   return (
     <div className="space-y-4">
+      <PhoneCollapse id="org-model" label="Organisation model" summary={model.name}>
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Organisation model</CardTitle></CardHeader>
         <CardContent className="space-y-3">
@@ -184,6 +186,8 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
           </div>
         </CardContent>
       </Card>
+      </PhoneCollapse>
+      <PhoneCollapse id="structure" label="Governance structure" summary={`${m.bodies.length} bodies, ${m.roles.length} roles${vacant > 0 ? `, ${vacant} vacant` : ""}`}>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm">Governance structure</CardTitle>
@@ -200,8 +204,10 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             : <div className="flex min-w-max justify-center gap-6">{roots.map((b) => <BodyNode key={b.id} m={m} b={b} onEdit={onEdit} onEditBody={setEditBody} />)}</div>}
         </CardContent>
       </Card>
+      </PhoneCollapse>
       <BodySheet bodyId={editBody} onClose={() => setEditBody(null)} />
-      <TeamView m={m} onEdit={onEdit} />
+      <PhoneCollapse id="who-answers" label="Who answers for what" summary="Every role against what it owns or looks after"><TeamView m={m} onEdit={onEdit} /></PhoneCollapse>
+      <PhoneCollapse id="cde-ownership" label="Critical data element ownership" summary={`${m.cdes.length} elements, ${unownedCount} without an owner`} forceOpen={Boolean(qUrl || ownerUrl)}>
       <Card id="cde-ownership" className="scroll-mt-16">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
@@ -221,20 +227,20 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             <EmptyState title="No critical data elements yet" body="Critical data elements are the few fields that matter most, such as customer ID or invoice amount. Add them in the Catalogue, then name an owner and a steward here."
               action={<Button asChild variant="outline"><Link to="/catalog" search={{ tab: "lineage" }}>Open the Catalogue</Link></Button>} />
           ) : (
-          <Table>
+          <Table className="stack-table">
             <TableHeader><TableRow><TableHead>CDE</TableHead><TableHead>Domain</TableHead><TableHead>Reports</TableHead><TableHead className="w-56">Owner</TableHead><TableHead className="w-56">Steward</TableHead><TableHead>Lineage</TableHead><TableHead>Certified</TableHead></TableRow></TableHeader>
             <TableBody>
               {cdePaged.shown.map((c) => {
                 const unowned = !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
                 return (
                   <TableRow key={c.id} className={cn(unowned && "bg-destructive/5")}>
-                    <TableCell className="font-medium">{c.name}{unowned && <Badge variant="destructive" className="ml-2 text-[10px]">No owner</Badge>}</TableCell>
-                    <TableCell className="text-xs">{c.domain}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{c.regulatoryReports.join(", ")}</TableCell>
-                    <TableCell><RoleSelect m={m} value={c.ownerRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.ownerRoleId = v ?? null; })} /></TableCell>
-                    <TableCell><RoleSelect m={m} value={c.stewardRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.stewardRoleId = v ?? null; })} /></TableCell>
-                    <TableCell className={cn("font-mono text-xs", c.lineageCoverage < 60 && "text-destructive")}>{c.lineageCoverage}%</TableCell>
-                    <TableCell><Switch aria-label={`Certified: ${c.name}`} checked={c.certified} onCheckedChange={(v) => edit((x) => { x.cdes.find((y) => y.id === c.id)!.certified = v; })} /></TableCell>
+                    <TableCell data-sc="title" className="font-medium">{c.name}{unowned && <Badge variant="destructive" className="ml-2 text-[10px]">No owner</Badge>}</TableCell>
+                    <TableCell data-label="Domain" className="text-xs">{c.domain}</TableCell>
+                    <TableCell data-label="Reports" className="text-xs text-muted-foreground">{c.regulatoryReports.join(", ")}</TableCell>
+                    <TableCell data-label="Owner"><RoleSelect m={m} value={c.ownerRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.ownerRoleId = v ?? null; })} /></TableCell>
+                    <TableCell data-label="Steward"><RoleSelect m={m} value={c.stewardRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.stewardRoleId = v ?? null; })} /></TableCell>
+                    <TableCell data-label="Lineage" className={cn("font-mono text-xs", c.lineageCoverage < 60 && "text-destructive")}>{c.lineageCoverage}%</TableCell>
+                    <TableCell data-label="Certified"><Switch aria-label={`Certified: ${c.name}`} checked={c.certified} onCheckedChange={(v) => edit((x) => { x.cdes.find((y) => y.id === c.id)!.certified = v; })} /></TableCell>
                   </TableRow>
                 );
               })}
@@ -245,6 +251,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
           <ShowMore paged={cdePaged} noun="data elements" />
         </CardContent>
       </Card>
+      </PhoneCollapse>
     </div>
   );
 }
@@ -526,7 +533,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
         {m.roles.length === 0 ? (
           <EmptyState title="No roles yet" body="A role is a seat with a clear job, such as Head of Data Governance or Sales Data Owner. Add the roles first, then put a person in each one." action={<Button onClick={addRole}><Plus className="h-4 w-4" />Add a role</Button>} />
         ) : (
-        <Table>
+        <Table className="stack-table">
           <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {rolePaged.shown.map((r) => {
@@ -534,19 +541,19 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
               const backupOk = r.backupRoleId && !isVacant(getRole(m, r.backupRoleId));
               return (
                 <TableRow key={r.id}>
-                  <TableCell><button className="font-medium hover:underline" onClick={() => onEdit(r.id)}>{r.name}</button></TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{m.bodies.find((b) => b.id === r.bodyId)?.name}</TableCell>
-                  <TableCell><CommitInput className="w-36" value={r.holder ?? ""} placeholder="VACANT" onCommit={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} /></TableCell>
-                  <TableCell className="text-xs">{r.domain ?? "—"}</TableCell>
-                  <TableCell><CommitInput type="number" className="w-20" value={r.capacity} onCommit={(v) => edit((x) => { x.roles.find((y) => y.id === r.id)!.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></TableCell>
-                  <TableCell><RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; if (v && v !== r.id) t.backupRoleId = v; else delete t.backupRoleId; })} /></TableCell>
-                  <TableCell>
+                  <TableCell data-sc="title"><button className="font-medium hover:underline" onClick={() => onEdit(r.id)}>{r.name}</button></TableCell>
+                  <TableCell data-label="Body" className="text-xs text-muted-foreground">{m.bodies.find((b) => b.id === r.bodyId)?.name}</TableCell>
+                  <TableCell data-label="Holder"><CommitInput className="w-36" value={r.holder ?? ""} placeholder="VACANT" onCommit={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} /></TableCell>
+                  <TableCell data-label="Domain" className="text-xs">{r.domain ?? "—"}</TableCell>
+                  <TableCell data-label="Availability %"><CommitInput type="number" className="w-20" value={r.capacity} onCommit={(v) => edit((x) => { x.roles.find((y) => y.id === r.id)!.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></TableCell>
+                  <TableCell data-label="Backup"><RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; if (v && v !== r.id) t.backupRoleId = v; else delete t.backupRoleId; })} /></TableCell>
+                  <TableCell data-label="Status">
                     {vacant ? <Badge variant="destructive" className="text-[10px]">{backupOk ? "Vacant · backup" : "Vacant · no backup"}</Badge>
                       : r.capacity < 50 ? <Badge variant="outline" className="border-warning text-[10px]">Low capacity</Badge>
                       : !r.backupRoleId ? <Badge variant="outline" className="text-[10px]">No backup</Badge>
                       : <Badge variant="secondary" className="text-[10px]">OK</Badge>}
                   </TableCell>
-                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" title="Remove role" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                  <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" title="Remove role" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );
             })}
@@ -784,18 +791,18 @@ function RightsTab() {
         {m.decisionRights.length === 0 ? (
           <EmptyState title="No decision rights yet" body="A decision right says who may decide something, such as approving a new definition, and who it goes to when stuck." action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add a decision</Button>} />
         ) : (
-        <Table>
+        <Table className="stack-table">
           <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.decisionRights.map((d) => {
               const ownerVacant = isVacant(getRole(m, d.ownerRoleId));
               return (
                 <TableRow key={d.id}>
-                  <TableCell><CommitInput value={d.decision} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></TableCell>
-                  <TableCell><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
-                  <TableCell><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
-                  <TableCell><CommitInput value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
-                  <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== d.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                  <TableCell data-sc="title"><CommitInput value={d.decision} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></TableCell>
+                  <TableCell data-label="Decision owner"><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
+                  <TableCell data-label="Escalates to"><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
+                  <TableCell data-label="Threshold"><CommitInput value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
+                  <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== d.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );
             })}

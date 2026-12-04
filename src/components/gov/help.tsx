@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, ChevronUp } from "lucide-react";
+import { AlertCircle, BookOpen, Building2, ChevronDown, ChevronUp, Database, FileText, Gauge, Inbox, ListChecks, type LucideIcon, Scale, Search, Server, ShieldCheck, Sparkles, Users, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { glossaryById, PAGE_GUIDE } from "@/domain/guide";
@@ -112,10 +112,35 @@ export function FieldError({ id, children }: { id?: string; children?: ReactNode
   return <p id={id} role="alert" className="text-[11px] leading-relaxed text-destructive">{children}</p>;
 }
 
-/** One clear message and one primary action for a page or list with nothing in it yet. */
-export function EmptyState({ title, body, action, hint }: { title: string; body: string; action?: ReactNode; hint?: string }) {
+/** A small picture for an empty list, chosen from the words in its title so each page gets a fitting one. */
+const EMPTY_ICONS: [RegExp, LucideIcon][] = [
+  [/matches|nothing changed/i, Search],
+  [/role/i, Users],
+  [/glossary|term/i, BookOpen],
+  [/data element|batch|lot or material|master data|code list/i, Database],
+  [/system/i, Server],
+  [/flow|workflow|lineage/i, Workflow],
+  [/control|measure|decision right/i, ShieldCheck],
+  [/rule/i, ListChecks],
+  [/issue/i, AlertCircle],
+  [/document|report|processing|retention/i, FileText],
+  [/ai |dataset|model breaks/i, Sparkles],
+  [/bod(y|ies)/i, Building2],
+  [/ethics/i, Scale],
+  [/dashboard/i, Gauge],
+];
+export function emptyIcon(title: string): LucideIcon {
+  return EMPTY_ICONS.find(([re]) => re.test(title))?.[1] ?? Inbox;
+}
+
+/** One clear message, a small picture and one primary action for a page or list with nothing in it yet. */
+export function EmptyState({ title, body, action, hint, icon }: { title: string; body: string; action?: ReactNode; hint?: string; icon?: LucideIcon }) {
+  const Icon = icon ?? emptyIcon(title);
   return (
-    <div className="rounded-lg border border-dashed bg-muted/20 px-6 py-10 text-center">
+    <div className="rounded-lg border border-dashed bg-muted/20 px-6 py-8 text-center sm:py-10" data-testid="empty-state">
+      <div aria-hidden="true" className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary ring-4 ring-primary/5">
+        <Icon className="h-6 w-6" strokeWidth={1.75} />
+      </div>
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{body}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}

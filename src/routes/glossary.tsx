@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { PageHeader } from "@/components/gov/ui";
 import { EmptyState } from "@/components/gov/help";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GLOSSARY } from "@/domain/guide";
 
@@ -31,7 +32,7 @@ function GlossaryPage() {
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search terms, for example RACI" className="pl-8" aria-label="Search the glossary" />
       </div>
       {items.length === 0 ? (
-        <EmptyState title="No term matches" body="Try a shorter word, or clear the search to see every term." />
+        <EmptyState title="No term matches" body="Try a shorter word, or clear the search to see every term." action={<Button variant="outline" onClick={() => setQ("")}>Clear the search</Button>} />
       ) : (
         <dl className="grid gap-3 md:grid-cols-2">
           {items.map((g) => (

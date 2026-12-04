@@ -219,3 +219,41 @@
 }
 
 .pack-vh { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; max-height: 9rem; }
+
+/* Phone: a wide table becomes one card per row. Cells with data-label show their column name above the value. */
+@media (max-width: 639px) {
+  .stack-table { display: block; width: 100%; }
+  .stack-table tbody { display: block; }
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .stack-table tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; margin-bottom: 0.625rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+  .stack-table td { display: block; min-width: 0; width: auto !important; padding: 0; border: 0; white-space: normal; }
+  .stack-table td[data-label] { grid-column: span 1; }
+  .stack-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
+  .stack-table td[data-sc="title"] { grid-column: 1 / -1; padding-right: 2.5rem; }
+  .stack-table td[data-sc="action"] { position: absolute; top: 0.375rem; right: 0.375rem; }
+  .stack-table td:not([data-label]):not([data-sc]) { grid-column: 1 / -1; }
+  .stack-table td input, .stack-table td [role="combobox"] { width: 100%; max-width: 100%; }
+  .stack-table tr.cursor-pointer td[data-sc="title"] .line-clamp-1 { max-width: none; }
+}
+
+/* Phone and touch: table controls are at least 32 px tall; small checkboxes and switches get a larger tap area. */
+@media (max-width: 639px), (pointer: coarse) {
+  td > button, td > a, td > [role="combobox"], th > button { min-height: 2rem; }
+  td button[class*="h-7"], td button[class*="h-6"] { min-height: 2rem; }
+  td button[class*="w-7"], td button[class*="w-6"] { min-width: 2rem; }
+  td [role="checkbox"], td [role="switch"] { position: relative; }
+  td [role="checkbox"]::after, td [role="switch"]::after { content: ""; position: absolute; inset: -8px; }
+}
+
+/* Phone: buttons, tabs and text fields in the page body are at least 32 px tall; icon-only remove buttons are 32 px square. */
+@media (max-width: 639px) {
+  main button:not([role="checkbox"]):not([role="switch"]), main [role="tab"] { min-height: 2rem; }
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), main select { min-height: 2rem; }
+  main a[class*="inline-flex"], main a.block { min-height: 2rem; }
+  main button[aria-label^="Remove"] { min-width: 2rem; }
+  main label:has(> input[type="checkbox"]), main label:has(> input[type="radio"]) { display: inline-flex; min-height: 2rem; align-items: center; gap: 0.375rem; }
+}
+@media (max-width: 639px) {
+  main [role="switch"], main [role="checkbox"] { position: relative; }
+  main [role="switch"]::after, main [role="checkbox"]::after { content: ""; position: absolute; inset: -8px; }
+}

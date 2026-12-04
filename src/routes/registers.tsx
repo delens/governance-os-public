@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, History, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/gov/ui";
@@ -470,7 +470,7 @@ function ContractsTab() {
     return own && st;
   });
   const f = useFilteredList(visible, (x) => [sys(x.from), sys(x.to), x.mode], qUrl);
-  if (!m.flows.length) return <EmptyState title="No data flows yet" body="Document the hops between systems in the catalogue's lineage view first; each hop can then carry a data contract." />;
+  if (!m.flows.length) return <EmptyState title="No data flows yet" body="Document the hops between systems in the catalogue's lineage view first; each hop can then carry a data contract." action={<Button asChild><Link to="/catalog" search={{ tab: "lineage" }}>Open the lineage view</Link></Button>} />;
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-xs text-muted-foreground">A data contract is what the sending side promises the receiving side: the layout, how fresh the data is, which quality rules it passes, and how a change is announced. Flows that carry critical data come first. Lineage coverage of each CDE is worked out from these hops: reaching from a source to a report, and how many hops have a reconciliation control.</p>

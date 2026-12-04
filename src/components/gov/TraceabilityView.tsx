@@ -51,7 +51,7 @@ export function TraceabilityView({ m }: { m: ModelState }) {
   const chains = traceChains(m);
   const [pick, setPick] = useState<string | null>(null);
   if (!chains.length)
-    return <EmptyState title="No batch, lot or material element yet" body="Recall readiness follows critical data elements whose name contains batch, lot, serial, material or SKU. Add one in the catalogue and document the flows that carry it." />;
+    return <EmptyState title="No batch, lot or material element yet" body="Recall readiness follows critical data elements whose name contains batch, lot, serial, material or SKU. Add one in the catalogue and document the flows that carry it." action={<Button asChild><Link to="/catalog" search={{ tab: "lineage" }}>Open the lineage view</Link></Button>} />;
   const current = chains.find((c) => c.cdeId === pick) ?? chains.find((c) => c.status === "at-risk") ?? chains[0]!;
   const brokenAt = new Set(current.breaks.map((b) => b.systemId));
   return (

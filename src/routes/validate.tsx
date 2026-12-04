@@ -6,6 +6,8 @@ import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
 import { Badge } from "@/components/ui/badge";
 import type { Weakness } from "@/domain/types";
 import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PhoneCollapse } from "@/components/gov/PhoneCollapse";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
@@ -92,6 +94,7 @@ function Validate() {
             </div>
           </CardContent>
         </Card>
+        <PhoneCollapse id="by-category" label="Weaknesses by category" summary={`${ws.length} findings across ${chart.length} categories`}>
         <Card>
           <CardHeader className="pb-0"><CardTitle className="text-sm">Weaknesses by category — click a bar to filter</CardTitle></CardHeader>
           <CardContent className="h-64">
@@ -107,6 +110,7 @@ function Validate() {
             </ResponsiveContainer>
           </CardContent>
         </Card>
+        </PhoneCollapse>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -119,8 +123,10 @@ function Validate() {
                 Owner: {ownerName} <X className="h-3 w-3" />
               </button>
             )}
-            <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
-            {chipCats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
+            <div className="-mx-1 flex w-full gap-1.5 overflow-x-auto p-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0 [&>button]:shrink-0">
+              <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
+              {chipCats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
+            </div>
           </CardHeader>
           <CardContent>
             {shown.length === 0 ? <p className="text-sm text-muted-foreground">{ownerId !== undefined ? `No open findings point at ${ownerName}.` : "No weaknesses. The model passes all checks."}</p>
@@ -131,6 +137,7 @@ function Validate() {
               })}
           </CardContent>
         </Card>
+        <PhoneCollapse id="coverage" label="Stress-test coverage" summary={`${lastPerSc.filter((x) => x.r).length} of ${lastPerSc.length} scenarios run`}>
         <Card className="self-start">
           <CardHeader className="pb-2"><CardTitle className="text-sm">Stress-test coverage</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
@@ -144,6 +151,7 @@ function Validate() {
             <p className="pt-1 text-[11px] text-muted-foreground">Scores marked with an older model version are stale — run the stress-test again after applying fixes.</p>
           </CardContent>
         </Card>
+        </PhoneCollapse>
       </div>
     </div>
   );
@@ -151,17 +159,21 @@ function Validate() {
 
 /** Rows shown per severity before "Show all"; keeps the page scannable. */
 const REVIEW_GROUP_PREVIEW = 5;
+/** On a phone each severity shows fewer rows first, so the page is not a wall of findings. */
+const REVIEW_GROUP_PREVIEW_PHONE = 3;
 
 function SeverityGroup({ severity, list, ownerOf }: { severity: Severity; list: Weakness[]; ownerOf: (w: Weakness) => { param: string; name: string } | undefined }) {
   const [open, setOpen] = useState(false);
   const items = useMemo(() => groupFindings(list), [list]);
-  const visible = open ? items : items.slice(0, REVIEW_GROUP_PREVIEW);
+  const mobile = useIsMobile();
+  const preview = mobile ? REVIEW_GROUP_PREVIEW_PHONE : REVIEW_GROUP_PREVIEW;
+  const visible = open ? items : items.slice(0, preview);
   const hidden = items.length - visible.length;
   return (
     <div className="mb-3">
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{severity} ({list.length})</div>
       {visible.map((it) => it.kind === "one" ? <WeaknessRow key={it.w.id} w={it.w} owner={ownerOf(it.w)} /> : <FindingGroup key={it.key} g={it} ownerOf={ownerOf} />)}
-      {(hidden > 0 || open) && items.length > REVIEW_GROUP_PREVIEW && (
+      {(hidden > 0 || open) && items.length > preview && (
         <Button type="button" variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Show fewer" : `Show all ${list.length} ${severity}`}
         </Button>
@@ -182,18 +194,18 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
   const first = g.items[0]!;
   return (
     <div className="border-b py-2.5 last:border-0" data-testid="finding-group">
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
         <SevBadge s={first.severity} />
-        <div className="min-w-0 flex-1">
+        <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <div className="text-sm font-medium">{g.title} <Badge variant="secondary" className="ml-1 align-middle font-mono">×{g.items.length}</Badge></div>
           <div className="text-xs text-muted-foreground">{namesLine(g.names)}.</div>
           <div className="text-xs italic text-muted-foreground">Impact: {first.impact}</div>
           <div className="text-xs">Fix: {first.fix}</div>
         </div>
-        <div className="flex gap-1.5 print:hidden">
-          <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-expanded={shown > 0} data-testid="finding-group-toggle"
+        <div className="order-2 ml-auto flex gap-1.5 sm:order-none sm:ml-0 print:hidden">
+          <Button type="button" size="sm" variant="ghost" className="h-9 text-xs sm:h-7" aria-expanded={shown > 0} data-testid="finding-group-toggle"
             onClick={() => setShown((n) => (n > 0 ? 0 : GROUP_PAGE))}>{shown > 0 ? "Hide" : `Show the ${g.items.length}`}</Button>
-          {fixes && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" data-testid="finding-group-fix-all" onClick={() => setConfirm(true)}>Apply fix to all {g.items.length}</Button>}
+          {fixes && <Button type="button" size="sm" variant="outline" className="h-9 text-xs sm:h-7" data-testid="finding-group-fix-all" onClick={() => setConfirm(true)}>Apply fix to all {g.items.length}</Button>}
         </div>
       </div>
       {fixes && (
@@ -225,7 +237,7 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 sm:py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      className={cn("rounded-full border px-3 py-2 text-xs font-semibold transition-colors sm:px-2.5 sm:py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active ? "border-transparent bg-primary text-primary-foreground" : "hover:bg-muted")}>
       {children}
     </button>

@@ -21,7 +21,7 @@ import { PendingDiagnosticCard } from "./PendingDiagnostic";
 import { useVisited } from "@/hooks/use-visited";
 
 /** Demo company or the person's own model: two clearly separate choices, current one marked. */
-export function ModeChooser() {
+export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
   const own = useIsOwn();
   const startOwn = useGov((s) => s.startOwn);
   const resetDemo = useGov((s) => s.resetDemo);
@@ -57,6 +57,7 @@ export function ModeChooser() {
   };
 
   const [editingNames, setEditingNames] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const m = useModel();
   const showNames = editingNames || (own && !m.orgName);
   const target = own ? "demo" : "own";
@@ -70,11 +71,23 @@ export function ModeChooser() {
             Working on <span className="font-semibold">{companyLabel(m)}</span>
             <span className="text-muted-foreground"> · {own ? "your own model" : "demo company, made up and pre-filled with typical gaps"} · {officeLabel(m)}</span>
           </span>
-          <span className="col-span-2 grid grid-cols-2 items-center gap-2 border-t pt-2 sm:col-span-1 sm:flex sm:shrink-0 sm:border-0 sm:pt-0">
-            <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
-            <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
-            <Button size="sm" variant="ghost" className="col-span-2 h-10 text-xs sm:col-span-1 sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
-          </span>
+          {compact ? (
+            <span className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:shrink-0">
+              <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" aria-expanded={switching} onClick={() => setSwitching((v) => !v)}>Switch model</Button>
+              {switching && (
+                <>
+                  <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
+                  <Button size="sm" variant="ghost" className="h-10 text-xs sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
+                </>
+              )}
+            </span>
+          ) : (
+            <span className="col-span-2 grid grid-cols-2 items-center gap-2 border-t pt-2 sm:col-span-1 sm:flex sm:shrink-0 sm:border-0 sm:pt-0">
+              <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
+              <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
+              <Button size="sm" variant="ghost" className="col-span-2 h-10 text-xs sm:col-span-1 sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
+            </span>
+          )}
         </div>
         {showNames && <CompanyDetails />}
       </div>
@@ -128,7 +141,7 @@ export function CompanyDetails() {
 export interface Gap { to: string; label: string; why: string }
 
 /** Everything above the fold: the workspace bar and one card saying what to do next. */
-export function StartHereTop({ gap }: { gap?: Gap | null }) {
+export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?: boolean }) {
   const m = useModel();
   const visited = useVisited();
   const j = computeJourney(m, visited);
@@ -141,7 +154,7 @@ export function StartHereTop({ gap }: { gap?: Gap | null }) {
   return (
     <section aria-label="Start here" className="space-y-3">
       <PendingDiagnosticCard />
-      <ModeChooser />
+      <ModeChooser compact={fresh} />
       {gap ? (
         <Card className="border-primary/40 bg-primary/5 shadow-sm">
           <CardContent className="grid items-center gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
@@ -184,45 +197,73 @@ export function StartHereTop({ gap }: { gap?: Gap | null }) {
   );
 }
 
-/** What the app is, the three steps and the checklist with progress. */
-export function StartHereBottom() {
+/** The three phases as one compact strip. Each links to the first step still to do in that phase. */
+function PathStrip({ j, fresh, allowed }: { j: ReturnType<typeof computeJourney>; fresh: boolean; allowed: (to: string) => boolean }) {
+  return (
+    <ol aria-label="The three steps" className="grid gap-2 sm:grid-cols-3" data-testid="path-strip">
+      {PHASES.map((p) => {
+        const steps = j.steps.filter((s) => s.phase === p.id);
+        const done = steps.filter((s) => s.done).length;
+        const target = steps.find((s) => !s.done && allowed(s.to)) ?? steps[0];
+        const body = (
+          <>
+            <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold", fresh && p.n !== 1 ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground")}>{p.n}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{p.title}</span>
+              <span className="block text-xs text-muted-foreground">{p.verb}</span>
+            </span>
+            {!fresh && <span className="font-mono text-xs text-muted-foreground">{done}/{steps.length}</span>}
+          </>
+        );
+        const cls = "flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2.5";
+        return (
+          <li key={p.id}>
+            {fresh || !target ? <div className={cn(cls, fresh && p.n !== 1 && "opacity-70")}>{body}</div>
+              : <Link to={target.to} className={cn(cls, "transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{body}</Link>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * What to do, in order: the three phases as one strip, and the six-step checklist behind a toggle.
+ * `fresh` is a brand-new own model with no diagnostic yet: only the three steps and the spreadsheet link show.
+ */
+export function StartHereBottom({ fresh = false }: { fresh?: boolean } = {}) {
   const m = useModel();
   const visited = useVisited();
   const j = computeJourney(m, visited);
   const { plan } = useAuth();
+  const [open, setOpen] = useState(false);
   const allowed = (to: string) => { const f = featureForPath(to); return f === null || canUse(plan, f); };
   const next = j.next && allowed(j.next.to) ? j.next : j.steps.find((s) => !s.done && allowed(s.to)) ?? null;
 
-  return (
-    <section aria-label="Your checklist" className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        {PHASES.map((p) => {
-          const steps = j.steps.filter((s) => s.phase === p.id);
-          const done = steps.filter((s) => s.done).length;
-          return (
-            <Card key={p.id} className="shadow-none">
-              <CardContent className="space-y-1 p-4">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary font-mono text-xs font-semibold text-primary-foreground">{p.n}</span>
-                  <span className="text-sm font-semibold">{p.title}</span>
-                  <span className="ml-auto font-mono text-xs text-muted-foreground">{done}/{steps.length}</span>
-                </div>
-                <p className="text-xs font-medium">{p.verb}</p>
-                <p className="text-xs text-muted-foreground">You get: {p.produces}.</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+  if (fresh) {
+    return (
+      <section aria-label="The three steps" className="space-y-3">
+        <PathStrip j={j} fresh allowed={allowed} />
+        <p className="text-sm text-muted-foreground">Already in Excel? <Link to="/import" data-testid="start-import-link" className="font-medium text-primary underline-offset-2 hover:underline">Import from a spreadsheet →</Link></p>
+      </section>
+    );
+  }
 
-      <Card className="shadow-none">
+  return (
+    <section aria-label="Your checklist" className="space-y-3">
+      <PathStrip j={j} fresh={false} allowed={allowed} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button type="button" variant="outline" size="sm" aria-expanded={open} aria-controls="checklist-card" data-testid="checklist-toggle" onClick={() => setOpen((v) => !v)}>
+          {open ? "Hide the checklist" : `Show the checklist (${j.doneCount} of ${j.steps.length} done)`}
+        </Button>
+        <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={openTour}><PlayCircle className="h-3.5 w-3.5" />Take the tour</Button>
+      </div>
+      {open && (
+      <Card id="checklist-card" className="shadow-none">
         <CardContent className="space-y-3 p-4">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <div className="text-sm font-semibold">Your checklist</div>
-            <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-              <span className="text-xs text-muted-foreground">{j.doneCount} of {j.steps.length} done</span>
-              <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={openTour}><PlayCircle className="h-3.5 w-3.5" />Take the tour</Button>
-            </div>
+            <span className="text-xs text-muted-foreground">{j.doneCount} of {j.steps.length} done</span>
           </div>
           <Progress value={j.percent} className="h-2" aria-label="Checklist progress" />
           <ol className="grid gap-1.5 md:grid-cols-2">
@@ -241,6 +282,7 @@ export function StartHereBottom() {
           </ol>
         </CardContent>
       </Card>
+      )}
     </section>
   );
 }

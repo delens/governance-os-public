@@ -6,9 +6,9 @@ import type { Weakness } from "@/domain/types";
 import { Progress } from "@/components/ui/progress";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { cn } from "@/lib/utils";
-import { BookOpen, ClipboardCheck } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat } from "@/components/gov/ui";
-import { EmptyState, Term } from "@/components/gov/help";
+import { Term } from "@/components/gov/help";
 import { StartHereBottom, StartHereTop } from "@/components/gov/StartHere";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { ProBadge } from "@/components/gov/ProBadge";
@@ -79,36 +79,20 @@ function Overview() {
   return (
     <div className="min-w-0 space-y-5">
       <PageHeader title="Start here" desc={`${companyLabel(m)} · where you are, and what to do next.`}
-        actions={<Button asChild variant={own ? "outline" : "default"}><Link to={own ? "/assess" : "/try"}>Assess your own company</Link></Button>} />
+        actions={!own && <Button asChild><Link to="/try">Assess your own company</Link></Button>} />
 
       <StarterRolesOffer />
-      <StartHereTop gap={own && answered === 0 ? null : next} />
+      <StartHereTop gap={own && answered === 0 ? null : next} fresh={own && answered === 0} />
 
       {own && answered === 0 ? (
-        <>
-        <StartHereBottom />
-        <EmptyState
-          title="Your dashboard fills in after a short check"
-          body="Answer three short situations about how things work today, or skip this and start designing the model."
-          action={<Button asChild size="lg"><Link to="/assess"><ClipboardCheck className="h-4 w-4" />Assess your own company</Link></Button>}
-          hint="Optional. Nothing is right or wrong."
-        />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>Already know where you are going?</span>
-          {([["/design", "Operating model"], ["/configure", "Controls & KPIs"], ["/ai-rules", "AI data rules"], ["/simulate", "Stress-test"]] as const).map(([to, label]) => (
-            <Link key={to} to={to} className="inline-flex items-center text-foreground underline-offset-2 hover:underline">{label}<ProBadge to={to} /></Link>
-          ))}
-        </div>
-        </>
+        <StartHereBottom fresh />
       ) : (
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={assessedCount < 6 ? `${maturityLevel(maturity).name} · ${assessedCount} of 6 missions assessed` : maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} />
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
-        <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
 
       <NeedsAttention />
@@ -127,6 +111,10 @@ function Overview() {
 
       {showAll && (
       <div id="full-dashboard" data-testid="full-dashboard" className="space-y-5">
+      <div className="grid grid-cols-2 gap-3">
+        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={assessedCount < 6 ? `${maturityLevel(maturity).name} · ${assessedCount} of 6 missions assessed` : maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
+        <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
+      </div>
       {!own && <StarterDiagnostic />}
 
       <MissionCoverage />

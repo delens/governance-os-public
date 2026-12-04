@@ -11,7 +11,7 @@ describe("Start here after the buyer pass", () => {
     expect(start).not.toContain("VALUE_LINE");
   });
   it("has one primary action for the demo and names the empty model plainly", () => {
-    expect(overview).toContain('variant={own ? "outline" : "default"}');
+    expect(overview).toContain('actions={!own && <Button asChild><Link to="/try">Assess your own company</Link></Button>}');
     expect(start).toContain('"Start an empty model"');
     expect(start).not.toContain('"Start my own"');
   });
@@ -28,6 +28,7 @@ describe("a shorter menu", () => {
   it("folds Usage and Help by default, opens a group holding the current page, remembers the choice", () => {
     expect(shell).toContain('<NavGroup label="Use & adoption" items={USAGE} path={path} defaultOpen={false} />');
     expect(shell).toContain('<NavGroup label="Help" items={HELP} path={path} defaultOpen={false} />');
+    expect(shell).toContain('<NavGroup label="Plan" items={PLAN} path={path} defaultOpen={false} />');
     expect(shell).toContain("const shown = open || active;");
     expect(shell).toContain("window.localStorage.setItem(key");
   });

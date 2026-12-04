@@ -124,12 +124,7 @@ function AppSidebar() {
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <NavGroup label="Use & adoption" items={USAGE} path={path} defaultOpen={false} />
-        <SidebarGroup>
-          <SidebarGroupLabel>Plan</SidebarGroupLabel>
-          <SidebarGroupContent><SidebarMenu>
-            {PLAN.map((f) => <NavLink key={f.to} f={f} path={path} />)}
-          </SidebarMenu></SidebarGroupContent>
-        </SidebarGroup>
+        <NavGroup label="Plan" items={PLAN} path={path} defaultOpen={false} />
         <NavGroup label="Help" items={HELP} path={path} defaultOpen={false} />
       </SidebarContent>
     </Sidebar>
@@ -195,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset className="min-w-0">
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
-            {own ? <>This is your own model, saved in this browser only.<span className="hidden sm:inline"> Keep a copy with ⋯ then Save to file.</span></> : <>You are looking at the Halvard Group demo<span className="hidden sm:inline"> — a made-up manufacturer, already filled in</span>.</>} <Link to="/signin" className="inline-block py-1.5 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">Sign in</Link> to keep work safe, or <Link to="/try" className="inline-block py-1.5 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">assess your own company</Link><span className="hidden sm:inline"> (three short questions) when you are ready</span>.
+            {own ? <>This is your own model, saved in this browser only.<span className="hidden sm:inline"> Keep a copy with ⋯ then Save to file.</span></> : <>You are looking at the Halvard Group demo<span className="hidden sm:inline"> — a made-up manufacturer, already filled in</span>.</>} <Link to="/signin" className="inline-block py-2 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">Sign in</Link> to keep work safe, or <Link to="/try" className="inline-block py-2 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">assess your own company</Link><span className="hidden sm:inline"> (three short questions) when you are ready</span>.
           </div>
         )}
         {staleDemo && (

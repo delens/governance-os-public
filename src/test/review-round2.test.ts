@@ -73,7 +73,7 @@ describe("round 2 review fixes", () => {
 
   it("keeps per-row weakness buttons secondary so the page has one primary action", () => {
     const t = src("components/gov/ui.tsx");
-    expect(t).toContain('variant="ghost" className="h-7 text-xs"');
-    expect(t).toContain('<Button size="sm" variant="outline" className="h-7 text-xs" onClick');
+    expect(t).toContain('variant="ghost" className="h-9 text-xs sm:h-7"');
+    expect(t).toContain('<Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick');
   });
 });

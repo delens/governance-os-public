@@ -119,12 +119,12 @@ function Glossary() {
         <EmptyState title="No glossary terms yet" body="Write down what your key business words mean, such as active customer or net sales, so everyone uses the same definition."
           action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add your first term</Button>} hint="Start with the words people argue about most." />
       ) : rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
-        <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead></TableRow></TableHeader>
+        <Table className="stack-table"><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead></TableRow></TableHeader>
           <TableBody>{paged.shown.map((t) => (
             <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
-              <TableCell><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
-              <TableCell><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-[10px] font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
-              <TableCell className={cn("text-xs", !t.ownerRoleId && "text-destructive")}>{role(t.ownerRoleId) ?? "No owner"}</TableCell>
+              <TableCell data-sc="title"><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
+              <TableCell data-label="Status"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-[10px] font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
+              <TableCell data-label="Owner" className={cn("text-xs", !t.ownerRoleId && "text-destructive")}>{role(t.ownerRoleId) ?? "No owner"}</TableCell>
             </TableRow>
           ))}</TableBody></Table>
       )}
@@ -225,7 +225,7 @@ function Lineage() {
             <span className="font-medium">AI rules that apply: </span>
             {aiRulesForCde(m, el.id).length === 0 ? <span className="text-muted-foreground">none. No AI usage rule names this data element yet.</span> : (
               <span className="inline-flex flex-wrap gap-1 align-middle">
-                {aiRulesForCde(m, el.id).map((r) => <Link key={r.id} to="/ai-rules" className="rounded-full border px-2 py-0.5 hover:bg-muted">{r.source} · {r.permission ?? "No decision"}</Link>)}
+                {aiRulesForCde(m, el.id).map((r) => <Link key={r.id} to="/ai-rules" className="inline-flex items-center rounded-full border px-2 py-0.5 hover:bg-muted">{r.source} · {r.permission ?? "No decision"}</Link>)}
               </span>
             )}
           </div>

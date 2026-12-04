@@ -91,21 +91,21 @@ export function OverflowMenu({ items, label = "More actions" }: { items: Overflo
 export function WeaknessRow({ w, showFix = true, owner }: { w: Weakness; showFix?: boolean; owner?: { param: string; name: string } | undefined }) {
   const applyFix = useGov((s) => s.applyFix);
   return (
-    <div className="flex flex-wrap items-start gap-3 border-b py-2.5 last:border-0">
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b py-3 last:border-0 sm:py-2.5">
       <SevBadge s={w.severity} />
-      <div className="min-w-0 flex-1">
+      <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
         <div className="text-sm font-medium">{w.title}</div>
         <div className="text-xs text-muted-foreground">{w.evidence}</div>
         <div className="text-xs italic text-muted-foreground">Impact: {w.impact}</div>
         <div className="text-xs">Fix: {w.fix}</div>
-        {owner && <div className="mt-0.5 text-xs print:hidden"><Link to="/missions" search={{ owner: owner.param }} hash="owner-focus" className="font-medium underline-offset-2 hover:underline" data-testid="finding-owner">Owner: {owner.name} →</Link></div>}
+        {owner && <div className="mt-0.5 text-xs print:hidden"><Link to="/missions" search={{ owner: owner.param }} hash="owner-focus" className="inline-flex items-center font-medium underline-offset-2 hover:underline" data-testid="finding-owner">Owner: {owner.name} →</Link></div>}
       </div>
       {showFix && (
-        <div className="flex gap-1.5 print:hidden">
-          <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
+        <div className="order-2 ml-auto flex gap-1.5 sm:order-none sm:ml-0 print:hidden">
+          <Button asChild size="sm" variant="ghost" className="h-9 text-xs sm:h-7">
             <Link to={w.link.to} search={w.link.tab ? { tab: w.link.tab } : {}} aria-label={`Open the page to fix: ${w.title}`}>Open</Link>
           </Button>
-          {w.autoFix && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
+          {w.autoFix && <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={() => { applyFix(w.autoFix!); toast.success("Fix applied"); }}>Apply fix</Button>}
         </div>
       )}
     </div>
