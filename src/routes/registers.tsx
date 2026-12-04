@@ -26,7 +26,9 @@ import type { AuditEntry, DocumentRecord } from "@/domain/types";
 import { useState } from "react";
 import { useFilteredList } from "@/lib/filtered-list";
 import { urlQuery } from "@/lib/url-query";
-import { ListMore, ListSearch } from "@/components/gov/ListControls";
+import { FacetSelect, ListMore, ListTools } from "@/components/gov/ListControls";
+import { ownerFacetOptions, useOwnerStatus } from "@/lib/list-facets";
+import { REGISTER_CSV, csvFileName, exportContractsCsv } from "@/domain/engine/sheet-export";
 import { TraceabilityView } from "@/components/gov/TraceabilityView";
 import { traceChains } from "@/domain/engine/traceability";
 
@@ -132,7 +134,8 @@ function MasterTab() {
   const { upd, add, remove } = useUpdater("masterEntities");
   const list = masterEntities(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.domain, ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const f = useFilteredList(facets.visible, (x) => [x.name, x.domain, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   return (
@@ -141,7 +144,9 @@ function MasterTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">One golden version of each shared business object: where it is mastered, who owns it, how duplicates are found and which value wins. ISO 8000-110 covers how master data is exchanged with its meaning intact.</p>
         <Button size="sm" onClick={() => add(newMasterEntity())}><Plus className="h-4 w-4" />Add master entity</Button>
       </div>
-      <ListSearch f={f} noun="master entities" />
+      <ListTools f={f} noun="master entities" total={list.length} fileName={csvFileName(m, "master-data")} csv={REGISTER_CSV.master!.build(m)} testId="export-master-data">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No master data entities yet" body="Start with the objects every system shares: customer, supplier, material or product, plant and legal entity." action={<Button onClick={() => add(newMasterEntity())}><Plus className="h-4 w-4" />Add master entity</Button>} />}
       {f.paged.shown.map((e: MasterEntity) => {
         const over = duplicatesOverTolerance(e);
@@ -187,7 +192,8 @@ function ReferenceTab() {
   const { upd, add, remove } = useUpdater("codeLists");
   const list = codeLists(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.standard, ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const f = useFilteredList(facets.visible, (x) => [x.name, x.standard, ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -195,7 +201,9 @@ function ReferenceTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">Lists of allowed values used across systems. Follow an external standard where one exists (ISO 4217 currencies, ISO 3166 countries, UN/ECE Recommendation 20 units of measure) and give every list an owner, a change process and a review date.</p>
         <Button size="sm" onClick={() => add(newCodeList())}><Plus className="h-4 w-4" />Add code list</Button>
       </div>
-      <ListSearch f={f} noun="code lists" />
+      <ListTools f={f} noun="code lists" total={list.length} fileName={csvFileName(m, "code-lists")} csv={REGISTER_CSV.reference!.build(m)} testId="export-code-lists">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No code lists yet" body="Start with currencies, countries, units of measure and your own reason codes." action={<Button onClick={() => add(newCodeList())}><Plus className="h-4 w-4" />Add code list</Button>} />}
       {f.paged.shown.map((c: CodeList) => {
         const late = codeListOverdue(c);
@@ -238,7 +246,8 @@ function ProcessingTab() {
   const { upd, add, remove } = useUpdater("processingActivities");
   const list = processingActivities(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.purpose, x.dataCategories, ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const f = useFilteredList(facets.visible, (x) => [x.name, x.purpose, x.dataCategories, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const uncovered = personalDataSystemsWithoutRecord(m);
   return (
@@ -252,7 +261,9 @@ function ProcessingTab() {
           <span className="font-medium">Systems with personal data that no record lists: </span>{uncovered.map((s) => s.name).join(", ")}.
         </div>
       )}
-      <ListSearch f={f} noun="processing records" />
+      <ListTools f={f} noun="processing records" total={list.length} fileName={csvFileName(m, "processing-records")} csv={REGISTER_CSV.processing!.build(m)} testId="export-processing-records">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No processing records yet" body="Start with customer accounts, order fulfilment and employee administration, then link the systems that carry each one." action={<Button onClick={() => add(newProcessingActivity())}><Plus className="h-4 w-4" />Add processing record</Button>} />}
       {f.paged.shown.map((a: ProcessingActivity) => (
         <Card key={a.id}>
@@ -301,7 +312,8 @@ function RetentionTab() {
   const { upd, add, remove } = useUpdater("retentionRules");
   const list = retentionRules(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.recordClass, x.basis, ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId);
+  const f = useFilteredList(facets.visible, (x) => [x.recordClass, x.basis, ...who(x.ownerRoleId)], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const acts = processingActivities(m).map((a) => ({ id: a.id, name: a.name }));
   return (
@@ -310,7 +322,9 @@ function RetentionTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">How long each class of records is kept, what starts the clock and what happens at the end. Personal data may be kept no longer than needed (GDPR Art. 5(1)(e)); a legal hold stops disposal. Record each disposal run as evidence.</p>
         <Button size="sm" onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>
       </div>
-      <ListSearch f={f} noun="retention rules" />
+      <ListTools f={f} noun="retention rules" total={list.length} fileName={csvFileName(m, "retention")} csv={REGISTER_CSV.retention!.build(m)} testId="export-retention">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No retention rules yet" body="Start with accounting records, customer contacts, employee files and analytics extracts." action={<Button onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>} />}
       {f.paged.shown.map((r: RetentionRule) => {
         const late = disposalOverdue(r);
@@ -365,7 +379,8 @@ function ReportsTab() {
   const { upd, add, remove } = useUpdater("reports");
   const list = reportAssets(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.name, x.audience, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status);
+  const f = useFilteredList(facets.visible, (x) => [x.name, x.audience, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -373,7 +388,10 @@ function ReportsTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">Reports and dashboards that decisions rely on. Certifying a report means its owner signs off the definitions, the quality results and the lineage of the critical data behind it, and repeats this before the certificate expires.</p>
         <Button size="sm" onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>
       </div>
-      <ListSearch f={f} noun="reports" />
+      <ListTools f={f} noun="reports" total={list.length} fileName={csvFileName(m, "reports")} csv={REGISTER_CSV.reports!.build(m)} testId="export-reports">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+        <FacetSelect label="Status" testId="filter-status" value={facets.status} onChange={facets.setStatus} options={[{ id: "all", label: "All statuses" }, ...STATUSES.map((x) => ({ id: x.id, label: x.label }))]} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No reports yet" body="Start with what goes to the board, regulators and auditors." action={<Button onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>} />}
       {f.paged.shown.map((r: ReportAsset) => {
         const failing = failingCdesOf(m, r);
@@ -442,12 +460,24 @@ function ContractsTab() {
   });
   const { q: qUrl } = Route.useSearch();
   const sortedFlows = [...m.flows].sort((a, b) => Number(crit.has(b.id)) - Number(crit.has(a.id)));
-  const f = useFilteredList(sortedFlows, (x) => [sys(x.from), sys(x.to), x.mode], qUrl);
+  const [owner, setOwner] = useState("all");
+  const [status, setStatus] = useState("all");
+  const ownersOf = (x: (typeof sortedFlows)[number]) => [x.contract?.producerRoleId, x.contract?.consumerRoleId];
+  const visible = sortedFlows.filter((x) => {
+    const ids = ownersOf(x);
+    const own = owner === "all" || (owner === "none" ? ids.every((id) => !id) : ids.includes(owner));
+    const st = status === "all" || (x.contract?.status ?? "none") === status;
+    return own && st;
+  });
+  const f = useFilteredList(visible, (x) => [sys(x.from), sys(x.to), x.mode], qUrl);
   if (!m.flows.length) return <EmptyState title="No data flows yet" body="Document the hops between systems in the catalogue's lineage view first; each hop can then carry a data contract." />;
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-xs text-muted-foreground">A data contract is what the sending side promises the receiving side: the layout, how fresh the data is, which quality rules it passes, and how a change is announced. Flows that carry critical data come first. Lineage coverage of each CDE is worked out from these hops: reaching from a source to a report, and how many hops have a reconciliation control.</p>
-      <ListSearch f={f} noun="data flows" />
+      <ListTools f={f} noun="data flows" total={sortedFlows.length} fileName={csvFileName(m, "data-flows")} csv={exportContractsCsv(m)} testId="export-data-flows">
+        <FacetSelect label="Owner" testId="filter-owner" value={owner} onChange={setOwner} options={ownerFacetOptions(sortedFlows.flatMap(ownersOf), m.roles)} />
+        <FacetSelect label="Status" testId="filter-status" value={status} onChange={setStatus} options={[{ id: "all", label: "All statuses" }, ...CONTRACT_STATUS]} />
+      </ListTools>
       {f.paged.shown.map((f) => {
         const c = f.contract;
         const gaps = contractGaps(c);
@@ -500,14 +530,18 @@ function DocumentsTab() {
   const { upd, add, remove } = useUpdater("documents");
   const list = documents(m);
   const { q: qUrl } = Route.useSearch();
-  const f = useFilteredList(list, (x) => [x.title, x.kind, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
+  const facets = useOwnerStatus(list, (x) => x.ownerRoleId, (x) => x.status);
+  const f = useFilteredList(facets.visible, (x) => [x.title, x.kind, x.status.replace(/-/g, " "), ...who(x.ownerRoleId)], qUrl);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-xs text-muted-foreground">Policies, standards, procedures, guidelines and kept records, each with an owner, a different approver (four eyes), the approved version and the next review. Approving a document writes it to the change log.</p>
         <Button size="sm" onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>
       </div>
-      <ListSearch f={f} noun="documents" />
+      <ListTools f={f} noun="documents" total={list.length} fileName={csvFileName(m, "documents")} csv={REGISTER_CSV.documents!.build(m)} testId="export-documents">
+        <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
+        <FacetSelect label="Status" testId="filter-status" value={facets.status} onChange={facets.setStatus} options={[{ id: "all", label: "All statuses" }, ...DOCUMENT_STATUSES.map((id) => ({ id, label: STATUS_LABEL[id] }))]} />
+      </ListTools>
       {list.length === 0 && <EmptyState title="No documents yet" body="Start with the data governance policy, the data quality standard and the issue procedure." action={<Button onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>} />}
       {f.paged.shown.map((d) => {
         const late = documentReviewOverdue(d);

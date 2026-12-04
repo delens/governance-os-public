@@ -7,6 +7,8 @@ import { ShowMore } from "@/components/gov/paging";
 import { usePaged } from "@/lib/paging";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
+import { csvFileName, exportTermsCsv } from "@/domain/engine/sheet-export";
+import { DownloadCsvButton } from "@/components/gov/ListControls";
 import { FILTER_FROM } from "@/lib/filtered-list";
 import { FilterBox } from "@/components/gov/FilterBox";
 import { matchesQuery } from "@/domain/engine/search";
@@ -106,6 +108,7 @@ function Glossary() {
           <SelectContent><SelectItem value="all">All statuses</SelectItem>{TERM_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
         </Select>
         <div className="flex-1" />
+        <DownloadCsvButton fileName={csvFileName(m, "glossary")} csv={exportTermsCsv(m)} disabled={m.terms.length === 0} testId="export-glossary" />
         <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>
       </div>
       <details className="text-xs text-muted-foreground"><summary className="w-fit cursor-pointer rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">How a term gets approved</summary><div className="mt-1.5 flex flex-wrap items-center gap-1">{TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · Approval needs an owner, a steward and a definition. Click a term for its details.</div></details>

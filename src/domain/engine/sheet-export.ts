@@ -1,0 +1,132 @@
+/**
+ * Spreadsheet (CSV) exports of the glossary, data elements and each register.
+ * Excel-friendly: UTF-8 BOM, CRLF, and the same quoting and formula guard as the change log.
+ * Glossary and data-element columns match the import templates, so a saved file can be imported again.
+ */
+import { csvCell } from "./audit";
+import { codeLists, masterEntities, processingActivities, reportAssets, retentionRules } from "./registers";
+import { documents } from "./documents";
+import { LAWFUL_BASES } from "../types";
+import type { DataFlow, ModelState } from "../types";
+
+export const CSV_BOM = "\uFEFF";
+
+export function toCsv(headers: string[], rows: (string | number)[][]): string {
+  return CSV_BOM + [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+const role = (m: ModelState, id: string | null | undefined) => (id && m.roles.find((r) => r.id === id)?.name) || "";
+const sys = (m: ModelState, id: string | null | undefined) => (id && m.systems.find((s) => s.id === id)?.name) || "";
+const names = (items: { id: string; name?: string; title?: string }[], ids: string[]) =>
+  ids.map((id) => items.find((x) => x.id === id)?.name ?? items.find((x) => x.id === id)?.title ?? "").filter(Boolean).join("; ");
+const yn = (v: boolean) => (v ? "yes" : "no");
+const basis = (id: string) => LAWFUL_BASES.find((b) => b.id === id)?.label ?? id;
+
+/** File name for a list export, e.g. halvard-group-glossary.csv */
+export function csvFileName(m: ModelState, kind: string): string {
+  const slug = (m.orgName || "governance-os").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "governance-os";
+  return `${slug}-${kind}.csv`;
+}
+
+/** Same headers as TEMPLATES.terms / SAMPLES.terms. */
+export function exportTermsCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Definition", "Domain", "Owner", "Steward", "Status", "Synonyms", "Classification", "Review due", "Data elements"],
+    m.terms.map((t) => [
+      t.name, t.definition, t.domain, role(m, t.ownerRoleId), role(m, t.stewardRoleId), t.status,
+      t.synonyms.join("; "), t.classification, t.reviewDue, names(m.cdes, t.cdeIds),
+    ]),
+  );
+}
+
+/** Same headers as TEMPLATES.cdes / SAMPLES.cdes. */
+export function exportCdesCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Domain", "Owner", "Steward", "Certified", "Reports"],
+    m.cdes.map((c) => [c.name, c.domain, role(m, c.ownerRoleId), role(m, c.stewardRoleId), yn(c.certified), c.regulatoryReports.join("; ")]),
+  );
+}
+
+export function exportMasterCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Domain", "Owner", "Steward", "System of record", "Hub", "Consumers", "Data elements", "Match rule", "Survivorship", "Records", "Duplicate %", "Tolerance %"],
+    masterEntities(m).map((e) => [
+      e.name, e.domain, role(m, e.ownerRoleId), role(m, e.stewardRoleId), sys(m, e.systemOfRecordId), sys(m, e.hubSystemId),
+      names(m.systems, e.consumerSystemIds), names(m.cdes, e.cdeIds), e.matchRule, e.survivorship, e.records, e.duplicatePct, e.duplicateTolerancePct,
+    ]),
+  );
+}
+
+export function exportCodeListsCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Standard", "Owner", "System", "Values", "Data elements", "Change process", "Last reviewed", "Review due"],
+    codeLists(m).map((c) => [
+      c.name, c.standard, role(m, c.ownerRoleId), sys(m, c.systemId), c.values, names(m.cdes, c.cdeIds), c.changeProcess, c.lastReviewed, c.reviewDue,
+    ]),
+  );
+}
+
+export function exportProcessingCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "Purpose", "Lawful basis", "Data subjects", "Data categories", "Recipients", "Transfers", "Retention", "Security", "Systems", "Owner", "DPIA"],
+    processingActivities(m).map((a) => [
+      a.name, a.purpose, basis(a.lawfulBasis), a.dataSubjects, a.dataCategories, a.recipients, a.transfers, a.retention, a.security,
+      names(m.systems, a.systemIds), role(m, a.ownerRoleId), a.dpia,
+    ]),
+  );
+}
+
+export function exportRetentionCsv(m: ModelState): string {
+  return toCsv(
+    ["Record class", "Basis", "Months", "Trigger", "Action", "Systems", "Processing records", "Owner", "Legal hold", "Last disposal"],
+    retentionRules(m).map((r) => [
+      r.recordClass, r.basis, r.months, r.trigger, r.action, names(m.systems, r.systemIds),
+      names(processingActivities(m).map((a) => ({ id: a.id, name: a.name })), r.processingActivityIds),
+      role(m, r.ownerRoleId), yn(r.legalHold), r.lastDisposal,
+    ]),
+  );
+}
+
+export function exportReportsCsv(m: ModelState): string {
+  return toCsv(
+    ["Name", "System", "Owner", "Audience", "Data elements", "Status", "Certified on", "Recertify due"],
+    reportAssets(m).map((r) => [
+      r.name, sys(m, r.systemId), role(m, r.ownerRoleId), r.audience, names(m.cdes, r.cdeIds), r.status, r.certifiedOn, r.recertifyDue,
+    ]),
+  );
+}
+
+export function exportDocumentsCsv(m: ModelState): string {
+  return toCsv(
+    ["Title", "Kind", "Version", "Owner", "Approver", "Status", "Approved on", "Review due", "Location", "Summary"],
+    documents(m).map((d) => [
+      d.title, d.kind, d.version, role(m, d.ownerRoleId), role(m, d.approverRoleId), d.status, d.approvedOn, d.reviewDue, d.location, d.summary,
+    ]),
+  );
+}
+
+function flowRow(m: ModelState, f: DataFlow): (string | number)[] {
+  const c = f.contract;
+  return [
+    sys(m, f.from), sys(m, f.to), f.mode, yn(f.controlled), names(m.cdes, f.cdeIds),
+    c?.status ?? "none", role(m, c?.producerRoleId), role(m, c?.consumerRoleId), c?.schema ?? "",
+    c?.freshnessHours ?? "", names(m.dqRules ?? [], c?.ruleIds ?? []), c?.version ?? "", c?.changeNotice ?? "",
+  ];
+}
+
+export function exportContractsCsv(m: ModelState): string {
+  return toCsv(
+    ["From", "To", "Mode", "Controlled", "Data elements", "Contract status", "Producer", "Consumer", "Schema", "Freshness hours", "Rules", "Version", "Change notice"],
+    (m.flows ?? []).map((f) => flowRow(m, f)),
+  );
+}
+
+export const REGISTER_CSV = {
+  master: { kind: "master-data", build: exportMasterCsv },
+  reference: { kind: "code-lists", build: exportCodeListsCsv },
+  processing: { kind: "processing-records", build: exportProcessingCsv },
+  retention: { kind: "retention", build: exportRetentionCsv },
+  reports: { kind: "reports", build: exportReportsCsv },
+  documents: { kind: "documents", build: exportDocumentsCsv },
+  contracts: { kind: "data-flows", build: exportContractsCsv },
+};

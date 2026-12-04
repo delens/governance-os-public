@@ -4,6 +4,8 @@ import { ChevronDown, Plus, Trash2, UserX } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
+import { csvFileName, exportCdesCsv } from "@/domain/engine/sheet-export";
+import { DownloadCsvButton } from "@/components/gov/ListControls";
 import { urlQuery, useUrlQuery } from "@/lib/url-query";
 import { matchesQuery } from "@/domain/engine/search";
 import { FilterBox } from "@/components/gov/FilterBox";
@@ -198,12 +200,15 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
       <Card id="cde-ownership" className="scroll-mt-16">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
-          {(m.cdes.length > 6 || cdeQ) && (
-            <div className="flex flex-wrap items-center gap-3">
-              {unownedCount > 0 && <label className="flex items-center gap-2 text-xs"><Switch checked={noOwnerOnly} onCheckedChange={setNoOwnerOnly} />Without an owner ({unownedCount})</label>}
-              <FilterBox value={cdeQ} onChange={setCdeQ} label="Search data elements" placeholder="Search data elements" />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {(m.cdes.length > 6 || cdeQ) && (
+              <>
+                {unownedCount > 0 && <label className="flex items-center gap-2 text-xs"><Switch checked={noOwnerOnly} onCheckedChange={setNoOwnerOnly} />Without an owner ({unownedCount})</label>}
+                <FilterBox value={cdeQ} onChange={setCdeQ} label="Search data elements" placeholder="Search data elements" />
+              </>
+            )}
+            <DownloadCsvButton fileName={csvFileName(m, "data-elements")} csv={exportCdesCsv(m)} disabled={m.cdes.length === 0} testId="export-data-elements" />
+          </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {m.cdes.length === 0 ? (
