@@ -15,6 +15,7 @@ import { groupNotes, groupSkipped, rowsLabel } from "@/domain/engine/import-note
 import { UpdateOptIn } from "@/components/gov/UpdateOptIn";
 import { EXISTING_REASON, fieldCount } from "@/domain/engine/update-plan";
 import { RegisterImportCard } from "@/components/gov/RegisterImportCard";
+import { REGISTER_KINDS, type RegisterKind } from "@/domain/engine/register-import";
 import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
 import { toast } from "sonner";
@@ -38,6 +39,8 @@ function ImportPage() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [kind, setKind] = useState<SheetKind>("terms");
+  // One chooser for everything that can be imported: the glossary and critical data, then each register.
+  const [reg, setReg] = useState<RegisterKind | null>(null);
   const [text, setText] = useState("");
   const [domain, setDomain] = useState<Domain>("Operations");
   const [done, setDone] = useState<{ n: number; kind: SheetKind; roles: number; updated: number } | null>(null);
@@ -73,16 +76,21 @@ function ImportPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Import from a spreadsheet" desc="Bring the glossary or the list of critical data you already keep in Excel. Paste the table, check the preview, then add it. Nothing is replaced: rows whose name already exists are skipped." />
+      <PageHeader title="Import from a spreadsheet" desc="Bring the glossary, the list of critical data or a register you already keep in Excel. Paste the table, check the preview, then add it. Nothing is replaced: rows whose name already exists are skipped." />
       <Card>
         <CardHeader className="pb-2"><CardTitle>1. What are you importing?</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to import">
+            {REGISTER_KINDS.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={reg === x.id} data-testid={`regimport-kind-${x.id}`} onClick={() => { setReg(x.id); setDone(null); }}
+                className={cn("order-2 rounded-md border px-3 py-1.5 text-sm", reg === x.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{x.label}</button>
+            ))}
             {KINDS.map((x) => (
-              <button key={x.id} type="button" role="radio" aria-checked={kind === x.id} data-testid={`import-kind-${x.id}`} onClick={() => { setKind(x.id); setDone(null); }}
-                className={cn("rounded-md border px-3 py-1.5 text-sm", kind === x.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{x.label}</button>
+              <button key={x.id} type="button" role="radio" aria-checked={!reg && kind === x.id} data-testid={`import-kind-${x.id}`} onClick={() => { setKind(x.id); setReg(null); setDone(null); }}
+                className={cn("order-1 rounded-md border px-3 py-1.5 text-sm", !reg && kind === x.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{x.label}</button>
             ))}
           </div>
+          {!reg && (<>
           <p className="text-xs text-muted-foreground">Columns it understands: {k.columns}. Only Name is required; the header row can be in any order. Owners and stewards are matched to your roles by role name or by the person's name.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => download(`governance-os-${kind}-template.csv`, TEMPLATES[kind], "text/csv")}><FileDown className="h-4 w-4" />Download a template</Button>
@@ -90,8 +98,10 @@ function ImportPage() {
             <Button size="sm" variant="ghost" data-testid="import-sample-try" onClick={() => { setText(SAMPLES[kind]); setDone(null); }}>Try it with the sample</Button>
           </div>
           {kind === "terms" && <p className="text-xs text-muted-foreground">The sample terms point at the sample data elements by name, so import the data elements first to see them linked.</p>}
+          </>)}
         </CardContent>
       </Card>
+      {reg ? <RegisterImportCard kind={reg} /> : (<>
       <Card>
         <CardHeader className="pb-2"><CardTitle>2. Paste the table, or choose a CSV file</CardTitle></CardHeader>
         <CardContent className="space-y-3">
@@ -179,7 +189,7 @@ function ImportPage() {
           </CardContent>
         </Card>
       )}
-      <RegisterImportCard />
+      </>)}
     </div>
   );
 }

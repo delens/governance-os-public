@@ -68,10 +68,12 @@ export function exportCodeListsCsv(m: ModelState): string {
 
 export function exportProcessingCsv(m: ModelState): string {
   return toCsv(
-    ["Name", "Purpose", "Lawful basis", "Data subjects", "Data categories", "Recipients", "Transfers", "Retention", "Security", "Systems", "Owner", "DPIA"],
+    ["Name", "Purpose", "Lawful basis", "Data subjects", "Data categories", "Recipients", "Transfers", "Retention", "Security", "Systems", "Owner", "DPIA",
+      "Controller contact", "DPO contact", "Special categories", "Article 9 condition", "Transfer safeguard"],
     processingActivities(m).map((a) => [
       a.name, a.purpose, basis(a.lawfulBasis), a.dataSubjects, a.dataCategories, a.recipients, a.transfers, a.retention, a.security,
       names(m.systems, a.systemIds), role(m, a.ownerRoleId), a.dpia,
+      a.controllerContact ?? "", a.dpoContact ?? "", a.specialCategories ?? "", a.art9Condition ?? "", a.transferSafeguard ?? "not-set",
     ]),
   );
 }

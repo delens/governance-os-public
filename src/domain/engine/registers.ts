@@ -57,10 +57,14 @@ export function registerWeaknesses(m: ModelState, now = Date.now()): Omit<Weakne
   for (const a of processingActivities(m)) {
     const missing = [
       !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "data subjects", !a.dataCategories.trim() && "data categories",
-      !a.retention.trim() && "retention", !a.security.trim() && "security measures",
+      !a.retention.trim() && "retention", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
     ].filter(Boolean) as string[];
     if (missing.length)
       out.push({ category: "Personal data", severity: missing.includes("lawful basis") || missing.includes("purpose") ? "high" : "medium", title: `Processing record "${a.name}" is incomplete`, evidence: `Missing: ${missing.join(", ")}.`, impact: "An Article 30 record without these fields will not satisfy a supervisory authority.", fix: "Complete the record with its owner.", link: { to: "/registers", tab: "processing" } });
+    if (a.specialCategories?.trim() && !a.art9Condition?.trim())
+      out.push({ category: "Personal data", severity: "high", title: `Special category data in "${a.name}" has no Article 9 condition`, evidence: `The record lists ${a.specialCategories.trim()}, but no Article 9(2) condition.`, impact: "Health, union membership, biometric and similar data are banned unless an Article 9(2) condition applies.", fix: "Name the Article 9(2) condition relied on, for example 9(2)(b) for obligations in employment law.", link: { to: "/registers", tab: "processing" } });
+    if (hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set")
+      out.push({ category: "Personal data", severity: "high", title: `Transfer outside the EEA in "${a.name}" has no safeguard`, evidence: `Transfers: ${a.transfers.trim()}. No adequacy decision, contractual clauses, corporate rules or derogation is recorded.`, impact: "A transfer without a Chapter V ground is unlawful and among the most fined GDPR breaches.", fix: "Record the ground: an adequacy decision (Art. 45), standard contractual clauses or binding corporate rules (Art. 46-47), or a documented derogation (Art. 49).", link: { to: "/registers", tab: "processing" } });
     if (a.dpia === "needed")
       out.push({ category: "Personal data", severity: "high", title: `DPIA needed for "${a.name}" but not done`, evidence: "The record says a data protection impact assessment is needed.", impact: "High-risk processing without a DPIA breaches GDPR Article 35.", fix: "Run the DPIA with the DPO before the processing continues or changes.", link: { to: "/protect" } });
     if (!a.systemIds.length)
@@ -79,8 +83,11 @@ export function newCodeList(): CodeList {
   return { id: newId("cl"), name: "New code list", standard: "Internal", ownerRoleId: null, systemId: null, values: 0, cdeIds: [], changeProcess: "", lastReviewed: today, reviewDue: next };
 }
 
+/** A transfer outside the EEA is recorded (anything other than empty or "None"). */
+export const hasTransfer = (a: ProcessingActivity): boolean => !!a.transfers.trim() && !/^none\b/i.test(a.transfers.trim());
+
 export function newProcessingActivity(): ProcessingActivity {
-  return { id: newId("pa"), name: "New processing activity", purpose: "", lawfulBasis: "not-set", dataSubjects: "", dataCategories: "", recipients: "", transfers: "None", retention: "", security: "", systemIds: [], ownerRoleId: null, dpia: "not-assessed" };
+  return { id: newId("pa"), name: "New processing activity", purpose: "", lawfulBasis: "not-set", dataSubjects: "", dataCategories: "", recipients: "", transfers: "None", retention: "", security: "", systemIds: [], ownerRoleId: null, dpia: "not-assessed", role: "controller", controllerContact: "", dpoContact: "", specialCategories: "", art9Condition: "", transferSafeguard: "not-set" };
 }
 
 const MONTH = 30.44 * DAY;

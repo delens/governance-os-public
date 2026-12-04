@@ -4,17 +4,18 @@
  * Pure: parse, preview, then apply. Rows whose name already exists are skipped; unknown owners, systems
  * and data elements become notes, never new records.
  */
-import { DOMAINS, LAWFUL_BASES } from "../types";
-import type { CodeList, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
+import { DOMAINS, LAWFUL_BASES, TRANSFER_SAFEGUARDS } from "../types";
+import type { Role, CodeList, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
 import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
+import { newId } from "./ids";
 import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
 export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "contracts";
 type Rec = { id: string };
-type Ctx = { m: ModelState; warn: (msg: string) => void };
+type Ctx = { m: ModelState; warn: (msg: string) => void; missingRole?: (name: string, assign: (r: Rec, id: string) => void) => void };
 
 const norm = (s: string) => s.toLowerCase().replace(/[_\-*]+/g, " ").replace(/\s+/g, " ").trim();
 const list = (v: string) => v.split(/[;|]/).map((s) => s.trim()).filter(Boolean);
@@ -44,7 +45,10 @@ const roleCol = <T,>(headers: string[], label: string, field: (r: T, id: string 
   set: (r, v, c) => {
     if (!v.trim()) return;
     const id = matchRole(c.m, v);
-    if (!id) c.warn(`${label} "${v}" matches no role, so it is left empty.`);
+    if (!id) {
+      c.warn(`${label} "${v}" matches no role, so it is left empty.`);
+      c.missingRole?.(v.trim(), (rec, rid) => field(rec as T, rid));
+    }
     field(r, id);
   },
 });
@@ -190,6 +194,19 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
       textCol(["data categories"], "Data categories", (r, v) => { r.dataCategories = v; }),
       textCol(["recipients"], "Recipients", (r, v) => { r.recipients = v; }),
       textCol(["transfers"], "Transfers", (r, v) => { r.transfers = v || "None"; }),
+      textCol(["controller contact", "controller"], "Controller contact", (r, v) => { r.controllerContact = v; }),
+      textCol(["dpo contact", "dpo", "data protection officer"], "DPO contact", (r, v) => { r.dpoContact = v; }),
+      textCol(["special categories", "article 9 data"], "Special categories", (r, v) => { r.specialCategories = v; }),
+      textCol(["article 9 condition", "art 9 condition"], "Article 9 condition", (r, v) => { r.art9Condition = v; }),
+      {
+        headers: ["transfer safeguard", "safeguard"], label: "Transfer safeguard",
+        set: (r, v, c) => {
+          if (!v.trim()) return;
+          const n = norm(v);
+          const hit = TRANSFER_SAFEGUARDS.find((t) => norm(t.id) === n || norm(t.label) === n || norm(t.label.replace(/\s*\(.*\)\s*$/, "")) === n);
+          if (!hit) c.warn(`Transfer safeguard "${v}" is not one of ${TRANSFER_SAFEGUARDS.map((t) => t.label).join(", ")}, so it is left as it was.`); else r.transferSafeguard = hit.id;
+        },
+      },
       textCol(["retention", "erasure limit"], "Retention", (r, v) => { r.retention = v; }),
       textCol(["security", "security measures"], "Security", (r, v) => { r.security = v; }),
       systemsCol(["systems"], "Systems", (r, ids) => { r.systemIds = ids; }),
@@ -255,6 +272,10 @@ export interface RegisterPreview {
   updates: UpdatePlan[];
   /** Rows that match an existing record and carry nothing new. */
   unchanged: number;
+  /** Owner names that match no role; created as unnamed roles only when the user ticks "create missing roles". */
+  newRoles?: string[];
+  /** Where each missing role would go: the added row and the field to fill. */
+  pendingRoles?: { name: string; item: number; assign: (r: Rec, id: string) => void }[];
 }
 
 /**
@@ -384,7 +405,14 @@ export function previewRegister(m: ModelState, kind: RegisterKind, text: string,
     }
     const rec = spec.make();
     spec.setName(rec, name);
-    const ctx: Ctx = { m, warn: (message) => out.warnings.push({ row: rowNo, message }) };
+    const item = out.items.length;
+    const ctx: Ctx = {
+      m, warn: (message) => out.warnings.push({ row: rowNo, message }),
+      missingRole: (roleName, assign) => {
+        out.pendingRoles = [...(out.pendingRoles ?? []), { name: roleName, item, assign }];
+        if (!(out.newRoles ?? []).some((x) => norm(x) === norm(roleName))) out.newRoles = [...(out.newRoles ?? []), roleName];
+      },
+    };
     for (const { c, at } of cols) c.set(rec as never, (r[at] ?? "").trim(), ctx);
     out.items.push(rec);
   });
@@ -392,8 +420,18 @@ export function previewRegister(m: ModelState, kind: RegisterKind, text: string,
 }
 
 /** Add the previewed rows to the model (call inside the store's edit). */
-export function applyRegister(m: ModelState, p: RegisterPreview): number {
+export function applyRegister(m: ModelState, p: RegisterPreview, opts: { createRoles?: boolean } = {}): number {
   const items = structuredClone(p.items);
+  if (opts.createRoles && p.newRoles?.length) {
+    // Same as the glossary import: a missing owner becomes an unnamed template role in the owners' body.
+    const bodyId = m.bodies.find((b) => b.id === "b-owners")?.id ?? m.bodies[0]?.id ?? "";
+    const ids = new Map<string, string>();
+    for (const name of p.newRoles) {
+      const id = matchRole(m, name) ?? (() => { const r: Role = { id: newId("r"), name, bodyId, holder: null, capacity: 0, template: true }; m.roles.push(r); return r.id; })();
+      ids.set(norm(name), id);
+    }
+    for (const pr of p.pendingRoles ?? []) { const it = items[pr.item]; const id = ids.get(norm(pr.name)); if (it && id) pr.assign(it, id); }
+  }
   if (p.kind === "contracts") {
     for (const it of items as unknown as { id: string; contract: DataContract }[]) { const f = (m.flows ?? []).find((x) => x.id === it.id); if (f) f.contract = it.contract; }
     return items.length;

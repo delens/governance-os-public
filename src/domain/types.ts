@@ -666,7 +666,29 @@ export interface ProcessingActivity {
   systemIds: string[];
   ownerRoleId: string | null;
   dpia: "done" | "needed" | "not-needed" | "not-assessed";
+  /** Art. 30(1)(a): name and contact details of the controller (and any joint controller or EU representative). */
+  controllerContact?: string;
+  /** Art. 30(1)(a): contact details of the data protection officer, where one is designated. */
+  dpoContact?: string;
+  /** Whether the company decides why and how (controller), decides with another (joint controller) or acts for a customer (processor, Art. 30(2)). */
+  role?: ProcessingRole;
+  /** Art. 9 special categories in this processing (for example health data in sick-leave notes); empty when none. */
+  specialCategories?: string;
+  /** The Art. 9(2) condition relied on for those special categories. */
+  art9Condition?: string;
+  /** The legal ground for a transfer outside the EEA: adequacy decision (Art. 45), safeguards such as standard contractual clauses or binding corporate rules (Art. 46-47), or a derogation (Art. 49). */
+  transferSafeguard?: TransferSafeguard;
 }
+
+export type ProcessingRole = "controller" | "joint-controller" | "processor";
+export const PROCESSING_ROLES: { id: ProcessingRole; label: string }[] = [
+  { id: "controller", label: "Controller" }, { id: "joint-controller", label: "Joint controller" }, { id: "processor", label: "Processor (for a customer)" },
+];
+export type TransferSafeguard = "not-set" | "adequacy" | "scc" | "bcr" | "derogation";
+export const TRANSFER_SAFEGUARDS: { id: TransferSafeguard; label: string }[] = [
+  { id: "not-set", label: "Not set" }, { id: "adequacy", label: "Adequacy decision (Art. 45)" }, { id: "scc", label: "Standard contractual clauses (Art. 46)" },
+  { id: "bcr", label: "Binding corporate rules (Art. 47)" }, { id: "derogation", label: "Derogation (Art. 49)" },
+];
 
 /** A governed document: policy, standard, procedure, guideline or a kept record. */
 export interface DocumentRecord {

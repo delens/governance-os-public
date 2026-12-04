@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Download, History, Plus, X } from "lucide-react";
+import { Download, History, Pencil, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { EmptyState } from "@/components/gov/help";
@@ -11,10 +11,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { download, tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { DOMAINS, LAWFUL_BASES } from "@/domain/types";
+import { DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, TRANSFER_SAFEGUARDS } from "@/domain/types";
+import type { ProcessingRole, TransferSafeguard } from "@/domain/types";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { CodeList, DataContract, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "@/domain/types";
 import {
-  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, emptyContract, failingCdesOf, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
+  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, emptyContract, failingCdesOf, hasTransfer, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
@@ -243,13 +245,14 @@ const DPIA: { id: ProcessingActivity["dpia"]; label: string }[] = [
 function ProcessingTab() {
   const m = useModel();
   const who = ownerWordsFor(m);
-  const { upd, add, remove } = useUpdater("processingActivities");
+  const { add, remove } = useUpdater("processingActivities");
   const list = processingActivities(m);
   const { q: qUrl } = Route.useSearch();
   const facets = useOwnerStatus(list, (x) => x.ownerRoleId, undefined, Route.useSearch().owner);
   const f = useFilteredList(facets.visible, (x) => [x.name, x.purpose, x.dataCategories, ...who(x.ownerRoleId)], qUrl);
-  const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const uncovered = personalDataSystemsWithoutRecord(m);
+  const [editing, setEditing] = useState<string | null>(null);
+  const editingRec = list.find((x) => x.id === editing);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -265,14 +268,83 @@ function ProcessingTab() {
         <FacetSelect label="Owner" testId="filter-owner" value={facets.owner} onChange={facets.setOwner} options={ownerFacetOptions(list.map((x) => x.ownerRoleId), m.roles)} />
       </ListTools>
       {list.length === 0 && <EmptyState title="No processing records yet" body="Start with customer accounts, order fulfilment and employee administration, then link the systems that carry each one." action={<Button onClick={() => add(newProcessingActivity())}><Plus className="h-4 w-4" />Add processing record</Button>} />}
-      {f.paged.shown.map((a: ProcessingActivity) => (
-        <Card key={a.id}>
-          <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-            <CommitInput label={`Name of processing record ${a.id}`} className="h-8 max-w-sm text-sm font-medium" value={a.name} onCommit={(v) => upd(a.id, (t) => { t.name = v || t.name; })} />
-            <CardTitle className="sr-only">{a.name}</CardTitle>
-            <OverflowMenu label={`Actions for ${a.name}`} items={[{ label: "Delete processing record", destructive: true, onClick: () => remove(a.id) }]} />
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {f.paged.shown.map((a: ProcessingActivity) => {
+        const gaps = recordGaps(a);
+        return (
+          <Card key={a.id} data-testid="processing-row">
+            <CardContent className="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+              <div className="min-w-0 space-y-1.5">
+                <CardTitle className="text-base">{a.name}</CardTitle>
+                <p className={cn("text-sm", a.purpose.trim() ? "text-muted-foreground" : "text-warning-foreground")}>{a.purpose.trim() || "No purpose written yet"}</p>
+                <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                  <ReadField label="Role">{PROCESSING_ROLES.find((r) => r.id === (a.role ?? "controller"))?.label}</ReadField>
+                  <ReadField label="Lawful basis" warn={a.lawfulBasis === "not-set"}>{LAWFUL_BASES.find((b) => b.id === a.lawfulBasis)?.label ?? "Not set"}</ReadField>
+                  <ReadField label="Owner" warn={!a.ownerRoleId}>{a.ownerRoleId ? who(a.ownerRoleId)[0] : "None"}</ReadField>
+                  <ReadField label="Kept for" warn={!a.retention.trim()}>{a.retention.trim() || "Not set"}</ReadField>
+                  <ReadField label="DPIA" warn={a.dpia === "needed"}>{DPIA.find((d) => d.id === a.dpia)?.label}</ReadField>
+                  <ReadField label="Outside the EEA" warn={hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set"}>{hasTransfer(a) ? `${a.transfers.trim()} · ${TRANSFER_SAFEGUARDS.find((t) => t.id === (a.transferSafeguard ?? "not-set"))?.label}` : "None"}</ReadField>
+                  {a.specialCategories?.trim() && <ReadField label="Special categories (Art. 9)" warn={!a.art9Condition?.trim()}>{a.specialCategories.trim()}{a.art9Condition?.trim() ? ` · ${a.art9Condition.trim()}` : " · no condition"}</ReadField>}
+                </dl>
+                {gaps.length > 0 && <p className="text-xs text-warning-foreground" data-testid="processing-gaps">To complete: {gaps.join(", ")}.</p>}
+              </div>
+              <div className="flex items-center gap-1 sm:justify-end">
+                <Button size="sm" variant="outline" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a.id)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
+                <OverflowMenu label={`Actions for ${a.name}`} items={[{ label: "Delete processing record", destructive: true, onClick: () => remove(a.id) }]} />
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })}
+      <Sheet open={!!editingRec} onOpenChange={(v) => { if (!v) setEditing(null); }}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+          {editingRec && <ProcessingEditor a={editingRec} />}
+        </SheetContent>
+      </Sheet>
+      <ListMore f={f} noun="processing records" />
+    </div>
+  );
+}
+
+/** What an Article 30 record still lacks, in plain words (the same checks Review runs). */
+function recordGaps(a: ProcessingActivity): string[] {
+  return [
+    !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "people concerned", !a.dataCategories.trim() && "personal data",
+    !a.retention.trim() && "how long it is kept", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
+    !!a.specialCategories?.trim() && !a.art9Condition?.trim() && "Article 9 condition", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "transfer safeguard",
+  ].filter(Boolean) as string[];
+}
+
+function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dd className={cn("break-words", warn && "font-medium text-warning-foreground")}>{children}</dd>
+    </div>
+  );
+}
+
+/** The full Article 30 record in a side drawer: every field saves as you leave it. */
+function ProcessingEditor({ a }: { a: ProcessingActivity }) {
+  const m = useModel();
+  const { upd } = useUpdater("processingActivities");
+  const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle>{a.name}</SheetTitle>
+        <SheetDescription>GDPR Article 30 record. Each field saves when you leave it.</SheetDescription>
+      </SheetHeader>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of processing record ${a.id}`} value={a.name} onCommit={(v) => upd(a.id, (t) => { t.name = v || t.name; })} /></Field>
+        <Field label="Role">
+          <Select value={a.role ?? "controller"} onValueChange={(v) => upd(a.id, (t) => { t.role = v as ProcessingRole; })}>
+            <SelectTrigger className="h-8 text-xs" aria-label={`Role in ${a.name}`}><SelectValue /></SelectTrigger>
+            <SelectContent>{PROCESSING_ROLES.map((r) => <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
+        <Field label="Controller contact"><CommitInput label={`Controller contact of ${a.name}`} className={cn(!a.controllerContact?.trim() && "border-warning")} placeholder="Company, department, email" value={a.controllerContact ?? ""} onCommit={(v) => upd(a.id, (t) => { t.controllerContact = v; })} /></Field>
+        <Field label="Data protection officer"><CommitInput label={`DPO contact of ${a.name}`} placeholder="Name or role, email (if you have a DPO)" value={a.dpoContact ?? ""} onCommit={(v) => upd(a.id, (t) => { t.dpoContact = v; })} /></Field>
+
             <Field label="Purpose" className="sm:col-span-2"><CommitInput label={`Purpose of ${a.name}`} className={cn(!a.purpose.trim() && "border-warning")} value={a.purpose} onCommit={(v) => upd(a.id, (t) => { t.purpose = v; })} /></Field>
             <Field label="Lawful basis">
               <Select value={a.lawfulBasis} onValueChange={(v) => upd(a.id, (t) => { t.lawfulBasis = v as LawfulBasis; })}>
@@ -294,11 +366,17 @@ function ProcessingTab() {
               </Select>
             </Field>
             <Field label="Systems that carry it"><IdChips label={a.name} ids={a.systemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(a.id, (t) => { t.systemIds = ids; })} /></Field>
-          </CardContent>
-        </Card>
-      ))}
-      <ListMore f={f} noun="processing records" />
-    </div>
+
+        <Field label="Special categories (Art. 9)"><CommitInput label={`Special categories of ${a.name}`} placeholder="None, or e.g. health data in sick-leave notes" value={a.specialCategories ?? ""} onCommit={(v) => upd(a.id, (t) => { t.specialCategories = v; })} /></Field>
+        <Field label="Article 9 condition"><CommitInput label={`Article 9 condition of ${a.name}`} className={cn(!!a.specialCategories?.trim() && !a.art9Condition?.trim() && "border-warning")} placeholder="e.g. Art. 9(2)(b) employment law" value={a.art9Condition ?? ""} onCommit={(v) => upd(a.id, (t) => { t.art9Condition = v; })} /></Field>
+        <Field label="Transfer safeguard">
+          <Select value={a.transferSafeguard ?? "not-set"} onValueChange={(v) => upd(a.id, (t) => { t.transferSafeguard = v as TransferSafeguard; })}>
+            <SelectTrigger className={cn("h-8 text-xs", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "border-warning")} aria-label={`Transfer safeguard of ${a.name}`}><SelectValue /></SelectTrigger>
+            <SelectContent>{TRANSFER_SAFEGUARDS.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
+      </div>
+    </>
   );
 }
 
