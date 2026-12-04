@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 16:08 CET: what to do next after an import; registers find records by owner and status (601 tests)
+1. **After an import**, the confirmation shows up to three next steps read from the model as it is now (`src/domain/engine/after-import.ts`): import the other kind, elements with no owner or little lineage, terms with no owner, elements with no approved term, terms still in draft, then Review. The "Import terms" step switches the page in place.
+2. **Registers** search also matches the owner's role name, the words "no owner" and, for reports and documents, the status.
+
 ### 4 December, 15:50 CET: "What changed since a saved file", Quick search for Controls & KPIs and data flows (593 tests)
 1. **What changed** (`src/domain/engine/compare.ts`, `CompareCard`, on the Export page and in the ⋯ menu): choose a saved model file and see what was added, removed or changed since then (glossary terms, data elements, roles and people, processes, systems, issues, quality rules, AI rules, master data, reports, documents), with health, maturity and open findings before and after, and a CSV download. Read-only: nothing is opened or replaced. Records are matched by id, so a rename is one change.
 2. **Quick search** finds workflows, controls, KPIs and data flows/contracts and opens them filtered. Controls and KPIs tables got search and paging; the workflow named in `?q=` is selected.
