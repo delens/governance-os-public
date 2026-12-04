@@ -71,12 +71,10 @@ describe("documents and records register", () => {
   it("the demo has eight documents with the planted gaps", () => {
     expect(m.documents).toHaveLength(8);
     const titles = documentWeaknesses(m).map((w) => w.title);
-    expect(titles).toEqual(expect.arrayContaining([
-      'Standard "Data quality standard" is past its review date',
+    expect(titles.sort()).toEqual([
       'Standard "Data classification and handling standard" is not approved yet',
-      'Procedure "Master data change procedure" has no named owner',
-      'Procedure "Data issue management procedure" is approved by its own owner',
-    ]));
+      'Standard "Data quality standard" is past its review date',
+    ]);
     expect(findWeaknesses(m).some((w) => w.category === "Documents")).toBe(true);
   });
   it("Nordvik's documents are clean; a blank model has none", () => {

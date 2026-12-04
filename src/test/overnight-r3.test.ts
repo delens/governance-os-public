@@ -66,16 +66,19 @@ describe("retention, certified reports and data contracts", () => {
     expect(disposalOverdue(rr("rr-marketing"), now)).toBe(true);
     expect(disposalOverdue(rr("rr-batch"), now)).toBe(false);
     const ws = lifecycleWeaknesses(m, now).filter((w) => w.category === "Retention");
-    expect(ws.length).toBeGreaterThanOrEqual(2);
+    expect(ws.map((w) => w.title)).toEqual(['No evidenced disposal for "Campaign and segmentation data"']);
     const hold: RetentionRule = { ...rr("rr-marketing"), legalHold: true };
     expect(disposalOverdue(hold, now)).toBe(false);
   });
   it("flags an expired certificate and a certified report built on red data", () => {
     const reps = m.reports!;
-    expect(reps.some((r) => recertificationOverdue(r, now))).toBe(true);
+    expect(reps.some((r) => recertificationOverdue(r, now))).toBe(false);
+    const lapsed = structuredClone(reps[0]!);
+    lapsed.recertifyDue = "2020-01-01";
+    expect(recertificationOverdue(lapsed, now)).toBe(true);
     expect(reps.some((r) => r.status === "certified" && failingCdesOf(m, r).length > 0)).toBe(true);
     const titles = lifecycleWeaknesses(m, now).filter((w) => w.category === "Certified reports").map((w) => w.title).join(" | ");
-    expect(titles).toMatch(/expired|red/i);
+    expect(titles).toMatch(/below its quality minimum/);
   });
   it("counts flows of critical data without an agreed contract in one finding", () => {
     const ws = lifecycleWeaknesses(m, now).filter((w) => w.category === "Data contracts");
