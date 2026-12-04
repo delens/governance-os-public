@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Wand2 } from "lucide-react";
+import { Wand2, X } from "lucide-react";
 import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
 import { Badge } from "@/components/ui/badge";
 import type { Weakness } from "@/domain/types";
@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { findWeaknesses, healthScore, SEV_ORDER } from "@/domain/engine/validation";
+import { findingsForOwner, ownerFromParam, ownerOfFinding, ownerParam } from "@/domain/engine/owner-focus";
 import { SCENARIOS } from "@/domain/scenarios";
 import type { Severity } from "@/domain/types";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/validate")({
     { property: "og:title", content: "Review · Governance OS" },
     { property: "og:description", content: "Review the governance model: weaknesses, health score and fixes." },
   ] }),
+  validateSearch: (s: Record<string, unknown>): { owner?: string } => (typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}),
   component: Validate,
 });
 
@@ -34,7 +36,17 @@ function Validate() {
   const [cat, setCat] = useState<string | null>(null);
   const cats = [...new Set(ws.map((w) => w.category))];
   const chart = cats.map((c) => ({ category: c, ...Object.fromEntries(SEV_ORDER.map((s) => [s, ws.filter((w) => w.category === c && w.severity === s).length])) }));
-  const shown = cat ? ws.filter((w) => w.category === cat) : ws;
+  const { owner: ownerP } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const ownerId = ownerP !== undefined ? ownerFromParam(ownerP) : undefined;
+  const ownerName = ownerId === undefined ? "" : ownerId === null ? "No owner" : m.roles.find((r) => r.id === ownerId)?.name ?? ownerId;
+  const byOwner = ownerId === undefined ? ws : findingsForOwner(m, ownerId, ws);
+  const shown = cat ? byOwner.filter((w) => w.category === cat) : byOwner;
+  const ownerOf = (w: Weakness) => {
+    const o = ownerOfFinding(m, w);
+    if (o === undefined) return undefined;
+    return { param: ownerParam(o), name: o === null ? "No owner" : m.roles.find((r) => r.id === o)?.name ?? o };
+  };
   const fixable = ws.filter((w) => w.autoFix);
   const lastPerSc = SCENARIOS.map((s) => ({ s, r: [...m.runs].reverse().find((r) => r.scenarioId === s.id) }));
 
@@ -88,15 +100,21 @@ function Validate() {
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center gap-1.5 pb-2">
             <CardTitle className="mr-2 text-sm">Weaknesses ({shown.length})</CardTitle>
+            {ownerId !== undefined && (
+              <button type="button" data-testid="owner-filter" onClick={() => void navigate({ search: {}, replace: true })} aria-label={`Clear the owner filter: ${ownerName}`}
+                className="mr-1 inline-flex items-center gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20">
+                Owner: {ownerName} <X className="h-3 w-3" />
+              </button>
+            )}
             <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
             {cats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
           </CardHeader>
           <CardContent>
-            {shown.length === 0 ? <p className="text-sm text-muted-foreground">No weaknesses. The model passes all checks.</p>
+            {shown.length === 0 ? <p className="text-sm text-muted-foreground">{ownerId !== undefined ? `No open findings point at ${ownerName}.` : "No weaknesses. The model passes all checks."}</p>
               : SEV_ORDER.map((s) => {
                 const list = shown.filter((w) => w.severity === s);
                 if (!list.length) return null;
-                return <SeverityGroup key={`${s}-${cat ?? "all"}`} severity={s} list={list} />;
+                return <SeverityGroup key={`${s}-${cat ?? "all"}-${ownerP ?? ""}`} severity={s} list={list} ownerOf={ownerOf} />;
               })}
           </CardContent>
         </Card>
@@ -121,14 +139,14 @@ function Validate() {
 /** Rows shown per severity before "Show all"; keeps the page scannable. */
 const REVIEW_GROUP_PREVIEW = 5;
 
-function SeverityGroup({ severity, list }: { severity: Severity; list: Weakness[] }) {
+function SeverityGroup({ severity, list, ownerOf }: { severity: Severity; list: Weakness[]; ownerOf: (w: Weakness) => { param: string; name: string } | undefined }) {
   const [open, setOpen] = useState(false);
   const visible = open ? list : list.slice(0, REVIEW_GROUP_PREVIEW);
   const hidden = list.length - visible.length;
   return (
     <div className="mb-3">
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{severity} ({list.length})</div>
-      {visible.map((w) => <WeaknessRow key={w.id} w={w} />)}
+      {visible.map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} />)}
       {(hidden > 0 || open) && list.length > REVIEW_GROUP_PREVIEW && (
         <Button type="button" variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Show fewer" : `Show all ${list.length} ${severity}`}

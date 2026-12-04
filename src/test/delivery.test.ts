@@ -209,8 +209,8 @@ describe("saved models", () => {
   });
   it("keeps a status the person set on an item the demo has no evidence for, flagged as missing evidence", () => {
     const old = createSeed();
-    old.activityStatus["dq-a4"] = "done";
-    expect(effectiveActivity(old, "dq-a4")).toBe("done_unverified");
-    expect(old.activityStatus["dq-a4"]).toBe("done");
+    old.activityStatus["bigdata-a1"] = "done";
+    expect(effectiveActivity(old, "bigdata-a1")).toBe("done_unverified");
+    expect(old.activityStatus["bigdata-a1"]).toBe("done");
   });
 });
