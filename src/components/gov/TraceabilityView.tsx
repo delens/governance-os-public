@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleAlert, CircleCheck, CircleDashed } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/gov/help";
 import { cn } from "@/lib/utils";
-import { traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
+import { recallCallList, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
+import { recallCsv } from "@/domain/engine/audit";
+import { download } from "@/lib/gov-utils";
 import type { ModelState } from "@/domain/types";
 
 const STATUS: Record<TraceChain["status"], { label: string; tone: string; Icon: typeof CircleCheck }> = {
@@ -85,6 +88,7 @@ export function TraceabilityView({ m }: { m: ModelState }) {
           )}
         </CardContent>
       </Card>
+      {current.paths.length > 0 && <RecallDrill m={m} chain={current} />}
       <Card>
         <CardHeader className="pb-1"><CardTitle className="text-sm">Recall readiness by element</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
@@ -103,5 +107,42 @@ export function TraceabilityView({ m }: { m: ModelState }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Recall drill: pick a lot and a date and get the call list, in chain order, ready to hand out. */
+function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
+  const [lot, setLot] = useState("");
+  const [since, setSince] = useState("");
+  const rows = recallCallList(m, chain.cdeId, lot, since);
+  const risky = rows.filter((r) => r.risk).length;
+  const file = `recall-drill-${(lot.trim() || chain.cdeName).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
+  return (
+    <Card data-testid="recall-drill">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Recall drill</CardTitle>
+        <p className="text-xs text-muted-foreground">Practise a recall before you need one: name a lot and a date, and get the systems to query in order, who to call for each and what to ask.</p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="space-y-1 text-xs"><span className="block font-medium">Lot or batch</span>
+            <input value={lot} onChange={(e) => setLot(e.target.value)} placeholder="e.g. L-2026-1142" className="h-8 w-48 rounded-md border bg-background px-2 text-sm" aria-label="Lot or batch number" /></label>
+          <label className="space-y-1 text-xs"><span className="block font-medium">Produced or received since</span>
+            <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm" aria-label="Since date" /></label>
+          <Button size="sm" variant="outline" onClick={() => download(file, recallCsv(rows), "text/csv;charset=utf-8")}><Download className="h-4 w-4" />Download call list (CSV)</Button>
+        </div>
+        <p className="text-xs">{rows.length} systems to query{risky ? <>, <span className="font-medium text-destructive">{risky} with a known weak spot</span></> : ", none with a known weak spot"}.</p>
+        <ol className="space-y-2">
+          {rows.map((r) => (
+            <li key={r.systemId} className={cn("rounded-md border p-2 text-xs", r.risk && "border-destructive/40")}>
+              <div className="flex flex-wrap items-baseline gap-x-2"><span className="font-mono text-muted-foreground">{r.step}.</span><span className="font-medium">{r.system}</span><span className="text-muted-foreground">{r.layer}</span></div>
+              <div className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2"><span>Runs it: {r.custodian}</span><span>Answers for the data: {r.owner}</span></div>
+              <div className="mt-1">Ask: {r.question}</div>
+              {r.risk && <div className="mt-1 text-destructive">Watch out: {r.risk}</div>}
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }

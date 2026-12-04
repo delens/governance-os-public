@@ -1,12 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, MoreHorizontal, Presentation, Info, Layers } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, ChevronRight, MoreHorizontal, Presentation, Info, Layers } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useGov, useIsOwn } from "@/store/model";
 import { download } from "@/lib/gov-utils";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/cloud/session";
 import type { ModelState } from "@/domain/types";
@@ -47,6 +48,39 @@ const PLAN = [
 ] as const;
 
 type NavItem = { to: string; title: string; icon: typeof Lock };
+const HELP = [
+  { to: "/glossary", title: "Glossary", icon: BookOpen },
+  { to: "/about", title: "About", icon: Info },
+] as const;
+
+/**
+ * A menu group that folds away. Folded groups keep the menu short for a first visit; a group always opens when
+ * the current page is in it, and the reader's choice is remembered in this browser.
+ */
+function NavGroup({ label, items, path, defaultOpen }: { label: string; items: readonly NavItem[]; path: string; defaultOpen: boolean }) {
+  const key = `govos-nav-${label.toLowerCase()}`;
+  const active = items.some((f) => f.to === path);
+  const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    const saved = window.localStorage.getItem(key);
+    if (saved !== null) setOpen(saved === "1");
+  }, [key]);
+  const shown = open || active;
+  const toggle = () => { const v = !shown; setOpen(v); window.localStorage.setItem(key, v ? "1" : "0"); };
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel asChild>
+        <button type="button" onClick={toggle} aria-expanded={shown} className="flex w-full items-center justify-between hover:text-sidebar-foreground">
+          <span>{label}</span>
+          <span className="flex items-center gap-1 text-[10px] font-normal">{!shown && items.length}<ChevronRight className={cn("!h-3 !w-3 transition-transform", shown && "rotate-90")} /></span>
+        </button>
+      </SidebarGroupLabel>
+      <SidebarGroupContent className={cn(!shown && "hidden group-data-[collapsible=icon]:block")}><SidebarMenu>
+        {items.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+      </SidebarMenu></SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
 
 /** One menu entry; shows a Pro lock when the signed-in plan does not include the page. */
 function NavLink({ f, path }: { f: NavItem; path: string }) {
@@ -73,13 +107,8 @@ function AppSidebar() {
       <SidebarContent>
         <SidebarGroup><SidebarGroupContent><SidebarMenu>
           <SidebarMenuItem><SidebarMenuButton asChild isActive={path === "/overview"} tooltip="Start here: your progress and next step"><Link to="/overview"><Compass /><span>Start here</span></Link></SidebarMenuButton></SidebarMenuItem>
+          {STAND.map((f) => <NavLink key={f.to} f={f} path={path} />)}
         </SidebarMenu></SidebarGroupContent></SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Diagnose</SidebarGroupLabel>
-          <SidebarGroupContent><SidebarMenu>
-            {STAND.map((f) => <NavLink key={f.to} f={f} path={path} />)}
-          </SidebarMenu></SidebarGroupContent>
-        </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel>Design</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
@@ -92,25 +121,14 @@ function AppSidebar() {
             {DATA.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Usage</SidebarGroupLabel>
-          <SidebarGroupContent><SidebarMenu>
-            {USAGE.map((f) => <NavLink key={f.to} f={f} path={path} />)}
-          </SidebarMenu></SidebarGroupContent>
-        </SidebarGroup>
+        <NavGroup label="Usage" items={USAGE} path={path} defaultOpen={false} />
         <SidebarGroup>
           <SidebarGroupLabel>Plan</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
             {PLAN.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Help</SidebarGroupLabel>
-          <SidebarGroupContent><SidebarMenu>
-            <SidebarMenuItem><SidebarMenuButton asChild isActive={path === "/glossary"} tooltip="Glossary"><Link to="/glossary"><BookOpen /><span>Glossary</span></Link></SidebarMenuButton></SidebarMenuItem>
-            <SidebarMenuItem><SidebarMenuButton asChild isActive={path === "/about"} tooltip="About Governance OS"><Link to="/about"><Info /><span>About</span></Link></SidebarMenuButton></SidebarMenuItem>
-          </SidebarMenu></SidebarGroupContent>
-        </SidebarGroup>
+        <NavGroup label="Help" items={HELP} path={path} defaultOpen={false} />
       </SidebarContent>
     </Sidebar>
   );

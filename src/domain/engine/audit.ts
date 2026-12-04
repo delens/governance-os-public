@@ -127,3 +127,9 @@ export function changesMd(m: ModelState, now = Date.now()): string {
   const rows = shown.map((e) => `| ${e.at.slice(0, 10)} | ${e.area} | ${e.action} | ${e.label.replace(/\|/g, "/")} | ${(e.detail ?? "").replace(/\|/g, "/")} |`);
   return [head, "", "| Date | Area | Action | Item | Detail |", "| --- | --- | --- | --- | --- |", ...rows, ...(entries.length > shown.length ? ["", `…and ${entries.length - shown.length} earlier entries in the change log.`] : [])].join("\n");
 }
+
+/** A recall drill call list as CSV (same quoting and formula guard as the change log export). */
+export function recallCsv(rows: { step: number; system: string; layer: string; custodian: string; owner: string; question: string; risk: string }[]): string {
+  const head = ["Step", "System", "Layer", "Who runs it", "Who answers for the data", "Ask", "Watch out"];
+  return [head, ...rows.map((r) => [String(r.step), r.system, r.layer, r.custodian, r.owner, r.question, r.risk])].map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}

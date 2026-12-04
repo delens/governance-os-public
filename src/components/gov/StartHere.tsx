@@ -6,7 +6,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { PHASES, VALUE_LINE } from "@/domain/guide";
+import { PHASES } from "@/domain/guide";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { computeJourney } from "@/domain/engine/journey";
 import { companyLabel, officeLabel } from "@/domain/engine/helpers";
@@ -72,7 +72,7 @@ export function ModeChooser() {
           </span>
           <span className="col-span-2 grid grid-cols-2 items-center gap-2 border-t pt-2 sm:col-span-1 sm:flex sm:shrink-0 sm:border-0 sm:pt-0">
             <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
-            <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start my own"}</Button>
+            <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
             <Button size="sm" variant="ghost" className="col-span-2 h-10 text-xs sm:col-span-1 sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
           </span>
         </div>
@@ -194,8 +194,6 @@ export function StartHereBottom() {
 
   return (
     <section aria-label="Your checklist" className="space-y-4">
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{VALUE_LINE}</p>
-
       <div className="grid gap-3 md:grid-cols-3">
         {PHASES.map((p) => {
           const steps = j.steps.filter((s) => s.phase === p.id);
