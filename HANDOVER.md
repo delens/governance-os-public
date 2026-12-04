@@ -120,6 +120,14 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 23:55 CET: night rounds B5 and B6, read-first rules and a readable RACI (722 tests)
+1. **Quality rules, controls, measures**: business and technical rules, controls and KPIs read first (the facts and a "To complete" line) and edit in a side drawer, like the registers. Shared `components/gov/ReadFirst.tsx`; controls and KPIs use a one-line dense card.
+2. **Phones**: every paged list starts at 10 rows (`lib/paging.ts`, `stepFor`). Rules page 9,262 -> 4,662 px, controls 5,529 -> 2,432, KPIs 3,421 -> 2,158, glossary 6,987 -> 4,977, roles 4,694 -> 2,839, RACI 7,943 -> 5,693.
+3. **Glossary**: letter bar; the longer explanation folds under "More".
+4. **RACI table**: role names at 45 degrees instead of vertical; roles with no letter hidden behind a tick box.
+5. **Critical data ownership**: elements without an owner first, 20 per page.
+6. **Live**: Lighthouse phone 85 / desktop 100, accessibility 100, best practices 100 (legible 12 px labels on the read cards). Live e2e 14/14 after each round, zero console errors. Health unchanged (Halvard 38 / 50 / 7; Nordvik 100 / 0).
+
 ### 4 December, 23:15 CET: review round B4, Quality issues put what is due first (714 tests)
 1. **Quality issues**: the table lists open issues by deadline, breached first; closed issues fold away behind "Show N closed issues". An issue title is a button, so it opens from the keyboard.
 2. **Start here**: the health number says how it moved since the last closed period ("Up 3 since Q3 2026", or "No change").
