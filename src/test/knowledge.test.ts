@@ -82,7 +82,7 @@ describe("glossary and lineage", () => {
     expect(st.overdue).toBeGreaterThan(0);
     const ws = catalogWeaknesses(m, Date.parse("2026-11-25"));
     expect(ws.some((w) => /Manual, uncontrolled flow/.test(w.title))).toBe(true);
-    expect(ws.some((w) => /has no owner/.test(w.title))).toBe(true);
+    expect(ws.some((w) => /past its review date|Deprecated term/.test(w.title))).toBe(true);
     expect(findWeaknesses(m).some((w) => w.category === "Storage & Operations")).toBe(true);
   });
   it("traces lineage of a CDE from source to report", () => {

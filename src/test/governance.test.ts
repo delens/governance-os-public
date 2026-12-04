@@ -58,7 +58,8 @@ describe("DQ rule library", () => {
     const titles = findWeaknesses(m).map((w) => w.title);
     expect(cdesWithoutRule(m).length).toBeGreaterThan(0);
     expect(titles.some((t) => /CDEs have no DQ rule/.test(t))).toBe(true);
-    expect(titles).toContain('CDE "Customer Segment" has no data steward');
+    expect(titles).toContain('CDE "Customer Segment" has no accountable owner');
+    expect(titles.some((t) => /has no data steward/.test(t))).toBe(false);
     expect(toleranceFindings(m).filter((f) => f.kind === "loosened")).toHaveLength(1);
   });
   it("detects conflicting tolerances for one dimension", () => {
@@ -95,7 +96,7 @@ describe("data controls", () => {
     const fs = ownershipFindings(x);
     expect(ownershipFindings(m).some((f) => f.key.startsWith("owner-body|r-hodg"))).toBe(false);
     expect(fs.some((f) => f.key.startsWith("owner-body|r-hodg") && f.cdeIds.length === 2)).toBe(true);
-    expect(fs.some((f) => f.key.startsWith("steward-domain|r-fin-steward|Customer"))).toBe(true);
+    expect(fs.some((f) => f.key.startsWith("steward-domain|r-sales-steward|Customer"))).toBe(true);
   });
   it("bias screen flags a ratio below 0.8 and passes 0.92", () => {
     const [a, b] = m.aiDatasets.map(biasScreen);

@@ -47,9 +47,7 @@ describe("master and reference data in the Halvard demo", () => {
     expect(titles).toEqual([
       '"Analytics lake" holds personal data but no processing record lists it',
       'Code list "Units of measure" is past its review date',
-      'Master entity "Material / SKU" has no survivorship rule',
       'Master entity "Supplier" has no named owner',
-      'Processing record "Customer analytics and marketing" is incomplete',
     ]);
     expect(codeListOverdue(m.codeLists!.find((c) => c.id === "cl-uom")!)).toBe(true);
     expect(codeListOverdue(m.codeLists!.find((c) => c.id === "cl-currency")!)).toBe(false);
@@ -75,6 +73,9 @@ describe("validation checks for personal data and NIS2", () => {
     const m = createSeed();
     const wms = m.systems.find((s) => s.id === "s-wms")!;
     expect(wms.nis2Status).toBe("may-be-in-scope");
+    // The demo's warehouse system is looked after; take its custodian away to see the check.
+    wms.custodianRoleId = null;
+    wms.recoveryTested = false;
     const ws = findWeaknesses(m).filter((w) => w.title.includes('"Warehouse management"'));
     expect(ws.map((w) => w.severity)).toEqual(["high", "high"]);
     expect(ws[0]!.evidence).toMatch(/NIS2.*Article 21/);

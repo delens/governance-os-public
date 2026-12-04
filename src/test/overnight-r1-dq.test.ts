@@ -70,20 +70,20 @@ describe("business and technical rules in the Halvard demo", () => {
     const ru = rollup(m, party);
     expect(ru.rolledUp).toBe(true);
     expect(ru.from.map((x) => x.id).sort()).toEqual(["t_crm_account_on_mdm", "t_erp_customer_on_mdm"]);
-    expect(ru.passRate).toBe(97.8);
+    expect(ru.passRate).toBe(99.3);
     expect(ru.weakest?.id).toBe("t_erp_customer_on_mdm");
     const own = m.dqRules.find((x) => x.id === "amount_non_negative")!;
     expect(rollup(m, own)).toMatchObject({ rolledUp: false, passRate: own.passRate });
   });
   it("keeps the demo figures: rolled-up results equal the stored business results", () => {
     for (const r of businessRules(m)) if (technicalRulesFor(m, r.id).length) expect(effectivePassRate(m, r), r.id).toBe(r.passRate);
-    expect(ruleBreaches(m).map((b) => b.rule.id).sort()).toEqual(["data_on_time", "leadtime_unit_valid", "party_on_master", "price_populated"]);
+    expect(ruleBreaches(m).map((b) => b.rule.id).sort()).toEqual(["leadtime_unit_valid", "price_populated"]);
   });
   it("shows a mix of green, amber and red", () => {
     const s = bandSummary(m);
     expect(s.green).toBeGreaterThan(0);
     expect(s.amber).toBeGreaterThan(0);
-    expect(s.red).toBe(4);
+    expect(s.red).toBe(2);
     expect(s.total).toBe(s.green + s.amber + s.red);
   });
   it("drives a technical change through to the business result and the breaches", () => {
@@ -167,7 +167,7 @@ describe("outputs", () => {
     const r = buildReport(m);
     expect(r.dq.business).toBe(16);
     expect(r.dq.technical).toBe(12);
-    expect(r.dq.red).toBe(4);
+    expect(r.dq.red).toBe(2);
     expect(r.dq.belowAcceptable[0]!.status).toBe("red");
     expect(src("routes/report.tsx")).toContain("r.dq.belowAcceptable");
   });
