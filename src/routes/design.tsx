@@ -26,7 +26,8 @@ import { usePaged } from "@/lib/paging";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/raci";
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
-import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
+import { removeRoleFrom, roleItems, roleItemsCsv, roleReferences, type RoleItem, type RoleReference } from "@/domain/engine/roles";
+import { download } from "@/lib/gov-utils";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
@@ -301,6 +302,37 @@ function BodySheet({ bodyId, onClose }: { bodyId: string | null; onClose: () => 
 
 /* ---------- Role edit sheet ---------- */
 
+/** "My items": everything this role is named on, grouped by type, each one a link. */
+function RoleItems({ m, roleId, onClose }: { m: ModelState; roleId: string; onClose: () => void }) {
+  const items = roleItems(m, roleId);
+  const groups = new Map<string, RoleItem[]>();
+  for (const i of items) groups.set(i.kind, [...(groups.get(i.kind) ?? []), i]);
+  const role = getRole(m, roleId);
+  return (
+    <div className="space-y-2 border-t pt-3" data-testid="role-items">
+      <div className="flex items-center justify-between gap-2">
+        <Label>What this role answers for ({items.length})</Label>
+        {items.length > 0 && <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" data-testid="role-items-csv"
+          onClick={() => download(`${(role?.name ?? "role").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-items.csv`, roleItemsCsv(items), "text/csv;charset=utf-8")}>Download list</Button>}
+      </div>
+      {items.length === 0 && <p className="text-xs text-muted-foreground">Nothing yet. Name this role as owner or steward on a term, data element, control or register to see it here.</p>}
+      {[...groups.entries()].map(([kind, list]) => (
+        <div key={kind} className="text-xs">
+          <div className="font-medium">{kind} <span className="font-normal text-muted-foreground">({list.length})</span></div>
+          <ul className="mt-0.5 space-y-0.5">
+            {list.slice(0, 4).map((i, k) => (
+              <li key={k} className="truncate">
+                {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} onClick={onClose} className="text-primary underline-offset-2 hover:underline">{i.label}</Link> : i.label}
+              </li>
+            ))}
+            {list.length > 4 && <li className="text-muted-foreground">and {list.length - 4} more</li>}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
@@ -308,7 +340,7 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
   const upd = (fn: (r: Role) => void) => edit((x) => { const t = x.roles.find((y) => y.id === roleId); if (t) fn(t); });
   return (
     <Sheet open={!!r} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-[400px] sm:max-w-[400px]">
+      <SheetContent className="w-[400px] overflow-y-auto sm:max-w-[400px]">
         {r && (
           <>
             <SheetHeader><SheetTitle>{r.name}</SheetTitle><SheetDescription>{m.bodies.find((b) => b.id === r.bodyId)?.name}</SheetDescription></SheetHeader>
@@ -335,6 +367,7 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
               <div className="space-y-1.5"><Label>Backup role</Label>
                 <RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => upd((t) => { if (v && v !== t.id) t.backupRoleId = v; else delete t.backupRoleId; })} />
               </div>
+              <RoleItems m={m} roleId={r.id} onClose={onClose} />
             </div>
           </>
         )}

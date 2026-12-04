@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { FileDown, GitCompare } from "lucide-react";
+import { ClipboardCopy, FileDown, GitCompare } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { compareModels, diffCsv, type GroupDiff, type ModelDiff } from "@/domain/engine/compare";
+import { compareModels, diffCsv, diffDigest, type GroupDiff, type ModelDiff } from "@/domain/engine/compare";
 import { parseModelFile } from "@/domain/engine/model-file";
 import { download } from "@/lib/gov-utils";
 import { useModel } from "@/store/model";
@@ -56,6 +57,11 @@ export function CompareCard() {
         <input ref={file} type="file" accept="application/json,.json" className="hidden" data-testid="compare-file" onChange={(e) => void onFile(e.target.files?.[0])} />
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => file.current?.click()}><GitCompare className="h-4 w-4" />Choose a saved file to compare</Button>
+          {diff && <Button variant="ghost" size="sm" data-testid="compare-copy" onClick={() => { void (async () => {
+            const text = diffDigest(diff, name || undefined);
+            try { await navigator.clipboard.writeText(text); toast.success("Summary copied"); }
+            catch { download("governance-os-what-changed-summary.txt", text, "text/plain;charset=utf-8"); toast.message("Could not copy, so the summary was downloaded"); }
+          })(); }}><ClipboardCopy className="h-4 w-4" />Copy a short summary</Button>}
           {diff && diff.total > 0 && <Button variant="ghost" size="sm" onClick={() => download("governance-os-what-changed.csv", diffCsv(diff), "text/csv")}><FileDown className="h-4 w-4" />Download as CSV</Button>}
         </div>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}

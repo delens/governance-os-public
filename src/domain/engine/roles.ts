@@ -1,3 +1,4 @@
+import { csvCell } from "./audit";
 import type { ModelState } from "../types";
 
 export interface RoleReference {
@@ -47,4 +48,45 @@ export function removeRoleFrom(m: ModelState, id: string): void {
   (m.aiRules ?? []).forEach((a) => { if (a.ownerRoleId === id) a.ownerRoleId = null; });
   m.dqIssues.forEach((i) => { if (i.ownerRoleId === id) i.ownerRoleId = null; });
   m.workflows.forEach((w) => w.steps.forEach((s) => { if (s.escalationRoleId === id) { delete s.escalationRoleId; delete s.escalateAfterHours; } }));
+}
+
+/** One thing a role answers for, with where to open it. */
+export interface RoleItem { kind: string; label: string; to?: string; search?: Record<string, string> }
+
+const NAME_LINKS: Record<string, { to: string; tab?: string }> = {
+  "Control": { to: "/configure", tab: "controls" },
+  "Critical data element": { to: "/design", tab: "model" },
+  "Glossary term": { to: "/catalog", tab: "glossary" },
+  "System": { to: "/catalog", tab: "systems" },
+  "Master data entity": { to: "/registers", tab: "master" },
+  "Code list": { to: "/registers", tab: "reference" },
+  "Processing record": { to: "/registers", tab: "processing" },
+  "Retention rule": { to: "/registers", tab: "retention" },
+  "Report": { to: "/registers", tab: "reports" },
+};
+const PAGE_LINKS: Record<string, { to: string; tab?: string }> = {
+  "Workflow step": { to: "/configure", tab: "workflows" },
+  "Workflow escalation": { to: "/configure", tab: "workflows" },
+  "Decision right": { to: "/design", tab: "rights" },
+  "AI dataset": { to: "/ai-rules" },
+  "AI data rule": { to: "/ai-rules" },
+  "Ethics review": { to: "/protect" },
+  "Quality issue": { to: "/dq-issues" },
+  "Data contract": { to: "/registers", tab: "contracts" },
+};
+
+/** Everything a role is named on (as owner, steward, custodian or reviewer), each with a link to open it. "My items" for a role. */
+export function roleItems(m: ModelState, id: string): RoleItem[] {
+  return roleReferences(m, id).map((r) => {
+    const byName = NAME_LINKS[r.kind];
+    if (byName) return { ...r, to: byName.to, search: { ...(byName.tab ? { tab: byName.tab } : {}), q: r.label.slice(0, 80) } };
+    const page = PAGE_LINKS[r.kind];
+    if (page) return { ...r, to: page.to, ...(page.tab ? { search: { tab: page.tab } } : {}) };
+    return { ...r };
+  });
+}
+
+/** The items as a spreadsheet: type, item. */
+export function roleItemsCsv(items: RoleItem[]): string {
+  return "\uFEFF" + [["Type", "Item"], ...items.map((i) => [i.kind, i.label])].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

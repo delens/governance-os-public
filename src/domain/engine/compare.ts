@@ -90,3 +90,27 @@ export function diffCsv(d: ModelDiff): string {
   }
   return rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
 }
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A short plain-text summary of the differences for a committee note or an email: the headline,
+ * the three numbers, then one line per area that changed with up to three examples.
+ */
+export function diffDigest(d: ModelDiff, fileName = "the saved file"): string {
+  const h = (v: number | null) => (v === null ? "not scored" : String(v));
+  const lines = [
+    d.total === 0
+      ? `Since ${fileName} (version ${d.before.version}) nothing has changed in the records compared (now version ${d.now.version}).`
+      : `Since ${fileName} (version ${d.before.version}) there ${d.total === 1 ? "is" : "are"} ${plural(d.total, "difference")} (now version ${d.now.version}).`,
+    `Model health ${h(d.before.health)} to ${h(d.now.health)}, maturity ${d.before.maturity} to ${d.now.maturity}, open findings ${d.before.findings} to ${d.now.findings}.`,
+  ];
+  for (const g of d.groups) {
+    const n = g.added.length + g.removed.length + g.changed.length;
+    if (!n) continue;
+    const parts = [g.added.length && `${g.added.length} added`, g.removed.length && `${g.removed.length} removed`, g.changed.length && `${g.changed.length} changed`].filter(Boolean).join(", ");
+    const examples = [...g.added.map((x) => `+ ${x}`), ...g.removed.map((x) => `- ${x}`), ...g.changed.map((c) => `${c.name}: ${c.what.join("; ")}`)].slice(0, 3);
+    lines.push(`${g.label}: ${parts}. ${examples.join(" | ")}${n > 3 ? ` | and ${n - 3} more` : ""}`);
+  }
+  return lines.join("\n");
+}

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { nextAfterImport } from "@/domain/engine/after-import";
+import { RegisterImportCard } from "@/components/gov/RegisterImportCard";
 import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
 import { toast } from "sonner";
@@ -170,6 +171,7 @@ function ImportPage() {
           </CardContent>
         </Card>
       )}
+      <RegisterImportCard />
     </div>
   );
 }

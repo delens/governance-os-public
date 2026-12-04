@@ -1,0 +1,71 @@
+import { Link } from "@tanstack/react-router";
+import { useMemo, useRef, useState } from "react";
+import { FileDown, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { applyRegister, previewRegister, REGISTER_KINDS, REGISTER_TEMPLATES, type RegisterKind } from "@/domain/engine/register-import";
+import { download } from "@/lib/gov-utils";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+
+/** Add rows to a Registers list from a spreadsheet. Accepts the files the register exports write. */
+export function RegisterImportCard() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [kind, setKind] = useState<RegisterKind>("documents");
+  const [text, setText] = useState("");
+  const [done, setDone] = useState<{ n: number; kind: RegisterKind } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const k = REGISTER_KINDS.find((x) => x.id === kind)!;
+  const preview = useMemo(() => (text.trim() ? previewRegister(m, kind, text) : null), [m, kind, text]);
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setText(await f.text()); setDone(null);
+    if (file.current) file.current.value = "";
+  };
+  const apply = () => {
+    if (!preview || !preview.items.length) return;
+    const n = preview.items.length;
+    edit((x) => { applyRegister(x, preview); });
+    setDone({ n, kind }); setText("");
+    toast.success(`${n} ${n === 1 ? "row" : "rows"} added to ${k.label.toLowerCase()}`);
+  };
+  return (
+    <Card data-testid="regimport-card" id="registers">
+      <CardHeader className="pb-2"><CardTitle className="text-sm">Registers: add rows to a list</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-xs text-muted-foreground">Use the file a register's “Download spreadsheet” button wrote, or the template. Existing names are skipped, and an owner, system or data element that is not in the model is left empty with a note.</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which register">
+          {REGISTER_KINDS.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={kind === x.id} data-testid={`regimport-kind-${x.id}`} onClick={() => { setKind(x.id); setDone(null); }}
+              className={cn("rounded-md border px-3 py-1.5 text-sm", kind === x.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{x.label}</button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => download(`governance-os-${k.tab}-template.csv`, "\uFEFF" + REGISTER_TEMPLATES[kind], "text/csv;charset=utf-8")}><FileDown className="h-4 w-4" />Download a template</Button>
+          <input ref={file} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" className="hidden" data-testid="regimport-file" onChange={(e) => void onFile(e.target.files?.[0])} />
+          <Button size="sm" variant="outline" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose CSV file</Button>
+        </div>
+        <Textarea aria-label="Register table to import" data-testid="regimport-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={5} className="font-mono text-xs" placeholder={`Paste the table here (header row included).\n\n${REGISTER_TEMPLATES[kind]}`} />
+        {preview && (
+          <div className="space-y-2" data-testid="regimport-preview">
+            <p data-testid="regimport-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, {preview.warnings.length} {preview.warnings.length === 1 ? "note" : "notes"}</> : null}.
+              {preview.columns.length > 0 && <span className="text-muted-foreground"> Columns used: {preview.columns.join(", ")}.</span>}</p>
+            {(preview.skipped.length > 0 || preview.warnings.length > 0) && (
+              <ul className="max-h-40 space-y-0.5 overflow-auto text-xs" data-testid="regimport-notes">
+                {preview.skipped.map((s, i) => <li key={`s${i}`} className="text-destructive">Row {s.row}: skipped. {s.reason}</li>)}
+                {preview.warnings.map((w, i) => <li key={`w${i}`} className="text-muted-foreground">Row {w.row}: {w.message}</li>)}
+              </ul>
+            )}
+            <Button data-testid="regimport-apply" disabled={!preview.items.length} onClick={apply}>Add {preview.items.length} {preview.items.length === 1 ? "row" : "rows"} to {k.label.toLowerCase()}</Button>
+          </div>
+        )}
+        {done && (
+          <p data-testid="regimport-done">Added {done.n} {done.n === 1 ? "row" : "rows"}. <Link to="/registers" search={{ tab: REGISTER_KINDS.find((x) => x.id === done.kind)!.tab }} className="font-medium text-primary underline-offset-2 hover:underline">Open the register →</Link></p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
