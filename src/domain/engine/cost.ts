@@ -83,18 +83,21 @@ export interface OwnerExposure { ownerRoleId: string | null; owner: string; cost
  * Exposure per accountable owner: an issue's owner (or its CDE's owner), a rule's owner (or its first CDE's owner).
  * Items without any owner are grouped as "No owner".
  */
-export function exposureByOwner(m: ModelState, e: Exposure = dqExposure(m)): OwnerExposure[] {
+/** Who answers for one cost item: the issue's owner (or its CDE's owner), the rule's owner (or its first CDE's owner). */
+export function exposureOwnerOf(m: ModelState, it: ExposureItem): string | null {
   const cdeOwner = (id: string | undefined) => (id ? m.cdes.find((c) => c.id === id)?.ownerRoleId ?? null : null);
+  if (it.kind === "issue") {
+    const i = m.dqIssues.find((x) => x.id === it.id);
+    return i?.ownerRoleId ?? cdeOwner(i?.cdeId);
+  }
+  const r = m.dqRules.find((x) => x.id === it.id);
+  return r?.ownerRoleId ?? cdeOwner(r?.links[0]?.cdeId);
+}
+
+export function exposureByOwner(m: ModelState, e: Exposure = dqExposure(m)): OwnerExposure[] {
   const owners = new Map<string | null, { cost: number; count: number }>();
   for (const it of e.items) {
-    let owner: string | null;
-    if (it.kind === "issue") {
-      const i = m.dqIssues.find((x) => x.id === it.id);
-      owner = i?.ownerRoleId ?? cdeOwner(i?.cdeId);
-    } else {
-      const r = m.dqRules.find((x) => x.id === it.id);
-      owner = r?.ownerRoleId ?? cdeOwner(r?.links[0]?.cdeId);
-    }
+    const owner = exposureOwnerOf(m, it);
     const o = owners.get(owner) ?? { cost: 0, count: 0 };
     owners.set(owner, { cost: o.cost + it.cost, count: o.count + 1 });
   }

@@ -1,4 +1,5 @@
-import type { DataFlow, DataSystem, ModelState, Weakness } from "../types";
+import type { AuditEntry, DataFlow, DataSystem, ModelState, Weakness } from "../types";
+import { newId } from "./ids";
 
 /** CDEs a recall depends on: batch or lot numbers, serial numbers, material or SKU numbers. */
 export const TRACE_PATTERN = /\b(batch|lot|serial|material|sku)\b/i;
@@ -130,4 +131,33 @@ export function recallCallList(m: ModelState, cdeId: string, lot: string, since:
         : `Which records for ${lotText}${sinceText} passed through, and what did they become (split, merged, relabelled)?`;
     return { step: i + 1, systemId: id, system: s?.name ?? id, layer, custodian: who(m, s?.custodianRoleId), owner: who(m, cde?.ownerRoleId), question, risk: risks.join("; ") };
   });
+}
+
+/** Change-log area for recorded recall drills, so the evidence sits next to every other change. */
+export const DRILL_AREA = "Recall drills";
+
+/** A change-log entry recording that a recall drill was run: which element, which lot, how many systems and weak spots. */
+export function recallDrillEntry(m: ModelState, cdeId: string, lot: string, since: string, at = new Date().toISOString()): AuditEntry {
+  const rows = recallCallList(m, cdeId, lot, since);
+  const weak = rows.filter((r) => r.risk);
+  const name = m.cdes.find((c) => c.id === cdeId)?.name ?? cdeId;
+  const parts = [
+    since ? `since ${since}` : "",
+    `${rows.length} ${rows.length === 1 ? "system" : "systems"} to query`,
+    weak.length ? `${weak.length} weak ${weak.length === 1 ? "spot" : "spots"}: ${weak.map((r) => r.system).join(", ")}` : "no weak spot",
+  ].filter(Boolean);
+  return { id: newId("aud"), at, version: m.version, kind: "change", area: DRILL_AREA, action: "added", label: `${name}${lot.trim() ? ` · lot ${lot.trim()}` : ""}`, detail: parts.join(" · ") };
+}
+
+/** Recorded drills, newest first. */
+export const recallDrills = (m: ModelState): AuditEntry[] => (m.auditLog ?? []).filter((e) => e.area === DRILL_AREA).slice().reverse();
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** One line for the report and the blueprint: the last drill, or that none is on record. */
+export function recallDrillLine(m: ModelState): string {
+  const last = recallDrills(m)[0];
+  if (!last) return "no recall drill recorded yet";
+  const weak = /(\d+) weak spots?/.exec(last.detail ?? "")?.[1];
+  return `last recall drill ${day(last.at)}: ${last.label}, ${weak ? `${weak} weak ${weak === "1" ? "spot" : "spots"}` : "no weak spot"}`;
 }
