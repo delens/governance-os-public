@@ -372,7 +372,7 @@ function OwnerFocusPanel({ ownerRoleId, onClose }: { ownerRoleId: string | null;
         <List title="Cost items" empty="No costed items.">{f.costItems.map((i) => (
           <li key={i.kind + i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0">{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
         ))}</List>
-        <List title="Open issues" empty="No open issues." more={<Link to="/dq-issues" search={{ owner: ownerParam(f.ownerRoleId) }} data-testid="owner-issues-link" className="text-xs underline-offset-2 hover:underline">See these on Quality →</Link>}>{f.issues.map((i) => (
+        <List title="Open issues" empty="No open issues." more={<Link to="/dq-issues" search={{ owner: ownerParam(f.ownerRoleId), open: true }} data-testid="owner-issues-link" className="text-xs underline-offset-2 hover:underline">See these on Quality →</Link>}>{f.issues.map((i) => (
           <li key={i.id}><span className="font-mono text-muted-foreground">{i.id}</span> {i.title} <span className="text-muted-foreground">· {i.stage}</span></li>
         ))}</List>
         <List title={none ? "Critical data with no owner" : "Critical data they own"} empty={none ? "Every critical data element has an owner." : "None."} more={<Link to="/catalog" className="text-xs underline-offset-2 hover:underline">Catalogue →</Link>}>{f.cdes.map((c) => (

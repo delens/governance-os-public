@@ -28,7 +28,11 @@ import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 
 export const Route = createFileRoute("/dq-issues")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string } => ({ ...tabSearch(s), ...(typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}) }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true } => ({
+    ...tabSearch(s),
+    ...(typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}),
+    ...(s["open"] === true || s["open"] === "true" || s["open"] === "1" || s["open"] === 1 ? { open: true as const } : {}),
+  }),
   head: () => ({ meta: [
     { title: "Quality · Governance OS" },
     { name: "description", content: "Track data quality issues on critical data elements through their lifecycle and SLAs." },
@@ -53,7 +57,8 @@ const ownerOf = (m: ModelState, i: DQIssue) => issueOwnerOf(m, i);
 
 function DqIssues() {
   const m = useModel();
-  const { tab, owner: ownerP } = Route.useSearch();
+  const { tab, owner: ownerP, open: openP } = Route.useSearch();
+  const openOnly = openP === true;
   const ownerId = ownerP !== undefined ? ownerFromParam(ownerP) : undefined;
   const ownerName = ownerId === undefined ? "" : ownerId === null ? "No owner" : m.roles.find((r) => r.id === ownerId)?.name ?? ownerId;
   const navigate = Route.useNavigate();
@@ -61,7 +66,7 @@ function DqIssues() {
   const [open, setOpen] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [sev, setSev] = useState<"all" | Severity>("all");
-  const issues = useMemo(() => m.dqIssues.filter((i) => (sev === "all" || i.severity === sev) && (ownerId === undefined || ownerOf(m, i) === ownerId)), [m, sev, ownerId]);
+  const issues = useMemo(() => m.dqIssues.filter((i) => (sev === "all" || i.severity === sev) && (ownerId === undefined || ownerOf(m, i) === ownerId) && (!openOnly || i.stage !== "Closed")), [m, sev, ownerId, openOnly]);
   const unowned = m.dqIssues.filter((i) => i.stage !== "Closed" && !ownerOf(m, i)).length;
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
@@ -79,14 +84,19 @@ function DqIssues() {
         <Badge variant="outline">{openCount} open</Badge>
         <Badge variant={breached ? "destructive" : "outline"}>{breached} SLA breached</Badge>
         {unowned > 0 && ownerId === undefined
-          ? <Link to="/dq-issues" search={{ owner: "none" }} data-testid="unowned-issues-link" className={cn(badgeVariants({ variant: "outline" }), "border-destructive/40 text-destructive hover:bg-destructive/10")}>{unowned} without owner →</Link>
+          ? <Link to="/dq-issues" search={{ owner: "none", open: true }} data-testid="unowned-issues-link" className={cn(badgeVariants({ variant: "outline" }), "border-destructive/40 text-destructive hover:bg-destructive/10")}>{unowned} without owner →</Link>
           : <Badge variant="outline">{unowned} without owner</Badge>}
         {ownerId !== undefined && (
-          <button type="button" data-testid="issue-owner-filter" onClick={() => void navigate({ search: tab ? { tab } : {}, replace: true })} aria-label={`Clear the owner filter: ${ownerName}`}
+          <button type="button" data-testid="issue-owner-filter" onClick={() => void navigate({ search: { ...(tab ? { tab } : {}), ...(openOnly ? { open: true as const } : {}) }, replace: true })} aria-label={`Clear the owner filter: ${ownerName}`}
             className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/20">
             Owner: {ownerName} <X className="h-3 w-3" />
           </button>
         )}
+        <button type="button" data-testid="open-only" aria-pressed={openOnly}
+          onClick={() => void navigate({ search: { ...(tab ? { tab } : {}), ...(ownerP ? { owner: ownerP } : {}), ...(openOnly ? {} : { open: true as const }) }, replace: true })}
+          className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium", openOnly ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted")}>
+          Open only
+        </button>
         <div className="ml-auto flex items-center gap-2"><span className="text-xs text-muted-foreground">Severity</span>
           <Select value={sev} onValueChange={(v) => setSev(v as typeof sev)}>
             <SelectTrigger className="h-8 w-32 text-xs" aria-label="Filter by severity"><SelectValue /></SelectTrigger>
@@ -94,7 +104,7 @@ function DqIssues() {
           </Select>
         </div>
       </div>
-      <Tabs value={tab === "board" || tab === "scorecard" ? tab : "table"} onValueChange={(v) => void navigate({ search: ownerP ? { tab: v, owner: ownerP } : { tab: v }, replace: true })}>
+      <Tabs value={tab === "board" || tab === "scorecard" ? tab : "table"} onValueChange={(v) => void navigate({ search: { tab: v, ...(ownerP ? { owner: ownerP } : {}), ...(openOnly ? { open: true as const } : {}) }, replace: true })}>
         <TabsList><TabsTrigger value="table">Table</TabsTrigger><TabsTrigger value="board">Kanban</TabsTrigger><TabsTrigger value="scorecard">Scorecard</TabsTrigger></TabsList>
         <TabsContent value="scorecard"><DqScorecard m={m} /></TabsContent>
         <TabsContent value="table">

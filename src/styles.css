@@ -194,5 +194,13 @@
   table { break-inside: avoid; }
   tr { break-inside: avoid; }
   .report-section > h2 { break-after: avoid; }
+  /* A section may start on the same page as the previous one; keep its heading with what follows. */
+  .report-section > p, .report-section h3 { break-after: avoid; }
+  thead { display: table-header-group; }
+  /* White paper: no tinted app background behind the printed page. */
+  main, .report { background: white !important; }
+  @page {
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #666; }
+  }
   .report-section table { break-inside: auto; }
 }
