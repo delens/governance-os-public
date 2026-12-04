@@ -120,6 +120,13 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 15:40 CET: search on lineage, registers and quality rules; Quick search covers registers; filled import sample (581 tests)
+1. **Registers**: a search box and "Show 20 more" on all seven card lists (master data, code lists, processing, retention, reports, data contracts, documents). `src/lib/filtered-list.ts`, `ListControls`.
+2. **Catalogue lineage**: "Find a data element" narrows the picker (first 100 matches, the selected one always kept).
+3. **Quality rules** (Controls & KPIs): search box; a name that is only a technical rule opens the technical list.
+4. **Quick search** also finds master data, code lists, processing records, retention rules, reports, documents and quality rules, and opens that register or tab filtered to the name.
+5. **Import**: "Download a filled sample" and "Try it with the sample" for terms and data elements. Owners use the starter role names, so every row matches on a new model.
+
 ### 4 December, 15:30 CET: search on the Operating model lists, Quick search opens the exact record, lazy search dialog (571 tests)
 1. **Operating model search**: data element ownership gets a search box and a "Without an owner (N)" switch; Roles and RACI processes get search boxes. The boxes show above 6 rows, or whenever the address carries `?q=`.
 2. **Quick search deep links** (`src/lib/url-query.ts`): a data element opens the ownership table filtered to it; a role or process opens its filtered list; an issue opens (`/dq-issues?issue=ID`); an AI rule opens its editor (`/ai-rules?rule=ID`). Closing clears the id from the address.
