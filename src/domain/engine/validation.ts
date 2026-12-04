@@ -212,13 +212,23 @@ export function applyAutoFix(m: ModelState, f: AutoFix): ModelState {
   return n;
 }
 
-/** Applies every available auto-fix repeatedly until none remain (max 60 iterations). Pure. */
-export function applyAllAutoFixes(m: ModelState, max = 60): ModelState {
+/**
+ * Applies every available auto-fix, round after round: each round applies all the fixes found, then looks again
+ * (a fix can open the next one). Stops when no fix is left or a round did not reduce the findings, so there is no
+ * fixed cap on how many fixes it can apply (300 imported items need 300+). `maxRounds` is only a safety net. Pure.
+ */
+export function applyAllAutoFixes(m: ModelState, maxRounds = 25): ModelState {
   let cur = m;
-  for (let i = 0; i < max; i++) {
-    const f = findWeaknesses(cur).find((w) => w.autoFix)?.autoFix;
-    if (!f) break;
-    cur = applyAutoFix(cur, f);
+  let count = findWeaknesses(cur);
+  for (let round = 0; round < maxRounds; round++) {
+    const fixes = count.map((w) => w.autoFix).filter((f): f is NonNullable<typeof f> => !!f);
+    if (!fixes.length) break;
+    let next = cur;
+    for (const f of fixes) next = applyAutoFix(next, f);
+    const after = findWeaknesses(next);
+    if (after.length >= count.length) break;
+    cur = next;
+    count = after;
   }
   return cur;
 }

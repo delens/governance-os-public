@@ -3,6 +3,8 @@ import { Fragment, useMemo, useState } from "react";
 import { aiRulesForCde } from "@/domain/engine/ai-rules";
 import { ArrowRight, ChevronDown, Plus, Search, Trash2 } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
+import { ShowMore } from "@/components/gov/paging";
+import { usePaged } from "@/lib/paging";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +77,7 @@ function Glossary() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const rows = m.terms.filter((t) => (status === "all" || t.status === status) && (t.name + " " + t.definition + " " + t.synonyms.join(" ")).toLowerCase().includes(q.toLowerCase()));
+  const paged = usePaged(rows, `${q}|${status}`);
   const sel = m.terms.find((t) => t.id === open);
   const role = (id: string | null) => m.roles.find((r) => r.id === id)?.name;
   const move = (t: GlossaryTerm, to: TermStatus, note: string) => edit((x) => {
@@ -100,7 +103,7 @@ function Glossary() {
           action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add your first term</Button>} hint="Start with the words people argue about most." />
       ) : rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No terms match. Clear the filters or add a new term.</div> : (
         <Table><TableHeader><TableRow><TableHead>Term</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead></TableRow></TableHeader>
-          <TableBody>{rows.map((t) => (
+          <TableBody>{paged.shown.map((t) => (
             <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
               <TableCell><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
               <TableCell><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-[10px] font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
@@ -108,6 +111,7 @@ function Glossary() {
             </TableRow>
           ))}</TableBody></Table>
       )}
+      <ShowMore paged={paged} noun="terms" />
       <Sheet open={!!sel} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           {sel && (() => {
@@ -283,6 +287,7 @@ function Systems() {
   const [q, setQ] = useState("");
   const [openRow, setOpenRow] = useState<string | null>(null);
   const rows = m.systems.filter((s) => (s.name + " " + s.tech + " " + s.layer).toLowerCase().includes(q.toLowerCase()));
+  const paged = usePaged(rows, q);
   const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };
   if (m.systems.length === 0) return (
     <EmptyState title="No systems yet" body="List the applications, platforms and reports that hold your data. Then you can map how critical data moves between them and check that backups are tested."
@@ -295,7 +300,7 @@ function Systems() {
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
       {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : (
       <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Owner</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
-        <TableBody>{rows.map((s) => {
+        <TableBody>{paged.shown.map((s) => {
           const flags = systemFlags(s);
           const isOpen = openRow === s.id;
           return (<Fragment key={s.id}>
@@ -325,6 +330,7 @@ function Systems() {
           )}
           </Fragment>);
         })}</TableBody></Table>)}
+        <ShowMore paged={paged} noun="systems" />
         <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 applies to organisations, not single systems: mark the systems that support the services that bring you into scope. This is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
       </CardContent>
       <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>

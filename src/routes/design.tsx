@@ -16,6 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
+import { ShowMore } from "@/components/gov/paging";
+import { usePaged } from "@/lib/paging";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/raci";
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
@@ -105,6 +107,7 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
 
 function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
+  const cdePaged = usePaged(m.cdes);
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
@@ -187,7 +190,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
           <Table>
             <TableHeader><TableRow><TableHead>CDE</TableHead><TableHead>Domain</TableHead><TableHead>Reports</TableHead><TableHead className="w-56">Owner</TableHead><TableHead className="w-56">Steward</TableHead><TableHead>Lineage</TableHead><TableHead>Certified</TableHead></TableRow></TableHeader>
             <TableBody>
-              {m.cdes.map((c) => {
+              {cdePaged.shown.map((c) => {
                 const unowned = !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
                 return (
                   <TableRow key={c.id} className={cn(unowned && "bg-destructive/5")}>
@@ -204,6 +207,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             </TableBody>
           </Table>
           )}
+          <ShowMore paged={cdePaged} noun="data elements" />
         </CardContent>
       </Card>
     </div>
@@ -314,6 +318,7 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
 
 function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
+  const rolePaged = usePaged(m.roles);
   const edit = useGov((s) => s.edit);
   const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
   const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
@@ -335,7 +340,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
         <Table>
           <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
-            {m.roles.map((r) => {
+            {rolePaged.shown.map((r) => {
               const vacant = isVacant(r);
               const backupOk = r.backupRoleId && !isVacant(getRole(m, r.backupRoleId));
               return (
@@ -359,6 +364,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
           </TableBody>
         </Table>
         )}
+        <ShowMore paged={rolePaged} noun="roles" />
       </CardContent>
       <AlertDialog open={blocked !== null} onOpenChange={(v) => { if (!v) setBlocked(null); }}>
         <AlertDialogContent>
@@ -402,6 +408,7 @@ function RaciTab() {
   const [view, setView] = useState<"process" | "table">("process");
   const problemCount = m.processes.filter((p) => checks[p.id]!.issues.length > 0).length;
   const shown = onlyProblems ? m.processes.filter((p) => checks[p.id]!.issues.length > 0) : m.processes;
+  const procPaged = usePaged(shown, String(onlyProblems));
   return (
     <Card>
       <CardHeader className="space-y-3 pb-2">
@@ -432,9 +439,12 @@ function RaciTab() {
       </CardHeader>
       <CardContent>
         {view === "process" ? (
+          <>
           <div className="grid gap-3 md:grid-cols-2">
-            {shown.map((p) => <ProcessRaciCard key={p.id} m={m} processId={p.id} issues={checks[p.id]!.issues} onDelete={() => removeProcess(p.id, p.name)} />)}
+            {procPaged.shown.map((p) => <ProcessRaciCard key={p.id} m={m} processId={p.id} issues={checks[p.id]!.issues} onDelete={() => removeProcess(p.id, p.name)} />)}
           </div>
+          <ShowMore paged={procPaged} noun="processes" />
+          </>
         ) : (
         <div className="relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:overflow-visible" role="region" aria-label="RACI matrix" tabIndex={0}>
         <table className="text-xs">
