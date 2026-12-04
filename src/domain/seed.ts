@@ -106,6 +106,8 @@ export const SCHEMA_VERSION = "govos/3.0";
 /** Demo dates are relative to today (09:00 UTC) so SLA status stays meaningful whenever the demo is opened or reset. The newest logged issue is dated today so the 6-month issue trend always has activity in the current month, including on the 1st. */
 const BASE = (() => { const n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 9, 0, 0); })();
 const d = (days: number) => new Date(BASE + days * 86400000).toISOString();
+/** A resolution deadline runs to the end of its day (UTC), so "due today" never reads as breached after 09:00 UTC. */
+const due = (days: number) => new Date(BASE + days * 86400000 + (15 * 3600 - 1) * 1000).toISOString();
 
 export const QUESTIONS = DIAGNOSTIC;
 
@@ -286,7 +288,7 @@ function demoAiRules(): AiRule[] {
 }
 
 const DQ = (id: string, title: string, cdeId: string, report: string, severity: DQIssue["severity"], stage: DQIssue["stage"], owner: string | null, openedDays: number, slaDays: number, rootCause: string, remediation: string): DQIssue => ({
-  id, title, cdeId, report, severity, stage, ownerRoleId: owner, opened: d(openedDays), slaDue: d(openedDays + slaDays), rootCause, rootCauseKind: "unknown", remediation,
+  id, title, cdeId, report, severity, stage, ownerRoleId: owner, opened: d(openedDays), slaDue: due(openedDays + slaDays), rootCause, rootCauseKind: "unknown", remediation,
   history: [{ at: d(openedDays), stage: "Logged", note: "Issue logged by DQ monitoring" }, ...(stage !== "Logged" ? [{ at: d(openedDays + 0.5), stage, note: `Moved to ${stage}` }] : [])],
 });
 

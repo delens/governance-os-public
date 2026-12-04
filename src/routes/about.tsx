@@ -87,6 +87,11 @@ function About() {
           </ul>
         </section>
 
+        <section className="mt-12" aria-labelledby="who" data-testid="about-who">
+          <h2 id="who" className="text-lg font-semibold">Who is behind it</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Governance OS is built and maintained by <span className="font-medium text-foreground">Patrick Lens</span>.</p>
+        </section>
+
         <section className="mt-12 rounded-lg border bg-muted/40 p-4 text-sm leading-relaxed">
           <h2 className="font-semibold">How it works under the hood</h2>
           <p className="mt-1 text-muted-foreground">Scores, checks, plans and reports come from fixed rules you can read, not from an AI model. It stores as little as possible: an account needs only a sign-in, and your model holds only what you type into it.</p>
