@@ -120,6 +120,20 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Overnight round 10: report prints cleanly, "Open only" on Quality, model-wide findings explained, import from a spreadsheet (4 December, 05:33 CET)
+1. **Report print check** (live PDF): sections now flow across pages, and only headings and intro lines are kept with what follows. Table headers repeat on each page, the background prints white, and the footer reads "Page N of M". Dates, DQ results and thresholds no longer wrap. The Certified reports headline uses plain singular and plural (`certifiedHeadline` in `engine/registers.ts`), and so do two evidence lines in `engine/knowledge.ts`. Halvard report: 7 pages down to 6.
+2. **"Open only" on Quality** (`/dq-issues?owner=...&open=true`): a toggle hides Closed issues and is kept across tabs and when the owner chip is cleared. The "N without owner" badge and "See these on Quality →" on Missions open with it on. Halvard Sales Data Owner: 5 open of 13.
+3. **Model-wide findings in one line** (report section 4, `unattributedLine` and `findingsUnattributedTop` in `engine/report.ts`). "Mostly" is used only when the named groups are more than half; otherwise it reads "Largest groups: …". Halvard: "28 more findings concern the model as a whole rather than one owner. Largest groups: AI data rules (6), RACI (3) and Certified reports (2)."
+4. **Import from a spreadsheet** (`/import`, `engine/sheet-import.ts`). This is the fix for the worst point of a buyer review: an own model could only be filled one term or one critical data element at a time.
+   - **Input:** paste from Excel (tabs) or a CSV (comma or semicolon).
+   - **Columns:** any order; header aliases are recognised; only Name is required.
+   - **Domains:** everyday words are mapped, and anything else goes to a chosen default with a note.
+   - **Owners and stewards:** matched by role name or holder, otherwise left empty with a note.
+   - **Checks:** "Approved" without a definition is imported as Draft; duplicate names are skipped; at most 2,000 rows; nothing is replaced.
+   - **Preview:** shows notes for each row before anything is added. CSV templates can be downloaded.
+   - **Links:** from the ⋯ menu (hidden when read-only), from Start here checklist step 4, and from the next-step card.
+5. Live Lighthouse, phone: home 88, registers 87; desktop: 100 and 100; accessibility, best practices and SEO 100. 486 tests. PR #15 (lovable-4dec-review) still merges cleanly onto this main (502 tests). The round 10 model-wide test checks the computed counts, because PR #15 adds one AI-rules finding.
+
 ### Overnight round 9: owner filter on Quality, findings by owner in the report, Review opens on the filtered list (4 December, 05:13 CET)
 1. **Owner filter on Quality** (`/dq-issues?owner=<role id>` or `owner=none`; `issueOwnerOf` and `issuesForOwner` in `engine/owner-focus.ts`): the table and the Kanban show one owner's issues (the issue owner, else the owner of its critical data element). A chip "Owner: X ×" clears the filter and keeps the tab. The "N without owner" badge links to `owner=none`, and the owner panel on Missions links with "See these on Quality →". The panel's open issues use the same function. Halvard "No owner": DQ-1042, DQ-1046, DQ-1050.
 2. **Findings by owner** in report section 4 (`findingsByOwnerOf` in `engine/report.ts`): owner, findings, critical, high, worst first. Each owner links to Review filtered to that owner, and a line counts the findings that concern the model as a whole. It uses the same attribution as the owner panel and the Review filter, and a test checks that each row equals Review's filtered list. Halvard: No owner 8 (4 critical, 2 high); Sales Data Owner 4; Supply Chain Data Owner 1; Operations Data Owner 4; two stewards with 1 each; 28 model-wide.
