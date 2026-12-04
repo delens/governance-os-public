@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, X } from "lucide-react";
+import { Download, History, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { tabSearch } from "@/lib/gov-utils";
+import { download, tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { DOMAINS, LAWFUL_BASES } from "@/domain/types";
@@ -18,12 +18,14 @@ import {
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
-import { documentReviewOverdue, documents, newDocument } from "@/domain/engine/documents";
-import { changesSince, summarizeChanges } from "@/domain/engine/audit";
+import { documentHistory, documentReviewOverdue, documents, newDocument } from "@/domain/engine/documents";
+import { changeLogCsv, changesSince, summarizeChanges } from "@/domain/engine/audit";
 import { lastPeriod } from "@/domain/engine/periods";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "@/domain/types";
 import type { AuditEntry, DocumentRecord } from "@/domain/types";
 import { useState } from "react";
+import { TraceabilityView } from "@/components/gov/TraceabilityView";
+import { traceChains } from "@/domain/engine/traceability";
 
 export const Route = createFileRoute("/registers")({
   validateSearch: tabSearch,
@@ -38,7 +40,7 @@ export const Route = createFileRoute("/registers")({
   component: Registers,
 });
 
-const TABS = ["master", "reference", "processing", "retention", "reports", "contracts", "documents", "changes"] as const;
+const TABS = ["master", "reference", "processing", "retention", "documents", "reports", "contracts", "traceability", "changes"] as const;
 const NONE = "__none";
 
 function Registers() {
@@ -48,24 +50,16 @@ function Registers() {
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "master";
   return (
     <div className="space-y-4">
-      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports, data contracts, documents and the change log." />
+      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports, data contracts, batch and lot traceability, documents and the change log." />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
-        <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="master">Master data ({masterEntities(m).length})</TabsTrigger>
-          <TabsTrigger value="reference">Code lists ({codeLists(m).length})</TabsTrigger>
-          <TabsTrigger value="processing">Processing records ({processingActivities(m).length})</TabsTrigger>
-          <TabsTrigger value="retention">Retention ({retentionRules(m).length})</TabsTrigger>
-          <TabsTrigger value="reports">Reports ({reportAssets(m).length})</TabsTrigger>
-          <TabsTrigger value="contracts">Data contracts ({(m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length})</TabsTrigger>
-          <TabsTrigger value="documents">Documents ({documents(m).length})</TabsTrigger>
-          <TabsTrigger value="changes">Change log</TabsTrigger>
-        </TabsList>
+        <RegisterNav m={m} current={current} onPick={(v) => void navigate({ search: { tab: v }, replace: true })} />
         <TabsContent value="master"><MasterTab /></TabsContent>
         <TabsContent value="reference"><ReferenceTab /></TabsContent>
         <TabsContent value="processing"><ProcessingTab /></TabsContent>
         <TabsContent value="retention"><RetentionTab /></TabsContent>
         <TabsContent value="reports"><ReportsTab /></TabsContent>
         <TabsContent value="contracts"><ContractsTab /></TabsContent>
+        <TabsContent value="traceability"><TraceabilityView m={m} /></TabsContent>
         <TabsContent value="documents"><DocumentsTab /></TabsContent>
         <TabsContent value="changes"><ChangeLogTab /></TabsContent>
       </Tabs>
@@ -140,7 +134,7 @@ function MasterTab() {
         const over = duplicatesOverTolerance(e);
         return (
           <Card key={e.id}>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
               <CommitInput label={`Name of master entity ${e.id}`} className="h-8 max-w-xs text-sm font-medium" value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} />
               <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
                 <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Domain of ${e.name}`}><SelectValue /></SelectTrigger>
@@ -189,7 +183,7 @@ function ReferenceTab() {
         const late = codeListOverdue(c);
         return (
           <Card key={c.id}>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
               <CommitInput label={`Name of code list ${c.id}`} className="h-8 max-w-xs text-sm font-medium" value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} />
               <Badge variant={late ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>
               <OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />
@@ -239,7 +233,7 @@ function ProcessingTab() {
       {list.length === 0 && <EmptyState title="No processing records yet" body="Start with customer accounts, order fulfilment and employee administration, then link the systems that carry each one." action={<Button onClick={() => add(newProcessingActivity())}><Plus className="h-4 w-4" />Add processing record</Button>} />}
       {list.map((a: ProcessingActivity) => (
         <Card key={a.id}>
-          <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+          <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
             <CommitInput label={`Name of processing record ${a.id}`} className="h-8 max-w-sm text-sm font-medium" value={a.name} onCommit={(v) => upd(a.id, (t) => { t.name = v || t.name; })} />
             <CardTitle className="sr-only">{a.name}</CardTitle>
             <OverflowMenu label={`Actions for ${a.name}`} items={[{ label: "Delete processing record", destructive: true, onClick: () => remove(a.id) }]} />
@@ -294,7 +288,7 @@ function RetentionTab() {
         const late = disposalOverdue(r);
         return (
           <Card key={r.id}>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
               <CommitInput label={`Record class ${r.id}`} className="h-8 max-w-sm text-sm font-medium" value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} />
               <Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="ml-auto whitespace-nowrap text-[11px]">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>
               <OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />
@@ -477,7 +471,7 @@ function DocumentsTab() {
         const selfApproved = !!d.ownerRoleId && d.ownerRoleId === d.approverRoleId;
         return (
           <Card key={d.id}>
-            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
               <CommitInput label={`Title of ${d.id}`} className="h-8 max-w-md text-sm font-medium" value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} />
               <Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="ml-auto whitespace-nowrap text-[11px]">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>
               <OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />
@@ -511,6 +505,7 @@ function DocumentsTab() {
               <Field label="Approved on"><CommitInput label={`Approval date of ${d.title}`} placeholder="YYYY-MM-DD" value={d.approvedOn.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.approvedOn = v; })} /></Field>
               <Field label="Where it lives"><CommitInput label={`Location of ${d.title}`} placeholder="Address or path" value={d.location} onCommit={(v) => upd(d.id, (t) => { t.location = v; })} /></Field>
               <Field label="What it covers" className="sm:col-span-2 lg:col-span-4"><CommitInput label={`Summary of ${d.title}`} value={d.summary} onCommit={(v) => upd(d.id, (t) => { t.summary = v; })} /></Field>
+              <DocumentHistory m={m} d={d} />
             </CardContent>
           </Card>
         );
@@ -547,6 +542,7 @@ function ChangeLogTab() {
           <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by type"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">All entries</SelectItem><SelectItem value="change">Changes</SelectItem><SelectItem value="approval">Approvals</SelectItem><SelectItem value="period-close">Period closes</SelectItem></SelectContent>
         </Select>
+        <Button size="sm" variant="outline" disabled={!rows.length} onClick={() => download(`change-log-since-${since}.csv`, changeLogCsv(rows), "text/csv;charset=utf-8")}><Download className="h-4 w-4" />Download CSV</Button>
       </div>
       <Card>
         <CardContent className="flex flex-wrap gap-x-6 gap-y-1 py-3 text-sm" data-testid="change-summary">
@@ -577,5 +573,73 @@ function ChangeLogTab() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Version history of one document, read from the change log. */
+function DocumentHistory({ m, d }: { m: ModelState; d: DocumentRecord }) {
+  const h = documentHistory(m, d);
+  return (
+    <details className="text-xs sm:col-span-2 lg:col-span-4" data-testid="doc-history">
+      <summary className="flex cursor-pointer items-center gap-1 text-muted-foreground"><History className="h-3.5 w-3.5" />Version history ({h.length})</summary>
+      {h.length === 0 ? <p className="mt-1 text-muted-foreground">No change recorded yet. Changes made from now on appear here.</p> : (
+        <ol className="mt-1 space-y-0.5 border-l pl-3">
+          {h.map((e) => <li key={e.id}><span className="font-mono text-muted-foreground">{e.at.slice(0, 10)}</span> · <span className="font-medium">{e.action}</span>{e.detail ? ` — ${e.detail}` : ""}</li>)}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+type RegisterTab = (typeof TABS)[number];
+
+/** The registers in three plain groups, so nine tabs read as a short choice rather than a wall of labels. */
+function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab; name: string; n?: number }[] }[] {
+  return [
+    { label: "Shared data", tabs: [
+      { id: "master", name: "Master data", n: masterEntities(m).length },
+      { id: "reference", name: "Code lists", n: codeLists(m).length },
+    ] },
+    { label: "Privacy and records", tabs: [
+      { id: "processing", name: "Processing records", n: processingActivities(m).length },
+      { id: "retention", name: "Retention", n: retentionRules(m).length },
+      { id: "documents", name: "Documents", n: documents(m).length },
+    ] },
+    { label: "Delivery", tabs: [
+      { id: "reports", name: "Reports", n: reportAssets(m).length },
+      { id: "contracts", name: "Data contracts", n: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length },
+      { id: "traceability", name: "Traceability", n: traceChains(m).length },
+    ] },
+    { label: "History", tabs: [{ id: "changes", name: "Change log" }] },
+  ];
+}
+
+function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; onPick: (v: RegisterTab) => void }) {
+  const groups = registerGroups(m);
+  const label = (t: { name: string; n?: number }) => (t.n === undefined ? t.name : `${t.name} (${t.n})`);
+  return (
+    <>
+      <div className="sm:hidden">
+        <Select value={current} onValueChange={(v) => onPick(v as RegisterTab)}>
+          <SelectTrigger className="h-10 w-full" aria-label="Choose a register"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {groups.map((g) => (
+              <SelectGroup key={g.label}>
+                <SelectLabel className="text-[11px] uppercase tracking-wide text-muted-foreground">{g.label}</SelectLabel>
+                {g.tabs.map((t) => <SelectItem key={t.id} value={t.id}>{label(t)}</SelectItem>)}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <TabsList className="hidden h-auto flex-wrap items-stretch justify-start gap-y-1 sm:flex" data-testid="register-groups">
+        {groups.map((g, i) => (
+          <div key={g.label} role="presentation" className={cn("flex items-center gap-0.5", i > 0 && "border-l border-border pl-2 ml-1")}>
+            <span className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
+            {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{label(t)}</TabsTrigger>)}
+          </div>
+        ))}
+      </TabsList>
+    </>
   );
 }

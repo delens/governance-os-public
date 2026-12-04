@@ -62,7 +62,7 @@ describe("simulation", () => {
 describe("blueprint and store", () => {
   it("builds 11 blueprint sections", () => {
     const bp = buildBlueprint(createSeed());
-    expect(bp.sections).toHaveLength(17);
+    expect(bp.sections).toHaveLength(18);
     expect(blueprintMarkdown(bp)).toContain("30/60/90");
   });
   it("edits, exports, re-imports and resets", () => {

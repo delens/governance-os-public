@@ -4,7 +4,7 @@ import { Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
 import { cn } from "@/lib/utils";
-import { formatEur, type Exposure } from "@/domain/engine/cost";
+import { exposureByOwner, formatEur, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
 import { buildReport } from "@/domain/engine/report";
@@ -127,7 +127,7 @@ function ReportPage() {
               {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
             </>
           ) : <p className="text-sm text-muted-foreground">No business quality rules are linked to critical data yet.</p>}
-          {r.exposure && <CostExposure e={r.exposure} />}
+          {r.exposure && <CostExposure e={r.exposure} owners={exposureByOwner(m, r.exposure)} />}
           <div className="mt-3" />
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
         </Section>
@@ -183,11 +183,12 @@ function SinceLastPeriod({ r }: { r: ReportData }) {
   );
 }
 
-function CostExposure({ e }: { e: Exposure }) {
+function CostExposure({ e, owners }: { e: Exposure; owners: OwnerExposure[] }) {
   return (
     <div className="mt-3 space-y-2 text-sm" data-testid="report-exposure">
       <p>Estimated cost of these failures: <strong>{formatEur(e.total)} a month</strong>{e.byDriver.length ? `, mostly ${e.byDriver.slice(0, 2).map((d) => d.driver).join(" and ")}` : ""}. Owners' estimates, counted once per failure.</p>
       <T head={["Top cost drivers", "Per month", "Items"]} empty="" rows={e.byDriver.slice(0, 5).map((d) => [<span key="d" className="capitalize">{d.driver}</span>, <span key="c" className="font-mono">{formatEur(d.cost)}</span>, <span key="n" className="font-mono">{d.count}</span>])} />
+      <T head={["Accountable owner", "Per month", "Items"]} empty="" rows={owners.slice(0, 6).map((o) => [o.ownerRoleId ? o.owner : <span key="o" className="text-destructive">{o.owner}</span>, <span key="c" className="font-mono">{formatEur(o.cost)}</span>, <span key="n" className="font-mono">{o.count}</span>])} />
       <p className="text-xs text-muted-foreground">Largest single items: {e.items.slice(0, 3).map((i) => `${i.label} (${formatEur(i.cost)})`).join("; ")}.</p>
     </div>
   );
