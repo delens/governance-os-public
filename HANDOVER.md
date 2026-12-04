@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 15:50 CET: "What changed since a saved file", Quick search for Controls & KPIs and data flows (593 tests)
+1. **What changed** (`src/domain/engine/compare.ts`, `CompareCard`, on the Export page and in the ⋯ menu): choose a saved model file and see what was added, removed or changed since then (glossary terms, data elements, roles and people, processes, systems, issues, quality rules, AI rules, master data, reports, documents), with health, maturity and open findings before and after, and a CSV download. Read-only: nothing is opened or replaced. Records are matched by id, so a rename is one change.
+2. **Quick search** finds workflows, controls, KPIs and data flows/contracts and opens them filtered. Controls and KPIs tables got search and paging; the workflow named in `?q=` is selected.
+
 ### 4 December, 15:40 CET: search on lineage, registers and quality rules; Quick search covers registers; filled import sample (581 tests)
 1. **Registers**: a search box and "Show 20 more" on all seven card lists (master data, code lists, processing, retention, reports, data contracts, documents). `src/lib/filtered-list.ts`, `ListControls`.
 2. **Catalogue lineage**: "Find a data element" narrows the picker (first 100 matches, the selected one always kept).
