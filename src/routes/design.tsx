@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { ChevronDown, Plus, Trash2, UserX } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, Plus, Search, Trash2, UserX } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
+import { urlQuery, useUrlQuery } from "@/lib/url-query";
+import { matchesQuery } from "@/domain/engine/search";
+import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +30,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
 
 export const Route = createFileRoute("/design")({
-  validateSearch: tabSearch,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
   head: () => ({ meta: [
     { title: "Operating model · Governance OS" },
     { name: "description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
@@ -105,9 +108,23 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
   );
 }
 
+/** A small search box for a long table or list. */
+function FilterBox({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
+  return (
+    <div className="relative w-full sm:w-72 print:hidden"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-9 w-full pl-8 text-sm" aria-label={label} /></div>
+  );
+}
+
 function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
-  const cdePaged = usePaged(m.cdes);
+  const { q: qUrl } = Route.useSearch();
+  const [cdeQ, setCdeQ] = useUrlQuery(qUrl);
+  const [noOwnerOnly, setNoOwnerOnly] = useState(false);
+  const isUnowned = (c: ModelState["cdes"][number]) => !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
+  const unownedCount = m.cdes.filter(isUnowned).length;
+  const cdeRows = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain, c.regulatoryReports.join(" ")) && (!noOwnerOnly || isUnowned(c)));
+  const cdePaged = usePaged(cdeRows, `${cdeQ}|${noOwnerOnly}`);
+  useEffect(() => { if (qUrl) document.getElementById("cde-ownership")?.scrollIntoView({ block: "start" }); }, [qUrl]);
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;
@@ -180,8 +197,16 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
         </CardContent>
       </Card>
       <BodySheet bodyId={editBody} onClose={() => setEditBody(null)} />
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Critical data element ownership</CardTitle></CardHeader>
+      <Card id="cde-ownership" className="scroll-mt-16">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+          <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
+          {(m.cdes.length > 6 || cdeQ) && (
+            <div className="flex flex-wrap items-center gap-3">
+              {unownedCount > 0 && <label className="flex items-center gap-2 text-xs"><Switch checked={noOwnerOnly} onCheckedChange={setNoOwnerOnly} />Without an owner ({unownedCount})</label>}
+              <FilterBox value={cdeQ} onChange={setCdeQ} label="Search data elements" placeholder="Search data elements" />
+            </div>
+          )}
+        </CardHeader>
         <CardContent className="overflow-x-auto">
           {m.cdes.length === 0 ? (
             <EmptyState title="No critical data elements yet" body="Critical data elements are the few fields that matter most, such as customer ID or invoice amount. Add them in the Catalogue, then name an owner and a steward here."
@@ -207,6 +232,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
             </TableBody>
           </Table>
           )}
+          {m.cdes.length > 0 && cdeRows.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="cde-no-match">No data element matches. <button type="button" className="underline" onClick={() => { setCdeQ(""); setNoOwnerOnly(false); }}>Clear the search</button></p>}
           <ShowMore paged={cdePaged} noun="data elements" />
         </CardContent>
       </Card>
@@ -318,7 +344,10 @@ function RoleSheet({ roleId, onClose }: { roleId: string | null; onClose: () => 
 
 function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const m = useModel();
-  const rolePaged = usePaged(m.roles);
+  const { q: qUrl } = Route.useSearch();
+  const [roleQ, setRoleQ] = useUrlQuery(qUrl);
+  const roleRows = m.roles.filter((r) => matchesQuery(roleQ, r.name, r.holder, r.domain, m.bodies.find((b) => b.id === r.bodyId)?.name));
+  const rolePaged = usePaged(roleRows, roleQ);
   const edit = useGov((s) => s.edit);
   const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
   const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
@@ -330,8 +359,11 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm">Roles ({m.roles.length})</CardTitle>
+        <CardTitle className="text-sm">Roles ({roleRows.length === m.roles.length ? m.roles.length : `${roleRows.length} of ${m.roles.length}`})</CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+        {(m.roles.length > 6 || roleQ) && <FilterBox value={roleQ} onChange={setRoleQ} label="Search roles" placeholder="Search roles or people" />}
         <Button size="sm" onClick={addRole}><Plus className="h-4 w-4" />Add role</Button>
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {m.roles.length === 0 ? (
@@ -364,6 +396,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
           </TableBody>
         </Table>
         )}
+        {m.roles.length > 0 && roleRows.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="role-no-match">No role matches. <button type="button" className="underline" onClick={() => setRoleQ("")}>Clear the search</button></p>}
         <ShowMore paged={rolePaged} noun="roles" />
       </CardContent>
       <AlertDialog open={blocked !== null} onOpenChange={(v) => { if (!v) setBlocked(null); }}>
@@ -407,8 +440,10 @@ function RaciTab() {
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [view, setView] = useState<"process" | "table">("process");
   const problemCount = m.processes.filter((p) => checks[p.id]!.issues.length > 0).length;
-  const shown = onlyProblems ? m.processes.filter((p) => checks[p.id]!.issues.length > 0) : m.processes;
-  const procPaged = usePaged(shown, String(onlyProblems));
+  const { q: qUrl } = Route.useSearch();
+  const [procQ, setProcQ] = useUrlQuery(qUrl);
+  const shown = m.processes.filter((p) => (!onlyProblems || checks[p.id]!.issues.length > 0) && matchesQuery(procQ, p.name, p.description));
+  const procPaged = usePaged(shown, `${onlyProblems}|${procQ}`);
   return (
     <Card>
       <CardHeader className="space-y-3 pb-2">
@@ -417,6 +452,7 @@ function RaciTab() {
           <Button size="sm" variant="outline" onClick={() => edit((x) => { x.processes.push(newProcess()); })}><Plus className="h-4 w-4" />Add process</Button>
         </div>
         <p className="text-xs text-muted-foreground">R does the work, A answers for it, C is consulted, I is told. Each process needs exactly one A.</p>
+        {(m.processes.length > 6 || procQ) && <FilterBox value={procQ} onChange={setProcQ} label="Search processes" placeholder="Search processes" />}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Legend">
           {([["R", "Does the work"], ["A", "Answers for it"], ["C", "Consulted"], ["I", "Told"]] as const).map(([k, l]) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full border bg-background py-0.5 pl-0.5 pr-2"><span className={cn("rounded-full px-1.5 font-mono", RACI_CLS[k])}>{k}</span>{l}</span>
@@ -443,6 +479,7 @@ function RaciTab() {
           <div className="grid gap-3 md:grid-cols-2">
             {procPaged.shown.map((p) => <ProcessRaciCard key={p.id} m={m} processId={p.id} issues={checks[p.id]!.issues} onDelete={() => removeProcess(p.id, p.name)} />)}
           </div>
+          {m.processes.length > 0 && shown.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="process-no-match">No process matches. <button type="button" className="underline" onClick={() => { setProcQ(""); setOnlyProblems(false); }}>Clear the search</button></p>}
           <ShowMore paged={procPaged} noun="processes" />
           </>
         ) : (

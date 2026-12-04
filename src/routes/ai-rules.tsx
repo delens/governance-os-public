@@ -1,6 +1,6 @@
 import { aiSourceOwnerHint } from "@/domain/engine/ai-owner-hint";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bot, Check, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, FieldError, FieldHelp } from "@/components/gov/help";
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 
 export const Route = createFileRoute("/ai-rules")({
+  validateSearch: (s: Record<string, unknown>): { rule?: string } => (typeof s["rule"] === "string" && s["rule"] ? { rule: s["rule"].slice(0, 80) } : {}),
   head: () => ({ meta: [
     { title: "AI data rules · Governance OS" },
     { name: "description", content: "Decide, source by source, which company data AI tools may use and under what conditions." },
@@ -55,6 +56,11 @@ function AiRulesPage() {
   const hasControl = m.controls.some((c) => c.id === "c-ai-rules");
   const tracked = hasKpi && hasControl;
   const openNew = () => setDraft({ rule: newAiRule(), isNew: true });
+  const { rule: ruleP } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // /ai-rules?rule=ID (from Quick search) opens that rule's editor once; closing it clears the address.
+  useEffect(() => { if (ruleP) { const r = rules.find((x) => x.id === ruleP); if (r) setDraft({ rule: structuredClone(r), isNew: false }); } }, [ruleP]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeDraft = () => { setDraft(null); if (ruleP) void navigate({ search: {}, replace: true }); };
   const openEdit = (id: string) => { const r = rules.find((x) => x.id === id); if (r) setDraft({ rule: structuredClone(r), isNew: false }); };
   const setPermission = (id: string, p: AiPermission | null) => {
     let needsDetails = false;
@@ -200,7 +206,7 @@ function AiRulesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {draft && <RuleDialog key={draft.rule.id} draft={draft} onClose={() => setDraft(null)} />}
+      {draft && <RuleDialog key={draft.rule.id} draft={draft} onClose={closeDraft} />}
       <AlertDialog open={removing !== null} onOpenChange={(v) => { if (!v) setRemoving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

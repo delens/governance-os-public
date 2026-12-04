@@ -1,6 +1,6 @@
 import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
 import { PageHeader, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
@@ -28,9 +28,10 @@ import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 
 export const Route = createFileRoute("/dq-issues")({
-  validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true; issue?: string } => ({
     ...tabSearch(s),
     ...(typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}),
+    ...(typeof s["issue"] === "string" && s["issue"] ? { issue: s["issue"].slice(0, 80) } : {}),
     ...(s["open"] === true || s["open"] === "true" || s["open"] === "1" || s["open"] === 1 ? { open: true as const } : {}),
   }),
   head: () => ({ meta: [
@@ -57,13 +58,15 @@ const ownerOf = (m: ModelState, i: DQIssue) => issueOwnerOf(m, i);
 
 function DqIssues() {
   const m = useModel();
-  const { tab, owner: ownerP, open: openP } = Route.useSearch();
+  const { tab, owner: ownerP, open: openP, issue: issueP } = Route.useSearch();
   const openOnly = openP === true;
   const ownerId = ownerP !== undefined ? ownerFromParam(ownerP) : undefined;
   const ownerName = ownerId === undefined ? "" : ownerId === null ? "No owner" : m.roles.find((r) => r.id === ownerId)?.name ?? ownerId;
   const navigate = Route.useNavigate();
   const advance = useGov((s) => s.advanceIssue);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(issueP ?? null);
+  // An address like /dq-issues?issue=ID (from Quick search) opens that issue; closing it drops the id from the address.
+  useEffect(() => { if (issueP) setOpen(issueP); }, [issueP]);
   const [logOpen, setLogOpen] = useState(false);
   const [sev, setSev] = useState<"all" | Severity>("all");
   const issues = useMemo(() => m.dqIssues.filter((i) => (sev === "all" || i.severity === sev) && (ownerId === undefined || ownerOf(m, i) === ownerId) && (!openOnly || i.stage !== "Closed")), [m, sev, ownerId, openOnly]);
@@ -172,7 +175,7 @@ function DqIssues() {
           </div>
         </TabsContent>
       </Tabs>
-      <IssueSheet id={open} onClose={() => setOpen(null)} onAdvance={doAdvance} />
+      <IssueSheet id={open} onClose={() => { setOpen(null); if (issueP) void navigate({ search: (prev: Record<string, unknown>) => { const { issue: _i, ...rest } = prev; return rest; }, replace: true } as never); }} onAdvance={doAdvance} />
       <LogIssueDialog open={logOpen} onOpenChange={setLogOpen} />
     </div>
   );

@@ -34,7 +34,14 @@ export const PAGE_HITS: readonly (SearchHit & { words: string })[] = [
   { id: "p-about", title: "About Governance OS", where: "Page", to: "/about", words: "privacy help who" },
 ];
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+export const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+/** True when every word of the query appears somewhere in the given fields. Case and accents are ignored. An empty query matches everything. */
+export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = norm(fields.filter(Boolean).join(" "));
+  return words.every((w) => text.includes(w));
+}
 const has = (q: string, ...fields: (string | null | undefined)[]) => norm(fields.filter(Boolean).join(" ")).includes(q);
 
 /** Searches pages and the main things in the model by name. Plain substring match, every word must appear. */
@@ -47,11 +54,11 @@ export function searchModel(m: ModelState, query: string, perGroup = 6): SearchG
 
   add("Pages", PAGE_HITS.filter((p) => all(p.title, p.words)).map(({ words: _w, ...h }) => h));
   add("Glossary terms", m.terms.filter((t) => all(t.name, t.synonyms.join(" "))).map((t) => ({ id: t.id, title: t.name, where: `Catalogue, glossary · ${t.status}`, to: "/catalog", search: { tab: "glossary", q: t.name } })));
-  add("Critical data elements", m.cdes.filter((c) => all(c.name)).map((c) => ({ id: c.id, title: c.name, where: `Catalogue, lineage · ${c.domain}`, to: "/catalog", search: { tab: "lineage" } })));
+  add("Critical data elements", m.cdes.filter((c) => all(c.name)).map((c) => ({ id: c.id, title: c.name, where: `Operating model, data element ownership · ${c.domain}`, to: "/design", search: { tab: "model", q: c.name } })));
   add("Systems", m.systems.filter((s) => all(s.name, s.tech)).map((s) => ({ id: s.id, title: s.name, where: `Catalogue, systems · ${s.layer}`, to: "/catalog", search: { tab: "systems", q: s.name } })));
-  add("Roles and people", m.roles.filter((r) => all(r.name, r.holder)).map((r) => ({ id: r.id, title: r.holder ? `${r.name} · ${r.holder}` : r.name, where: "Operating model, roles", to: "/design", search: { tab: "roles" } })));
-  add("Governance processes", m.processes.filter((p) => all(p.name)).map((p) => ({ id: p.id, title: p.name, where: "Operating model, RACI", to: "/design", search: { tab: "raci" } })));
-  add("Data quality issues", m.dqIssues.filter((i) => all(i.title)).map((i) => ({ id: i.id, title: i.title, where: `Data quality · ${i.severity}, ${i.stage}`, to: "/dq-issues" })));
-  add("AI data rules", m.aiRules.filter((r) => all(r.source)).map((r) => ({ id: r.id, title: r.source, where: "AI data rules", to: "/ai-rules" })));
+  add("Roles and people", m.roles.filter((r) => all(r.name, r.holder)).map((r) => ({ id: r.id, title: r.holder ? `${r.name} · ${r.holder}` : r.name, where: "Operating model, roles", to: "/design", search: { tab: "roles", q: r.name } })));
+  add("Governance processes", m.processes.filter((p) => all(p.name)).map((p) => ({ id: p.id, title: p.name, where: "Operating model, RACI", to: "/design", search: { tab: "raci", q: p.name } })));
+  add("Data quality issues", m.dqIssues.filter((i) => all(i.title)).map((i) => ({ id: i.id, title: i.title, where: `Data quality · ${i.severity}, ${i.stage}`, to: "/dq-issues", search: { issue: i.id } })));
+  add("AI data rules", m.aiRules.filter((r) => all(r.source)).map((r) => ({ id: r.id, title: r.source, where: "AI data rules", to: "/ai-rules", search: { rule: r.id } })));
   return groups;
 }
