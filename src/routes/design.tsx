@@ -28,6 +28,7 @@ import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/rac
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
 import { removeRoleFrom, roleItems, roleItemsCsv, roleReferences, type RoleItem, type RoleReference } from "@/domain/engine/roles";
 import { download } from "@/lib/gov-utils";
+import { teamView, teamViewCsv } from "@/domain/engine/team-view";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
@@ -198,6 +199,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
         </CardContent>
       </Card>
       <BodySheet bodyId={editBody} onClose={() => setEditBody(null)} />
+      <TeamView m={m} onEdit={onEdit} />
       <Card id="cde-ownership" className="scroll-mt-16">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle className="text-sm">Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>
@@ -297,6 +299,73 @@ function BodySheet({ bodyId, onClose }: { bodyId: string | null; onClose: () => 
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/* ---------- Team view: who answers for what ---------- */
+
+function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }) {
+  const v = useMemo(() => teamView(m), [m]);
+  const [all, setAll] = useState(false);
+  const shown = all ? v.unowned : v.unowned.slice(0, 8);
+  return (
+    <Card id="who-answers" data-testid="team-view" className="scroll-mt-16">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+        <div>
+          <CardTitle className="text-sm">Who answers for what</CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet.</p>
+        </div>
+        <Button size="sm" variant="outline" data-testid="team-view-csv" disabled={v.rows.length === 0 && v.unowned.length === 0}
+          onClick={() => download("who-answers-for-what.csv", teamViewCsv(v), "text/csv;charset=utf-8")}>Download spreadsheet</Button>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {v.rows.length === 0 && v.unowned.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Nothing is owned yet. Name an owner on a term, data element, control or register and it appears here.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Role</TableHead>
+                  {v.kinds.map((k) => <TableHead key={k} className="text-right text-xs">{k}</TableHead>)}
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {v.rows.map((r) => (
+                  <TableRow key={r.roleId} data-testid="team-view-row">
+                    <TableCell className="whitespace-nowrap">
+                      <button type="button" className="text-left font-medium text-primary underline-offset-2 hover:underline" onClick={() => onEdit(r.roleId)}>{r.role}</button>
+                      <div className="text-[11px] text-muted-foreground">{r.person || "No person named"}</div>
+                    </TableCell>
+                    {v.kinds.map((k) => <TableCell key={k} className="text-right tabular-nums">{r.counts[k] ?? <span className="text-muted-foreground">·</span>}</TableCell>)}
+                    <TableCell className="text-right font-semibold tabular-nums">{r.total}</TableCell>
+                  </TableRow>
+                ))}
+                <TableRow data-testid="team-view-unowned-row" className={cn(v.unowned.length > 0 && "bg-destructive/5")}>
+                  <TableCell className="font-medium text-destructive">No owner</TableCell>
+                  {v.kinds.map((k) => { const n = v.unowned.filter((u) => u.kind === k).length; return <TableCell key={k} className={cn("text-right tabular-nums", n > 0 && "font-medium text-destructive")}>{n || <span className="text-muted-foreground">·</span>}</TableCell>; })}
+                  <TableCell className="text-right font-semibold tabular-nums text-destructive">{v.unowned.length}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        {v.unowned.length > 0 && (
+          <div data-testid="team-view-unowned" className="text-xs">
+            <div className="font-medium">Nobody answers for these ({v.unowned.length})</div>
+            <ul className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+              {shown.map((u, i) => (
+                <li key={i} className="truncate"><span className="text-muted-foreground">{u.kind}: </span>
+                  {u.to ? <Link to={u.to} {...(u.search ? { search: u.search } : {})} className="text-primary underline-offset-2 hover:underline">{u.label}</Link> : u.label}
+                </li>
+              ))}
+            </ul>
+            {v.unowned.length > 8 && <Button type="button" variant="ghost" size="sm" className="mt-1 h-7 text-xs" onClick={() => setAll((x) => !x)}>{all ? "Show fewer" : `Show all ${v.unowned.length}`}</Button>}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

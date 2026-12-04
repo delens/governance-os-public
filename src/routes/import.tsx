@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { nextAfterImport } from "@/domain/engine/after-import";
+import { groupNotes, groupSkipped, rowsLabel } from "@/domain/engine/import-notes";
 import { RegisterImportCard } from "@/components/gov/RegisterImportCard";
 import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
@@ -128,7 +129,7 @@ function ImportPage() {
         <Card data-testid="import-preview">
           <CardHeader className="pb-2"><CardTitle className="text-sm">3. Check and add</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{preview.warnings.length}</span> {preview.warnings.length === 1 ? "note" : "notes"}</> : null}.
+            <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{groupNotes(preview.warnings).length}</span> {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
               {Object.keys(preview.columns).length > 0 && <span className="text-muted-foreground"> Columns used: {Object.values(preview.columns).join(", ")}.</span>}</p>
             {preview.items.length > 0 && (
               <div className="overflow-x-auto rounded border">
@@ -150,8 +151,8 @@ function ImportPage() {
             )}
             {(preview.skipped.length > 0 || preview.warnings.length > 0) && (
               <ul className="max-h-48 space-y-0.5 overflow-auto text-xs" data-testid="import-notes">
-                {preview.skipped.map((s, i) => <li key={`s${i}`} className="text-destructive">Row {s.row}: skipped. {s.reason}</li>)}
-                {preview.warnings.map((w, i) => <li key={`w${i}`} className="text-muted-foreground">Row {w.row}: {w.message}</li>)}
+                {groupSkipped(preview.skipped).map((g, i) => <li key={`s${i}`} className="text-destructive">Skipped, {rowsLabel(g.rows)}: {g.message}</li>)}
+                {groupNotes(preview.warnings).map((g, i) => <li key={`w${i}`} className="text-muted-foreground">{g.message} <span className="whitespace-nowrap">({rowsLabel(g.rows)})</span></li>)}
               </ul>
             )}
             {preview.newRoles.length > 0 && preview.items.length > 0 && (

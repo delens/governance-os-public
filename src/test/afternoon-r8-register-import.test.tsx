@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyRegister, previewRegister, REGISTER_KINDS, REGISTER_TEMPLATES } from "@/domain/engine/register-import";
-import { exportCodeListsCsv, exportDocumentsCsv, exportMasterCsv, exportReportsCsv } from "@/domain/engine/sheet-export";
+import { applyRegister, previewRegister, REGISTER_KINDS, registerTemplate } from "@/domain/engine/register-import";
+import { exportCodeListsCsv, exportContractsCsv, exportDocumentsCsv, exportMasterCsv, exportProcessingCsv, exportReportsCsv, exportRetentionCsv } from "@/domain/engine/sheet-export";
+import { groupNotes, groupSkipped, rowsLabel } from "@/domain/engine/import-notes";
 import { createSeed } from "@/domain/seed";
 import { useGov } from "@/store/model";
 
@@ -19,7 +20,7 @@ import { Route as ImportRoute } from "@/routes/import";
 beforeEach(() => { page.search = {}; localStorage.clear(); useGov.getState().resetDemo(); });
 afterEach(cleanup);
 
-const emptied = () => { const m = createSeed(); m.masterEntities = []; m.codeLists = []; m.reports = []; m.documents = []; return m; };
+const emptied = () => { const m = createSeed(); m.masterEntities = []; m.codeLists = []; m.reports = []; m.documents = []; m.processingActivities = []; m.retentionRules = []; return m; };
 const strip = (f: unknown) => JSON.parse(JSON.stringify(f, (k, v) => (k === "id" ? undefined : v)));
 
 describe("register import round-trips the exports", () => {
@@ -28,6 +29,7 @@ describe("register import round-trips the exports", () => {
     ["reference", exportCodeListsCsv, "codeLists"],
     ["reports", exportReportsCsv, "reports"],
     ["documents", exportDocumentsCsv, "documents"],
+    ["processing", exportProcessingCsv, "processingActivities"],
   ] as const)("%s", (kind, exporter, key) => {
     const src = createSeed();
     const original = (src[key] ?? []) as unknown[];
@@ -67,7 +69,9 @@ describe("register import round-trips the exports", () => {
 
   it("every template imports on its own as one row", () => {
     for (const k of REGISTER_KINDS) {
-      const p = previewRegister(createBlankLike(), k.id, REGISTER_TEMPLATES[k.id]);
+      const base = createBlankLike();
+      if (k.id === "contracts") { base.flows = createSeed().flows; base.systems = createSeed().systems; base.flows.forEach((f) => { delete f.contract; }); }
+      const p = previewRegister(base, k.id, registerTemplate(base, k.id));
       expect(p.items.length).toBe(1);
     }
   });
@@ -85,5 +89,69 @@ describe("the Registers card on the import page", () => {
     fireEvent.click(screen.getByTestId("regimport-apply"));
     await waitFor(() => expect(screen.getByTestId("regimport-done")).toBeInTheDocument());
     expect(useGov.getState().model.documents!.length).toBe(before + 1);
+  });
+});
+
+describe("round 9: processing, retention, contracts and grouped notes", () => {
+  it("retention rows link to processing records by name when both are imported in order", () => {
+    const src = createSeed();
+    const dest = emptied();
+    applyRegister(dest, previewRegister(dest, "processing", exportProcessingCsv(src)));
+    const p = previewRegister(dest, "retention", exportRetentionCsv(src));
+    expect(p.warnings).toEqual([]);
+    applyRegister(dest, p);
+    expect(dest.retentionRules!.map((r) => r.processingActivityIds.length)).toEqual(src.retentionRules!.map((r) => r.processingActivityIds.length));
+  });
+
+  it("data contracts set on existing flows round-trip; flows with a contract are skipped", () => {
+    const src = createSeed();
+    const withContract = src.flows.filter((f) => f.contract && f.contract.status !== "none");
+    expect(withContract.length).toBeGreaterThan(0);
+    const dest = createSeed();
+    dest.flows.forEach((f) => { delete f.contract; });
+    const p = previewRegister(dest, "contracts", exportContractsCsv(src));
+    expect(p.warnings).toEqual([]);
+    expect(p.items.length).toBe(withContract.length);
+    expect(applyRegister(dest, p)).toBe(withContract.length);
+    for (const f of withContract) {
+      const d = dest.flows.find((x) => x.id === f.id)!;
+      expect(strip(d.contract)).toEqual(strip(f.contract));
+    }
+    // a second run finds them all already done
+    const again = previewRegister(dest, "contracts", exportContractsCsv(src));
+    expect(again.items.length).toBe(0);
+    expect(again.skipped.length).toBeGreaterThanOrEqual(withContract.length);
+  });
+
+  it("a contract row for a flow that is not in the model is skipped with a reason", () => {
+    const m = createSeed();
+    const p = previewRegister(m, "contracts", "From,To,Contract status\nNowhere,Nowhere else,draft\n");
+    expect(p.items).toEqual([]);
+    expect(p.skipped[0]!.reason).toMatch(/No flow from/);
+  });
+
+  it("groups the same note into one line with its rows", () => {
+    const g = groupNotes([{ row: 2, message: 'Owner "X" matches no role.' }, { row: 3, message: "other" }, { row: 4, message: 'Owner "X" matches no role.' }]);
+    expect(g).toEqual([{ message: 'Owner "X" matches no role.', rows: [2, 4] }, { message: "other", rows: [3] }]);
+    expect(rowsLabel([2])).toBe("row 2");
+    expect(rowsLabel([2, 4])).toBe("rows 2 and 4");
+    expect(rowsLabel([2, 3, 4])).toBe("rows 2, 3 and 4");
+    expect(rowsLabel([2, 3, 4, 5, 6, 7, 8])).toBe("rows 2, 3, 4, 5, 6 and 2 more");
+    expect(groupSkipped([{ row: 2, reason: "a" }, { row: 3, reason: "a" }])).toEqual([{ message: "a", rows: [2, 3] }]);
+  });
+
+  it("the preview of a real export shows each missing owner once", async () => {
+    const src = createSeed();
+    const blank = emptied(); blank.roles = []; // no roles at all: every owner is unknown
+    const C = ImportRoute.options.component as () => ReactNode;
+    useGov.setState({ model: blank });
+    render(<C />);
+    fireEvent.click(screen.getByTestId("regimport-kind-processing"));
+    fireEvent.change(screen.getByTestId("regimport-text"), { target: { value: exportProcessingCsv(src) } });
+    const notes = await screen.findByTestId("regimport-notes");
+    const lines = [...notes.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    const owners = lines.filter((l) => /^Owner "/.test(l));
+    expect(new Set(owners.map((l) => l.replace(/\s*\(.*$/, ""))).size).toBe(owners.length);
+    expect(lines.some((l) => /\(rows? /.test(l))).toBe(true);
   });
 });

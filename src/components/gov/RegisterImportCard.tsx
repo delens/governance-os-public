@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { applyRegister, previewRegister, REGISTER_KINDS, REGISTER_TEMPLATES, type RegisterKind } from "@/domain/engine/register-import";
+import { groupNotes, groupSkipped, rowsLabel } from "@/domain/engine/import-notes";
+import { applyRegister, previewRegister, REGISTER_KINDS, registerTemplate, type RegisterKind } from "@/domain/engine/register-import";
 import { download } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
@@ -36,7 +37,7 @@ export function RegisterImportCard() {
     <Card data-testid="regimport-card" id="registers">
       <CardHeader className="pb-2"><CardTitle className="text-sm">Registers: add rows to a list</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p className="text-xs text-muted-foreground">Use the file a register's “Download spreadsheet” button wrote, or the template. Existing names are skipped, and an owner, system or data element that is not in the model is left empty with a note.</p>
+        <p className="text-xs text-muted-foreground">Use the file a register's “Download spreadsheet” button wrote, or the template. Existing names are skipped, and an owner, system or data element that is not in the model is left empty with a note. A data contract is set on a flow that already exists and has no contract yet.</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Which register">
           {REGISTER_KINDS.map((x) => (
             <button key={x.id} type="button" role="radio" aria-checked={kind === x.id} data-testid={`regimport-kind-${x.id}`} onClick={() => { setKind(x.id); setDone(null); }}
@@ -44,19 +45,19 @@ export function RegisterImportCard() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => download(`governance-os-${k.tab}-template.csv`, "\uFEFF" + REGISTER_TEMPLATES[kind], "text/csv;charset=utf-8")}><FileDown className="h-4 w-4" />Download a template</Button>
+          <Button size="sm" variant="outline" onClick={() => download(`governance-os-${k.tab}-template.csv`, "\uFEFF" + registerTemplate(m, kind), "text/csv;charset=utf-8")}><FileDown className="h-4 w-4" />Download a template</Button>
           <input ref={file} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" className="hidden" data-testid="regimport-file" onChange={(e) => void onFile(e.target.files?.[0])} />
           <Button size="sm" variant="outline" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose CSV file</Button>
         </div>
-        <Textarea aria-label="Register table to import" data-testid="regimport-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={5} className="font-mono text-xs" placeholder={`Paste the table here (header row included).\n\n${REGISTER_TEMPLATES[kind]}`} />
+        <Textarea aria-label="Register table to import" data-testid="regimport-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={5} className="font-mono text-xs" placeholder={`Paste the table here (header row included).\n\n${registerTemplate(m, kind)}`} />
         {preview && (
           <div className="space-y-2" data-testid="regimport-preview">
-            <p data-testid="regimport-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, {preview.warnings.length} {preview.warnings.length === 1 ? "note" : "notes"}</> : null}.
+            <p data-testid="regimport-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, {groupNotes(preview.warnings).length} {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
               {preview.columns.length > 0 && <span className="text-muted-foreground"> Columns used: {preview.columns.join(", ")}.</span>}</p>
             {(preview.skipped.length > 0 || preview.warnings.length > 0) && (
               <ul className="max-h-40 space-y-0.5 overflow-auto text-xs" data-testid="regimport-notes">
-                {preview.skipped.map((s, i) => <li key={`s${i}`} className="text-destructive">Row {s.row}: skipped. {s.reason}</li>)}
-                {preview.warnings.map((w, i) => <li key={`w${i}`} className="text-muted-foreground">Row {w.row}: {w.message}</li>)}
+                {groupSkipped(preview.skipped).map((g, i) => <li key={`s${i}`} className="text-destructive">Skipped, {rowsLabel(g.rows)}: {g.message}</li>)}
+                {groupNotes(preview.warnings).map((g, i) => <li key={`w${i}`} className="text-muted-foreground">{g.message} <span className="whitespace-nowrap">({rowsLabel(g.rows)})</span></li>)}
               </ul>
             )}
             <Button data-testid="regimport-apply" disabled={!preview.items.length} onClick={apply}>Add {preview.items.length} {preview.items.length === 1 ? "row" : "rows"} to {k.label.toLowerCase()}</Button>

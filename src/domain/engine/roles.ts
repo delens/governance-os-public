@@ -75,15 +75,18 @@ const PAGE_LINKS: Record<string, { to: string; tab?: string }> = {
   "Data contract": { to: "/registers", tab: "contracts" },
 };
 
+/** Add the link that opens one reference. */
+export function withLink(r: RoleReference): RoleItem {
+  const byName = NAME_LINKS[r.kind];
+  if (byName) return { ...r, to: byName.to, search: { ...(byName.tab ? { tab: byName.tab } : {}), q: r.label.slice(0, 80) } };
+  const page = PAGE_LINKS[r.kind];
+  if (page) return { ...r, to: page.to, ...(page.tab ? { search: { tab: page.tab } } : {}) };
+  return { ...r };
+}
+
 /** Everything a role is named on (as owner, steward, custodian or reviewer), each with a link to open it. "My items" for a role. */
 export function roleItems(m: ModelState, id: string): RoleItem[] {
-  return roleReferences(m, id).map((r) => {
-    const byName = NAME_LINKS[r.kind];
-    if (byName) return { ...r, to: byName.to, search: { ...(byName.tab ? { tab: byName.tab } : {}), q: r.label.slice(0, 80) } };
-    const page = PAGE_LINKS[r.kind];
-    if (page) return { ...r, to: page.to, ...(page.tab ? { search: { tab: page.tab } } : {}) };
-    return { ...r };
-  });
+  return roleReferences(m, id).map(withLink);
 }
 
 /** The items as a spreadsheet: type, item. */

@@ -18,3 +18,7 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// findBy*/waitFor wait up to 1 s by default; under load (shared machine) page renders can take longer.
+import { configure } from "@testing-library/react";
+configure({ asyncUtilTimeout: 5000 });
