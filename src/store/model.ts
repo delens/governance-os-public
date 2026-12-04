@@ -1,4 +1,6 @@
 import { syncLineage } from "@/domain/engine/lineage";
+import { appendAudit, diffModels } from "@/domain/engine/audit";
+import { closePeriodInPlace } from "@/domain/engine/periods";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createSeed, upgradeModel } from "@/domain/seed";
@@ -30,17 +32,22 @@ interface Store {
   /** Replace the working model with an empty one for the person's own company. */
   startOwn: () => void;
   importModel: (m: ModelState) => void;
+  /** Store a period snapshot for the next steering report's "since last period". */
+  closePeriod: (label: string) => void;
 }
 
 export const useGov = create<Store>()(
   persist(
     (set, get) => {
+      // Every change goes into the change log: what was added, changed, removed or approved.
+      const logged = (before: ModelState, after: ModelState) => { appendAudit(after, diffModels(before, after)); return after; };
       const edit = (fn: (m: ModelState) => void) => {
-        const m = structuredClone(get().model);
+        const before = get().model;
+        const m = structuredClone(before);
         fn(m);
         syncLineage(m);
         m.version += 1;
-        set({ model: m });
+        set({ model: logged(before, m) });
       };
       return {
         model: createSeed(),
@@ -81,8 +88,14 @@ export const useGov = create<Store>()(
           i.history.push({ at: new Date().toISOString(), stage: prev, note: note ?? (reopened ? `Reopened to ${prev}` : `Moved back to ${prev}`) });
         }),
         addIssue: (i) => edit((m) => { m.dqIssues.unshift(i); }),
-        applyFix: (f) => set({ model: applyAutoFix(get().model, f) }),
-        applyAllFixes: () => { const m = applyAllAutoFixes(get().model); if (m === get().model) return; m.version = get().model.version + 1; set({ model: m }); },
+        applyFix: (f) => { const before = get().model; const m = applyAutoFix(before, f); set({ model: m === before ? m : logged(before, { ...m }) }); },
+        applyAllFixes: () => { const before = get().model; const m = applyAllAutoFixes(before); if (m === before) return; m.version = before.version + 1; set({ model: logged(before, m) }); },
+        closePeriod: (label) => {
+          const m = structuredClone(get().model);
+          m.version += 1;
+          closePeriodInPlace(m, label);
+          set({ model: m });
+        },
         resetDemo: () => set({ model: createSeed() }),
         startOwn: () => set({ model: createBlankModel() }),
         importModel: (m) => set({ model: upgradeModel(m) }),

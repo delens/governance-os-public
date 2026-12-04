@@ -18,21 +18,27 @@ import {
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
+import { documentReviewOverdue, documents, newDocument } from "@/domain/engine/documents";
+import { changesSince, summarizeChanges } from "@/domain/engine/audit";
+import { lastPeriod } from "@/domain/engine/periods";
+import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "@/domain/types";
+import type { AuditEntry, DocumentRecord } from "@/domain/types";
+import { useState } from "react";
 
 export const Route = createFileRoute("/registers")({
   validateSearch: tabSearch,
   head: () => ({ meta: [
     { title: "Registers · Governance OS" },
-    { name: "description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports and data contracts, each with an owner and the systems that carry it." },
+    { name: "description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports, data contracts and governed documents, each with an owner, plus a log of every change." },
     { property: "og:title", content: "Registers · Governance OS" },
-    { property: "og:description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports and data contracts, each with an owner and the systems that carry it." },
+    { property: "og:description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports, data contracts and governed documents, each with an owner, plus a log of every change." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
   component: Registers,
 });
 
-const TABS = ["master", "reference", "processing", "retention", "reports", "contracts"] as const;
+const TABS = ["master", "reference", "processing", "retention", "reports", "contracts", "documents", "changes"] as const;
 const NONE = "__none";
 
 function Registers() {
@@ -42,7 +48,7 @@ function Registers() {
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "master";
   return (
     <div className="space-y-4">
-      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports and data contracts." />
+      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports, data contracts, documents and the change log." />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="master">Master data ({masterEntities(m).length})</TabsTrigger>
@@ -51,6 +57,8 @@ function Registers() {
           <TabsTrigger value="retention">Retention ({retentionRules(m).length})</TabsTrigger>
           <TabsTrigger value="reports">Reports ({reportAssets(m).length})</TabsTrigger>
           <TabsTrigger value="contracts">Data contracts ({(m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length})</TabsTrigger>
+          <TabsTrigger value="documents">Documents ({documents(m).length})</TabsTrigger>
+          <TabsTrigger value="changes">Change log</TabsTrigger>
         </TabsList>
         <TabsContent value="master"><MasterTab /></TabsContent>
         <TabsContent value="reference"><ReferenceTab /></TabsContent>
@@ -58,6 +66,8 @@ function Registers() {
         <TabsContent value="retention"><RetentionTab /></TabsContent>
         <TabsContent value="reports"><ReportsTab /></TabsContent>
         <TabsContent value="contracts"><ContractsTab /></TabsContent>
+        <TabsContent value="documents"><DocumentsTab /></TabsContent>
+        <TabsContent value="changes"><ChangeLogTab /></TabsContent>
       </Tabs>
     </div>
   );
@@ -103,7 +113,7 @@ function IdChips({ ids, options, onChange, addLabel, label }: { ids: string[]; o
   );
 }
 
-function useUpdater<K extends "masterEntities" | "codeLists" | "processingActivities" | "retentionRules" | "reports">(key: K) {
+function useUpdater<K extends "masterEntities" | "codeLists" | "processingActivities" | "retentionRules" | "reports" | "documents">(key: K) {
   const edit = useGov((s) => s.edit);
   type T = NonNullable<ModelState[K]>[number];
   return {
@@ -445,6 +455,127 @@ function ContractsTab() {
           </Card>
         );
       })}
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<DocumentRecord["status"], string> = { draft: "Draft", "in-review": "In review", approved: "Approved", retired: "Retired" };
+
+function DocumentsTab() {
+  const m = useModel();
+  const { upd, add, remove } = useUpdater("documents");
+  const list = documents(m);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="max-w-3xl text-xs text-muted-foreground">Policies, standards, procedures, guidelines and kept records, each with an owner, a different approver (four eyes), the approved version and the next review. Approving a document writes it to the change log.</p>
+        <Button size="sm" onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>
+      </div>
+      {list.length === 0 && <EmptyState title="No documents yet" body="Start with the data governance policy, the data quality standard and the issue procedure." action={<Button onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>} />}
+      {list.map((d) => {
+        const late = documentReviewOverdue(d);
+        const selfApproved = !!d.ownerRoleId && d.ownerRoleId === d.approverRoleId;
+        return (
+          <Card key={d.id}>
+            <CardHeader className="flex flex-row items-center gap-2 space-y-0 pb-2">
+              <CommitInput label={`Title of ${d.id}`} className="h-8 max-w-md text-sm font-medium" value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} />
+              <Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="ml-auto whitespace-nowrap text-[11px]">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>
+              <OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Type">
+                <Select value={d.kind} onValueChange={(v) => upd(d.id, (t) => { t.kind = v as DocumentRecord["kind"]; })}>
+                  <SelectTrigger className="h-8 text-xs capitalize" aria-label={`Type of ${d.title}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{DOCUMENT_KINDS.map((k) => <SelectItem key={k} value={k} className="capitalize">{k}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              <Field label="Status">
+                <Select value={d.status} onValueChange={(v) => upd(d.id, (t) => {
+                  t.status = v as DocumentRecord["status"];
+                  if (t.status === "approved") {
+                    const today = new Date().toISOString().slice(0, 10);
+                    t.approvedOn = today;
+                    if (!t.reviewDue || Date.parse(t.reviewDue) < Date.now()) t.reviewDue = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+                  }
+                })}>
+                  <SelectTrigger className="h-8 text-xs" aria-label={`Status of ${d.title}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>{DOCUMENT_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABEL[s]}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+              <Field label="Version"><CommitInput label={`Version of ${d.title}`} value={d.version} onCommit={(v) => upd(d.id, (t) => { t.version = v; })} /></Field>
+              <Field label="Next review"><CommitInput label={`Next review of ${d.title}`} placeholder="YYYY-MM-DD" className={cn(late && "border-destructive")} value={d.reviewDue.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.reviewDue = v; })} /></Field>
+              <Field label="Owner"><RoleSelect m={m} value={d.ownerRoleId} allowNone label={`Owner of ${d.title}`} onChange={(v) => upd(d.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
+              <Field label="Approver"><RoleSelect m={m} value={d.approverRoleId} allowNone label={`Approver of ${d.title}`} onChange={(v) => upd(d.id, (t) => { t.approverRoleId = v ?? null; })} />
+                {selfApproved && <p className="mt-1 text-[11px] text-warning-foreground">Owner and approver are the same role: pick a second pair of eyes.</p>}
+              </Field>
+              <Field label="Approved on"><CommitInput label={`Approval date of ${d.title}`} placeholder="YYYY-MM-DD" value={d.approvedOn.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.approvedOn = v; })} /></Field>
+              <Field label="Where it lives"><CommitInput label={`Location of ${d.title}`} placeholder="Address or path" value={d.location} onCommit={(v) => upd(d.id, (t) => { t.location = v; })} /></Field>
+              <Field label="What it covers" className="sm:col-span-2 lg:col-span-4"><CommitInput label={`Summary of ${d.title}`} value={d.summary} onCommit={(v) => upd(d.id, (t) => { t.summary = v; })} /></Field>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+const KIND_LABEL: Record<AuditEntry["kind"], string> = { change: "Change", approval: "Approval", "period-close": "Period close" };
+
+function ChangeLogTab() {
+  const m = useModel();
+  const last = lastPeriod(m);
+  const fallback = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const [since, setSince] = useState((last?.at ?? fallback).slice(0, 10));
+  const [kind, setKind] = useState<"all" | AuditEntry["kind"]>("all");
+  const all = changesSince(m, since);
+  const rows = kind === "all" ? all : all.filter((e) => e.kind === kind);
+  const sum = summarizeChanges(all);
+  const days = new Map<string, AuditEntry[]>();
+  // Group by the reader's local day, show local times.
+  const localDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  for (const e of rows) { const d = localDay(e.at); days.set(d, [...(days.get(d) ?? []), e]); }
+  return (
+    <div className="space-y-3">
+      <p className="max-w-3xl text-xs text-muted-foreground">Every edit is written here automatically: what was added, changed, removed or approved, and when. Pick a date to see what changed since then. The log keeps the newest 400 lines; a period close keeps its own snapshot.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1 text-xs">
+          <span className="block font-medium">What changed since</span>
+          <input type="date" value={since} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSince(e.target.value || fallback)} className="h-8 rounded-md border bg-background px-2 text-sm" aria-label="Show changes since" />
+        </label>
+        {last && <Button size="sm" variant="outline" onClick={() => setSince(last.at.slice(0, 10))}>Since {last.label}</Button>}
+        <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
+          <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by type"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All entries</SelectItem><SelectItem value="change">Changes</SelectItem><SelectItem value="approval">Approvals</SelectItem><SelectItem value="period-close">Period closes</SelectItem></SelectContent>
+        </Select>
+      </div>
+      <Card>
+        <CardContent className="flex flex-wrap gap-x-6 gap-y-1 py-3 text-sm" data-testid="change-summary">
+          <span><span className="font-semibold">{sum.total}</span> entries</span>
+          <span><span className="font-semibold">{sum.added}</span> added</span>
+          <span><span className="font-semibold">{sum.changed}</span> changed</span>
+          <span><span className="font-semibold">{sum.removed}</span> removed</span>
+          <span><span className="font-semibold">{sum.approvals}</span> approvals</span>
+          {sum.areas.length > 0 && <span className="text-muted-foreground">Most active: {sum.areas.slice(0, 3).map(([a, n]) => `${a} (${n})`).join(", ")}</span>}
+        </CardContent>
+      </Card>
+      {rows.length === 0 && <EmptyState title="Nothing changed in this window" body="Pick an earlier date, or make a change: it appears here straight away." />}
+      {[...days.entries()].map(([d, es]) => (
+        <div key={d}>
+          <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{d}</h3>
+          <ul className="divide-y rounded-md border text-sm">
+            {es.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5">
+                <span className="w-12 shrink-0 font-mono text-[11px] text-muted-foreground">{new Date(e.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                <Badge variant={e.kind === "approval" ? "secondary" : "outline"} className="text-[10px]">{KIND_LABEL[e.kind]}</Badge>
+                <span className="text-muted-foreground">{e.area}:</span>
+                <span className="font-medium">{e.label}</span>
+                <span className="text-muted-foreground">{e.action}</span>
+                {e.detail && <span className="text-xs text-muted-foreground">({e.detail})</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

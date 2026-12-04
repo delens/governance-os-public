@@ -16,6 +16,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { CostField } from "@/components/gov/CostField";
+import { applyCost } from "@/domain/engine/cost";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { bandStatus, closeBlocker, effectivePassRate, linkBands, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
@@ -163,7 +165,7 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
   const c = i && m.cdes.find((x) => x.id === i.cdeId);
   return (
     <Sheet open={!!i} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-[460px] overflow-y-auto sm:max-w-[460px]">
+      <SheetContent className="w-full overflow-y-auto sm:w-[460px] sm:max-w-[460px]">
         {i && (
           <>
             <SheetHeader><SheetTitle className="pr-6">{i.title}</SheetTitle><SheetDescription>{i.id} · {c?.name} · {i.report}</SheetDescription></SheetHeader>
@@ -191,6 +193,8 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
                 <FieldHelp>The class of cause. Add a short note below if it helps a colleague.</FieldHelp>
                 <Textarea key={`rc${i.rootCause}`} defaultValue={i.rootCause} maxLength={400} rows={2} onBlur={(e) => e.target.value !== i.rootCause && upd((x) => { x.rootCause = e.target.value.slice(0, 400); })} /></div>
               <div className="space-y-1.5"><Label>Remediation</Label><FieldHelp>What will be done to fix it. Up to 400 characters.</FieldHelp><Textarea key={`rm${i.remediation}`} defaultValue={i.remediation} maxLength={400} rows={2} onBlur={(e) => e.target.value !== i.remediation && upd((x) => { x.remediation = e.target.value.slice(0, 400); })} /></div>
+              <div className="space-y-1.5"><Label>Cost of failure</Label><FieldHelp>A rough monthly estimate while the issue stays open: scrap, returns, late deliveries, rework. It feeds the scorecard and the steering report.</FieldHelp>
+                <CostField label={i.title} value={i} onChange={(p) => upd((x) => applyCost(x, p))} /></div>
               <div>
                 <Label>History</Label>
                 <ol className="mt-2 space-y-1.5 border-l pl-3">

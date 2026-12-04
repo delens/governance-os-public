@@ -1,12 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
-import { Printer } from "lucide-react";
+import { Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
 import { cn } from "@/lib/utils";
-import { useModel } from "@/store/model";
+import { formatEur, type Exposure } from "@/domain/engine/cost";
+import { useGov, useModel } from "@/store/model";
+import { toast } from "sonner";
 import { buildReport } from "@/domain/engine/report";
 import type { Severity } from "@/domain/types";
+import type { ReportData } from "@/domain/engine/report";
 
 export const Route = createFileRoute("/report")({
   head: () => ({ meta: [
@@ -72,6 +75,7 @@ function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: str
 
 function ReportPage() {
   const m = useModel();
+  const closePeriod = useGov((st) => st.closePeriod);
   const r = useMemo(() => buildReport(m), [m]);
   const s = r.summary;
   const [fullPlan, setFullPlan] = useState(false);
@@ -80,7 +84,10 @@ function ReportPage() {
     <div className="mx-auto max-w-4xl">
       <div className="print:hidden">
         <PageHeader title="Steering committee report" desc="One document for the steering committee, built from the model as it is now. Use your browser’s “Save as PDF” to send it."
-          actions={<Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save as PDF</Button>} />
+          actions={<div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => { const label = `Steering committee ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`; closePeriod(label); toast.success("Period closed", { description: `The next report compares with ${label}.` }); }}><Flag className="h-4 w-4" />Close period</Button>
+            <Button onClick={() => window.print()}><Printer className="h-4 w-4" />Print or save as PDF</Button>
+          </div>} />
       </div>
       <article className="report rounded-lg border bg-background p-6 sm:p-10 print:border-0 print:p-0" data-testid="report">
         <header>
@@ -100,39 +107,44 @@ function ReportPage() {
           <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
         </Section>
 
-        <Section n={2} title="Top gaps" note="The most severe weaknesses the checks found, with the fix.">
+        <Section n={2} title="Since last period" note={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label} (${new Date(r.sincePeriod.since.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).` : undefined}>
+          <SinceLastPeriod r={r} />
+        </Section>
+
+        <Section n={3} title="Top gaps" note="The most severe weaknesses the checks found, with the fix.">
           <T head={["Severity", "Gap", "Fix"]} empty="No gaps found." rows={r.gaps.map((g) => [<span key="s" className={cn("font-medium capitalize", SEV[g.severity])}>{g.severity}</span>, g.title, <span key="f" className="text-muted-foreground">{g.fix}</span>])} />
         </Section>
 
-        <Section n={3} title="Owners and vacancies">
+        <Section n={4} title="Owners and vacancies">
           <p className="text-sm">{r.people.named} of {r.people.roles} roles have a named person{r.people.unnamed ? `; ${r.people.unnamed} starter role${r.people.unnamed > 1 ? "s" : ""} still need${r.people.unnamed > 1 ? "" : "s"} one` : ""}. {r.people.cdesWithoutOwner.length ? `${r.people.cdesWithoutOwner.length} critical data element${r.people.cdesWithoutOwner.length > 1 ? "s have" : " has"} no named owner: ${r.people.cdesWithoutOwner.join(", ")}.` : "Every critical data element has a named owner."}</p>
           <div className="mt-3"><T head={["Vacant role", "Area"]} empty="No vacant roles." rows={r.people.vacant.map((v) => [v.role, v.area || "—"])} /></div>
         </Section>
 
-        <Section n={4} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
+        <Section n={5} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
           {r.dq.total > 0 ? (
             <>
               <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{r.dq.technical ? ` (measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"})` : ""}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
               {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
             </>
           ) : <p className="text-sm text-muted-foreground">No business quality rules are linked to critical data yet.</p>}
+          {r.exposure && <CostExposure e={r.exposure} />}
           <div className="mt-3" />
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
         </Section>
 
-        <Section n={5} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
+        <Section n={6} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
           <T head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
         </Section>
 
-        <Section n={6} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
+        <Section n={7} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
           <T head={["Data source", "AI use", "Risk band", "Logged", "Tools", "Last review"]} empty="No AI usage rules recorded yet." rows={r.aiRules.map((a) => [a.source, a.permission, a.risk, a.logged ? "Yes" : "No", a.tools, a.review])} />
         </Section>
 
-        <Section n={7} title="Open decisions" note="What the committee or a named owner needs to decide.">
+        <Section n={8} title="Open decisions" note="What the committee or a named owner needs to decide.">
           <T head={["Decision", "Who"]} empty="Nothing waiting for a decision." rows={r.decisions.map((d) => [d.what, d.who])} />
         </Section>
 
-        <Section n={8} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
+        <Section n={9} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
           <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
           {planCapped && (
             <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 print:hidden" aria-expanded={fullPlan} onClick={() => setFullPlan((v) => !v)}>
@@ -146,3 +158,47 @@ function ReportPage() {
     </div>
   );
 }
+
+function fmt(v: number, unit: string) { return `${Math.round(v * 10) / 10}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`; }
+
+function SinceLastPeriod({ r }: { r: ReportData }) {
+  const p = r.sincePeriod;
+  if (!p) return <p className="text-sm text-muted-foreground">No period has been closed yet. Use “Close period” after the meeting, and the next report will show what moved: measures, issues opened and closed, and gaps fixed.</p>;
+  const up = p.kpis.filter((k) => k.better).length;
+  const down = p.kpis.length - up;
+  const dh = p.health.now - p.health.before;
+  return (
+    <div className="space-y-3 text-sm" data-testid="since-last-period">
+      <p>Model health <strong>{p.health.before} → {p.health.now}</strong> ({dh >= 0 ? "+" : ""}{dh}). {p.kpis.length ? `${up} measure${up === 1 ? "" : "s"} improved, ${down} got worse.` : "No measure moved."} {p.issuesOpened.length} issue{p.issuesOpened.length === 1 ? "" : "s"} opened and {p.issuesClosed.length} closed. {p.findingsFixed.length} gap{p.findingsFixed.length === 1 ? "" : "s"} fixed and {p.findingsNew.length} new. {p.changes.total} change{p.changes.total === 1 ? "" : "s"} in the log{p.changes.approvals ? `, ${p.changes.approvals} approval${p.changes.approvals === 1 ? "" : "s"}` : ""}.</p>
+      {p.exposure && <p>Monthly cost of data failures <strong>{formatEur(p.exposure.before)} → {formatEur(p.exposure.now)}</strong>.</p>}
+      {p.kpis.length > 0 && <T head={["Measure", "Then", "Now", ""]} empty="" rows={p.kpis.map((k) => [k.name, <span key="b" className="font-mono">{fmt(k.before, k.unit)}</span>, <span key="n" className="font-mono">{fmt(k.now, k.unit)}</span>, <span key="d" className={k.better ? "text-success" : "text-destructive"}>{k.better ? "better" : "worse"}</span>])} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <MiniList title="Issues opened" items={p.issuesOpened.map((i) => `${i.id} ${i.title}`)} />
+        <MiniList title="Issues closed" items={p.issuesClosed.map((i) => `${i.id} ${i.title}`)} />
+        <MiniList title="Gaps fixed" items={p.findingsFixed} />
+        <MiniList title="New gaps" items={p.findingsNew} />
+      </div>
+      <p className="text-xs text-muted-foreground print:hidden">Every change is in the <Link to="/registers" search={{ tab: "changes" }} className="underline">change log</Link>.</p>
+    </div>
+  );
+}
+
+function CostExposure({ e }: { e: Exposure }) {
+  return (
+    <div className="mt-3 space-y-2 text-sm" data-testid="report-exposure">
+      <p>Estimated cost of these failures: <strong>{formatEur(e.total)} a month</strong>{e.byDriver.length ? `, mostly ${e.byDriver.slice(0, 2).map((d) => d.driver).join(" and ")}` : ""}. Owners' estimates, counted once per failure.</p>
+      <T head={["Top cost drivers", "Per month", "Items"]} empty="" rows={e.byDriver.slice(0, 5).map((d) => [<span key="d" className="capitalize">{d.driver}</span>, <span key="c" className="font-mono">{formatEur(d.cost)}</span>, <span key="n" className="font-mono">{d.count}</span>])} />
+      <p className="text-xs text-muted-foreground">Largest single items: {e.items.slice(0, 3).map((i) => `${i.label} (${formatEur(i.cost)})`).join("; ")}.</p>
+    </div>
+  );
+}
+
+function MiniList({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title} ({items.length})</div>
+      {items.length ? <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">{items.slice(0, 6).map((t) => <li key={t}>{t}</li>)}{items.length > 6 && <li className="list-none text-muted-foreground">and {items.length - 6} more</li>}</ul> : <p className="mt-1 text-xs text-muted-foreground">None.</p>}
+    </div>
+  );
+}
+
