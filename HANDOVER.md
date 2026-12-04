@@ -120,6 +120,16 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 19:00 CET: first UX and UI pass (664 tests)
+1. **Phone**: the demo banner is two lines instead of four (the long wording stays on desktop); tab rows scroll sideways in one line instead of wrapping to three; headline numbers on Missions, Glossary and AI rules sit two across; the committee-pack matrix scrolls inside its own box instead of widening the page. No page now scrolls sideways on a 390 px screen.
+2. **Touch targets**: banner links, "Learn more", the menu button and the Review filter chips are taller on the phone. Banner links are underlined so they read as links.
+3. **Navigation**: the menu group "Usage" is now "Use & adoption". The Report page links to the short committee pack.
+4. Keyboard: every sidebar stop shows a focus ring and a skip link comes first (checked live).
+
+### 4 December, 18:55 CET: committee pack and owner filters (664 tests)
+1. **Committee pack** (menu ⋯, "Committee pack (print)", `/pack`): one printable page with the health summary, top findings, "What changed" against a saved file you choose, and "Who answers for what". Print CSS only; checked as a real PDF on the live site.
+2. **Owner filter** on the Glossary, Data elements and Registers lists (dropdown and `?owner=`); it matches the owner or the steward. Matrix cells open those filtered lists.
+
 ### 4 December, 18:25 CET: update-in-place import (opt-in), clickable "Who answers for what", print view (651 tests)
 1. **Update existing** on the Import page (glossary terms, data elements) and on the Registers card (processing records, retention rules, master data, code lists, reports, documents). Rows are matched by name. The preview reads "N to add, M to update (F fields changed), K unchanged" and, with the toggle on, lists old value to new value per field. The toggle is off by default: matching rows are skipped as before. Only columns present in the sheet with a filled cell are compared; an empty cell never clears a field; an unknown owner, status or data element keeps the old value with a note. Data contracts stay add-only. An export of the same model re-imports as nothing to update (tested for every kind). Code: `src/domain/engine/update-plan.ts`, `planUpdate` in `sheet-import.ts`, `planRegisterUpdate` / `applyRegisterUpdates` in `register-import.ts`, `src/components/gov/UpdateOptIn.tsx`.
 2. **Who answers for what**: each number in the matrix (role by type, row total, "No owner") opens the list of those items in place, each a link.
