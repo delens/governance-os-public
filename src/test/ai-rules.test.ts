@@ -13,7 +13,7 @@ import { AI_RULES } from "@/domain/seed-ai-rules";
 import type { AiRule, ModelState } from "@/domain/types";
 
 const clone = <T>(x: T): T => structuredClone(x);
-const rule = (patch: Partial<AiRule>): AiRule => ({ ...newAiRule(), id: "x", source: "Test source", ownerRoleId: "r-hodg", sensitivity: "Internal", permission: "Internal AI tools only", tools: "Tool A", logged: true, reviewed: new Date().toISOString().slice(0, 10), ...patch });
+const rule = (patch: Partial<AiRule>): AiRule => ({ ...newAiRule(), id: "x", source: "Test source", cdeIds: ["cde-cust-id"], ownerRoleId: "r-hodg", sensitivity: "Internal", permission: "Internal AI tools only", tools: "Tool A", logged: true, reviewed: new Date().toISOString().slice(0, 10), ...patch });
 const withRules = (rules: AiRule[]): ModelState => { const m = createSeed(); m.aiRules = rules; return m; };
 const kinds = (m: ModelState) => aiRuleGaps(m).map((g) => g.kind);
 

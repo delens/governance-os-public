@@ -30,6 +30,7 @@ const AI_IMPACT: Record<AiGapKind, string> = {
   logging: "If something goes wrong, nobody can see what was shared.",
   review: "The rule may no longer match the tools or the data.",
   high_risk: "A high-risk use is missing logging or a named owner.",
+  no_cdes: "Data owners cannot see that AI tools may use their sensitive data, so the rule is easy to miss when the data changes.",
 };
 
 /** Detects structural weaknesses in the model. Pure. */

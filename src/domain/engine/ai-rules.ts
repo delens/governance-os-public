@@ -1,5 +1,5 @@
 import type { AiPermission, AiRule, AiTool, Classification, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
-import { AI_TOOLS } from "../seed-ai-rules";
+import { AI_RULES, AI_TOOLS } from "../seed-ai-rules";
 import { getRole, needsPerson } from "./helpers";
 
 /** A rule counts as current when it was reviewed within this many days. */
@@ -8,7 +8,7 @@ const DAY = 86400000;
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk";
+export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk" | "no_cdes";
 
 /** What the Fix button does for a gap. "edit" opens the rule so the person can decide. */
 export type AiGapAction =
@@ -148,7 +148,8 @@ export function syncRuleToolsText(m: ModelState, r: AiRule): void {
 export function normalizeAiModel(old: ModelState): ModelState {
   const rules = Array.isArray(old.aiRules) ? old.aiRules : [];
   const complete = Array.isArray(old.aiTools)
-    && rules.every((r) => Array.isArray(r.toolIds) && "aiActRisk" in r && "purpose" in r && "actRole" in r && typeof (r.notes ?? "") === "string");
+    && rules.every((r) => Array.isArray(r.toolIds) && "aiActRisk" in r && "purpose" in r && "actRole" in r && Array.isArray(r.cdeIds) && typeof (r.notes ?? "") === "string")
+    && rules.every((r) => (r.cdeIds ?? []).every((id) => (old.cdes ?? []).some((c) => c.id === id)));
   if (complete) return old;
   const tools = [...(old.aiTools ?? [])];
   const next: ModelState = { ...old, aiRules: rules.map((r) => ({ ...r })), aiTools: tools };
@@ -174,9 +175,32 @@ export function normalizeAiModel(old: ModelState): ModelState {
     if (r.aiActRisk === undefined) r.aiActRisk = null;
     if (r.actRole === undefined) r.actRole = null;
     if (r.notes === undefined) r.notes = "";
+    if (!Array.isArray(r.cdeIds)) {
+      const demo = next.kind !== "own" ? AI_RULES.find((x) => x.id === r.id) : undefined;
+      r.cdeIds = demo?.cdeIds ? [...demo.cdeIds] : [];
+    }
+    // A data element that no longer exists in the catalogue is dropped from the rule.
+    r.cdeIds = r.cdeIds.filter((id) => (next.cdes ?? []).some((c) => c.id === id));
     syncRuleToolsText(next, r);
   }
   return next;
+}
+
+/** Linked critical data element ids that still exist in the catalogue. */
+export function linkedCdeIds(m: ModelState, r: AiRule): string[] {
+  return (r.cdeIds ?? []).filter((id) => m.cdes.some((c) => c.id === id));
+}
+
+/** Take a deleted critical data element out of every AI rule that names it. */
+export function removeCdeLinksFromAiRules(m: ModelState, cdeId: string): void {
+  for (const r of m.aiRules ?? []) {
+    if ((r.cdeIds ?? []).includes(cdeId)) r.cdeIds = (r.cdeIds ?? []).filter((id) => id !== cdeId);
+  }
+}
+
+/** AI rules that name this critical data element. */
+export function aiRulesForCde(m: ModelState, cdeId: string): AiRule[] {
+  return (m.aiRules ?? []).filter((r) => (r.cdeIds ?? []).includes(cdeId));
 }
 
 /** Whole days since the last review, or null when never reviewed. */
@@ -219,6 +243,8 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       fix: "Write in Conditions which uses are allowed and which identifying fields must be kept out.", fixLabel: "Add conditions", action: { kind: "edit" } });
     if (permits(r) && !hasApprovedTools(r)) add({ kind: "tools", severity: "medium", title: "No approved AI tools listed",
       fix: "List the AI tools people may use with this data.", fixLabel: "List tools", action: { kind: "edit" } });
+    if (permits(r) && sensitive(r.sensitivity) && linkedCdeIds(m, r).length === 0) add({ kind: "no_cdes", severity: "medium", title: "No critical data elements linked",
+      fix: "Open the rule and tick the critical data elements it covers, so owners can see which AI rules apply to their data. If none fits yet, add the data element in the Catalogue first.", fixLabel: "Link data elements", action: { kind: "edit" } });
     if (permits(r) && sensitive(r.sensitivity) && !r.logged) add({ kind: "logging", severity: "medium", title: "Prompts and outputs are not logged",
       fix: "Switch logging on so you can check later what was shared.", fixLabel: "Switch logging on", action: { kind: "logOn" } });
     if (r.aiActRisk === "high-risk" && (ownerMissing(m, r) || !r.logged)) add({ kind: "high_risk", severity: "high", title: "High-risk use is missing logging or a named owner",
@@ -259,7 +285,7 @@ export function permissionCounts(m: ModelState): Record<AiPermission | "none", n
 }
 
 export function newAiRule(): AiRule {
-  return { id: `air-${Date.now()}`, source: "New source", systemId: null, ownerRoleId: null, sensitivity: "Internal", permission: null, tools: "", toolIds: [], purpose: null, aiActRisk: null, actRole: null, conditions: "", notes: "", logged: false, reviewed: null };
+  return { id: `air-${Date.now()}`, source: "New source", systemId: null, cdeIds: [], ownerRoleId: null, sensitivity: "Internal", permission: null, tools: "", toolIds: [], purpose: null, aiActRisk: null, actRole: null, conditions: "", notes: "", logged: false, reviewed: null };
 }
 
 export function removeAiRuleFrom(m: ModelState, id: string): void {

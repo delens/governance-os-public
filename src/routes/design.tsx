@@ -17,12 +17,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { ORG_MODELS } from "@/domain/practice";
-import { checkRaciRow } from "@/domain/engine/raci";
+import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/raci";
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
 import { removeRoleFrom, roleReferences, type RoleReference } from "@/domain/engine/roles";
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, MEETING_CADENCES } from "@/domain/types";
+import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
 
 export const Route = createFileRoute("/design")({
   validateSearch: tabSearch,
@@ -399,6 +399,7 @@ function RaciTab() {
   };
   const checks = useMemo(() => Object.fromEntries(m.processes.map((p) => [p.id, checkRaciRow(m, p.id)])), [m]);
   const [onlyProblems, setOnlyProblems] = useState(false);
+  const [view, setView] = useState<"process" | "table">("process");
   const problemCount = m.processes.filter((p) => checks[p.id]!.issues.length > 0).length;
   const shown = onlyProblems ? m.processes.filter((p) => checks[p.id]!.issues.length > 0) : m.processes;
   return (
@@ -413,14 +414,28 @@ function RaciTab() {
           {([["R", "Does the work"], ["A", "Answers for it"], ["C", "Consulted"], ["I", "Told"]] as const).map(([k, l]) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full border bg-background py-0.5 pl-0.5 pr-2"><span className={cn("rounded-full px-1.5 font-mono", RACI_CLS[k])}>{k}</span>{l}</span>
           ))}
-          <span className="text-muted-foreground">· Click a cell to change it.</span>
+          <span className="text-muted-foreground">· {view === "table" ? "Click a cell to change it." : "Change a letter with its menu, or add a role to a process."}</span>
         </div>
+        <div className="inline-flex w-fit rounded-md border p-0.5 text-xs print:hidden" role="group" aria-label="View">
+          {([["process", "By process"], ["table", "All roles table"]] as const).map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)} className={cn("rounded px-3 py-1 font-medium", view === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{l}</button>
+          ))}
+        </div>
+        {m.processes.length === 0 ? (
+          <div className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">No governance processes yet. Add a process, then say who does the work and who answers for it.</div>
+        ) : (
         <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm", problemCount ? "border-destructive/30 bg-destructive/5" : "border-success/30 bg-success/5")}>
           <span className="font-medium">{problemCount ? `${problemCount} process${problemCount === 1 ? " needs" : "es need"} attention` : "Every process is set up correctly"}</span>
           {problemCount > 0 && <label className="flex items-center gap-2 text-xs print:hidden"><Switch checked={onlyProblems} onCheckedChange={setOnlyProblems} />Show only processes that need attention</label>}
         </div>
+        )}
       </CardHeader>
       <CardContent>
+        {view === "process" ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {shown.map((p) => <ProcessRaciCard key={p.id} m={m} processId={p.id} issues={checks[p.id]!.issues} onDelete={() => removeProcess(p.id, p.name)} />)}
+          </div>
+        ) : (
         <div className="relative w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring print:overflow-visible" role="region" aria-label="RACI matrix" tabIndex={0}>
         <table className="text-xs">
           <thead>
@@ -478,6 +493,7 @@ function RaciTab() {
           </tbody>
         </table>
         </div>
+        )}
       </CardContent>
       <AlertDialog open={blockedProc !== null} onOpenChange={(v) => { if (!v) setBlockedProc(null); }}>
         <AlertDialogContent>
@@ -490,6 +506,61 @@ function RaciTab() {
         </AlertDialogContent>
       </AlertDialog>
     </Card>
+  );
+}
+
+function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; processId: string; issues: string[]; onDelete: () => void }) {
+  const edit = useGov((s) => s.edit);
+  const p = m.processes.find((x) => x.id === processId)!;
+  const list = raciAssignments(m, processId);
+  const free = m.roles.filter((r) => !m.raci[processId]?.[r.id]);
+  const setValue = (roleId: string, v: RaciValue) => edit((x) => { const row = (x.raci[processId] ??= {}); if (v) row[roleId] = v; else delete row[roleId]; });
+  return (
+    <div className={cn("rounded-lg border bg-card p-3 print:break-inside-avoid", issues.length > 0 && "border-destructive/40")}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <div className="min-w-0">
+          <CommitInput className="h-8 w-full font-medium" value={p.name} onCommit={(v) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t && v.trim()) t.name = v.trim(); })} />
+          {p.description && <p className="mt-1 text-xs text-muted-foreground">{p.description}</p>}
+        </div>
+        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 print:hidden" aria-label={`Delete ${p.name}`} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+        {issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
+        <label className="flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
+      </div>
+      {issues.length > 0 && <ul className="mt-1 space-y-0.5 text-[11px] text-destructive">{issues.map((i) => <li key={i}>{RACI_WHY[i]}</li>)}</ul>}
+      {list.length === 0 ? <p className="mt-3 text-xs text-muted-foreground">Nobody is assigned yet. Add the role that does the work and the one that answers for it.</p> : (
+        <ul className="mt-3 divide-y">
+          {list.map((a) => (
+            <li key={a.roleId} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 py-2">
+              <Select value={a.value} onValueChange={(v) => setValue(a.roleId, v === "__none" ? null : (v as RaciValue))}>
+                <SelectTrigger aria-label={`${a.roleName} on ${p.name}`} className={cn("h-8 w-14 justify-center gap-1 px-1 font-mono font-semibold print:hidden", RACI_CLS[a.value])}><SelectValue>{a.value}</SelectValue></SelectTrigger>
+                <SelectContent>
+                  {(["R", "A", "C", "I"] as const).map((k) => <SelectItem key={k} value={k}>{k} · {RACI_MEANING[k]}</SelectItem>)}
+                  <SelectItem value="__none">Remove from process</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className={cn("hidden h-6 w-8 items-center justify-center rounded font-mono font-semibold print:inline-flex", RACI_CLS[a.value])}>{a.value}</span>
+              <div className="min-w-0">
+                <div className="text-sm font-medium">{a.roleName}</div>
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {a.reasons.map((r) => <span key={r} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{r}</span>)}
+                </div>
+                {a.warning && <div className="mt-1 text-[11px] text-destructive">{a.warning}</div>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {free.length > 0 && (
+        <div className="mt-2 print:hidden">
+          <Select value="" onValueChange={(roleId) => setValue(roleId, list.some((a) => a.value === "R") ? "C" : "R")}>
+            <SelectTrigger className="h-8 w-full text-xs" aria-label={`Add a role to ${p.name}`}><Plus className="h-3.5 w-3.5" /><SelectValue placeholder="Add a role" /></SelectTrigger>
+            <SelectContent>{free.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}{isVacant(r) ? " (vacant)" : ""}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
   );
 }
 

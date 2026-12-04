@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useMemo, useState } from "react";
+import { aiRulesForCde } from "@/domain/engine/ai-rules";
 import { ArrowRight, ChevronDown, Plus, Search, Trash2 } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
@@ -190,6 +191,16 @@ function Lineage() {
         <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
         <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{m.cdes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
         {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} {el.regulatoryReports.length > 0 && <> · used in {el.regulatoryReports.join(", ")}</>}</span>}
+        {el && (
+          <div className="basis-full text-xs">
+            <span className="font-medium">AI rules that apply: </span>
+            {aiRulesForCde(m, el.id).length === 0 ? <span className="text-muted-foreground">none. No AI usage rule names this data element yet.</span> : (
+              <span className="inline-flex flex-wrap gap-1 align-middle">
+                {aiRulesForCde(m, el.id).map((r) => <Link key={r.id} to="/ai-rules" className="rounded-full border px-2 py-0.5 hover:bg-muted">{r.source} · {r.permission ?? "No decision"}</Link>)}
+              </span>
+            )}
+          </div>
+        )}
       </CardContent></Card>
       <div className="grid gap-3 md:grid-cols-4" role="list" aria-label="Lineage by layer">
         {SYSTEM_LAYERS.map((layer) => (

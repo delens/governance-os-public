@@ -275,6 +275,8 @@ export interface AiRule {
   source: string;
   /** Optional link to a system in the catalogue. */
   systemId?: string | null;
+  /** Critical data elements from the catalogue that this rule covers. */
+  cdeIds?: string[];
   ownerRoleId: string | null;
   sensitivity: DataSensitivity;
   permission: AiPermission | null;

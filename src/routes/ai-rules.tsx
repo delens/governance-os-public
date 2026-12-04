@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, newAiRule, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
+import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, linkedCdeIds, newAiRule, permits, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
 import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, SENSITIVITIES, type AiPermission, type AiRule } from "@/domain/types";
 import { cn } from "@/lib/utils";
@@ -119,6 +119,7 @@ function AiRulesPage() {
                       <TableCell className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">
                         <button type="button" className="text-left text-sm font-medium underline-offset-2 hover:underline" onClick={() => openEdit(r.id)}>{r.source}</button>
                         <div className="text-[11px] text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
+                        <div className="text-[11px] text-muted-foreground">Data elements: {linkedCdeIds(m, r).length ? linkedCdeIds(m, r).map((id) => m.cdes.find((c) => c.id === id)!.name).join(", ") : <span className={cn(permits(r) && (r.sensitivity === "Personal data" || r.sensitivity === "Confidential") && "text-destructive")}>none linked</span>}</div>
                         <div className="text-[11px] text-muted-foreground">Risk: {AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.label ?? "Not assessed"}</div>
                       </TableCell>
                       <TableCell><Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="text-[10px]">{r.sensitivity}</Badge></TableCell>
@@ -261,14 +262,16 @@ function ToolsManager() {
 function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean }; onClose: () => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const [r, setR] = useState<AiRule>({ ...newAiRule(), ...draft.rule, toolIds: draft.rule.toolIds ?? [], notes: draft.rule.notes ?? "" });
+  const [r, setR] = useState<AiRule>({ ...newAiRule(), ...draft.rule, toolIds: draft.rule.toolIds ?? [], cdeIds: draft.rule.cdeIds ?? [], notes: draft.rule.notes ?? "" });
   const [showErrors, setShowErrors] = useState(false);
+  // Elements already linked come first when the dialog opens; the order then stays put while the person ticks.
+  const [cdeOrder] = useState(() => { const linked = new Set(draft.rule.cdeIds ?? []); return [...m.cdes].sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id))); });
   const set = (patch: Partial<AiRule>) => setR((x) => ({ ...x, ...patch }));
   const d = daysSinceReview(r);
   const errors = validateAiRule(m, r);
   const err = (key: keyof typeof errors) => showErrors ? errors[key] : undefined;
   const save = () => {
-    const next: AiRule = { ...r, source: r.source.trim(), conditions: r.conditions.trim(), notes: (r.notes ?? "").trim(), toolIds: r.toolIds ?? [] };
+    const next: AiRule = { ...r, source: r.source.trim(), conditions: r.conditions.trim(), notes: (r.notes ?? "").trim(), toolIds: r.toolIds ?? [], cdeIds: (r.cdeIds ?? []).filter((id) => m.cdes.some((c) => c.id === id)) };
     const check = validateAiRule(m, next);
     if (Object.keys(check).length) { setShowErrors(true); setR(next); return; }
     edit((x) => {
@@ -283,6 +286,11 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
     const cur = new Set(r.toolIds ?? []);
     if (on) cur.add(id); else cur.delete(id);
     set({ toolIds: [...cur] });
+  };
+  const toggleCde = (id: string, on: boolean) => {
+    const cur = new Set(r.cdeIds ?? []);
+    if (on) cur.add(id); else cur.delete(id);
+    set({ cdeIds: [...cur] });
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -383,6 +391,22 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
               </ul>
             )}
             <FieldError>{err("toolIds")}</FieldError>
+          </fieldset>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">Critical data elements covered{(r.cdeIds ?? []).length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{(r.cdeIds ?? []).length} linked</span>}</legend>
+            <FieldHelp>Tick the catalogue data elements this rule covers. Each one then shows this rule in the Catalogue, so its owner knows how AI tools may use it.</FieldHelp>
+            {m.cdes.length === 0 ? <p className="text-xs text-muted-foreground">No critical data elements in the Catalogue yet.</p> : (
+              <ul className="grid max-h-48 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
+                {cdeOrder.map((c) => (
+                  <li key={c.id}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" className="rounded border" checked={(r.cdeIds ?? []).includes(c.id)} onChange={(e) => toggleCde(c.id, e.target.checked)} />
+                      {c.name}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
           </fieldset>
           <div className="space-y-1">
             <Label htmlFor="ar-cond">Conditions</Label>
