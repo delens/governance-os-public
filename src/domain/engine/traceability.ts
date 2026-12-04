@@ -161,3 +161,22 @@ export function recallDrillLine(m: ModelState): string {
   const weak = /(\d+) weak spots?/.exec(last.detail ?? "")?.[1];
   return `last recall drill ${day(last.at)}: ${last.label}, ${weak ? `${weak} weak ${weak === "1" ? "spot" : "spots"}` : "no weak spot"}`;
 }
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** A self-contained, one-page printable call list for a recall drill (same rows as the CSV). */
+export function recallPrintHtml(opts: { company: string; cdeName: string; lot: string; since: string; rows: RecallCall[]; printedAt?: string }): string {
+  const { company, cdeName, lot, since, rows } = opts;
+  const printed = opts.printedAt ?? new Date().toISOString().slice(0, 10);
+  const weak = rows.filter((r) => r.risk).length;
+  const scope = [lot.trim() ? `lot ${lot.trim()}` : "any lot", since ? `since ${since}` : ""].filter(Boolean).join(", ");
+  const body = rows.map((r) => `<tr${r.risk ? ' class="weak"' : ""}><td class="n">${r.step}</td><td><b>${esc(r.system)}</b><br><span class="m">${esc(r.layer)}</span></td><td>${esc(r.custodian)}</td><td>${esc(r.owner)}</td><td>${esc(r.question)}${r.risk ? `<br><span class="w">Watch out: ${esc(r.risk)}</span>` : ""}</td><td class="c"></td></tr>`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Recall call list: ${esc(cdeName)}</title><style>
+@page{size:A4 landscape;margin:12mm}body{font:11px/1.4 system-ui,sans-serif;color:#111;margin:0}h1{font-size:16px;margin:0 0 2px}p{margin:0 0 8px}.m{color:#555}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:4px 6px;vertical-align:top;text-align:left}th{background:#f2f2f2}.n{width:18px;text-align:right}.c{width:90px}
+tr.weak td{background:#fff4f4}.w{color:#a00}footer{margin-top:8px;color:#555}@media screen{body{padding:16px}}</style></head><body>
+<h1>Recall call list: ${esc(cdeName)}</h1>
+<p>${esc(company)} · ${esc(scope)} · ${rows.length} ${rows.length === 1 ? "system" : "systems"} to query, ${weak} with a known weak spot · printed ${esc(printed)}</p>
+<table><thead><tr><th>#</th><th>System</th><th>Who runs it</th><th>Who answers for the data</th><th>Ask</th><th>Called / answer</th></tr></thead><tbody>${body}</tbody></table>
+<footer>Query the systems in this order. Note who you reached and what they found, then record the drill in Governance OS.</footer></body></html>`;
+}

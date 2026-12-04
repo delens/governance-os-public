@@ -13,6 +13,8 @@ import { ESTATE2_GUIDES } from "./guides/estate2";
 import { STICK_GUIDES } from "./guides/stick";
 
 export type { OwnerKey } from "./guides/types";
+import { OWNER_ROLES } from "./guide-shapes";
+export { OWNER_ROLES, needsDeliveryCheck } from "./guide-shapes";
 export type GuideKind = "practice" | "output" | "method" | "measure" | "capability" | "policy" | "accountability";
 
 export interface Deliverable { label: string; kinds: EvidenceKind[] }
@@ -29,18 +31,6 @@ export interface ItemGuide {
   refs: GuideRef[];
 }
 
-/** Starter role each owner key points at. Names match the starter role pack. */
-export const OWNER_ROLES: Record<OwnerKey, { label: string; roleId: string | null }> = {
-  cdo: { label: "Chief Data Officer", roleId: "r-cdo" },
-  lead: { label: "Data Governance Lead", roleId: "r-hodg" },
-  owner: { label: "Data Owner (the business domain's)", roleId: null },
-  steward: { label: "Data Steward", roleId: null },
-  custodian: { label: "Data Custodian (IT system owner)", roleId: "r-custodian" },
-  dpo: { label: "Data Protection Officer", roleId: "r-dpo" },
-  infosec: { label: "Information Security Lead", roleId: "r-infosec" },
-  ai: { label: "AI / Analytics Lead", roleId: "r-ai-lead" },
-  process: { label: "Process Owner", roleId: "r-process" },
-};
 
 /** Owner shown for a guide: the model's own role name when the starter role exists in it, else the typical role. */
 export function ownerLabel(m: ModelState, key: OwnerKey): string {
@@ -83,8 +73,3 @@ const ALL_ROWS: GuideRow[] = [...DECIDE_GUIDES, ...TRUST_GUIDES, ...KNOW_GUIDES,
 export const ITEM_GUIDES: Record<string, ItemGuide> = Object.fromEntries(ALL_ROWS.map((r) => { const g = toGuide(r); return [g.id, g]; }));
 
 export const guideFor = (id: string): ItemGuide | undefined => ITEM_GUIDES[id];
-/** Items whose "Done" or "Approved" state is checked against evidence. */
-export const needsDeliveryCheck = (id: string): boolean => {
-  const g = ITEM_GUIDES[id];
-  return !!g && (g.kind === "practice" || g.kind === "output");
-};
