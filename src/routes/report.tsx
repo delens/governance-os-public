@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { exposureByOwner, formatEur, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
-import { buildReport } from "@/domain/engine/report";
+import { buildReport, unattributedLine } from "@/domain/engine/report";
 import type { Severity } from "@/domain/types";
 import type { ReportData } from "@/domain/engine/report";
 
@@ -25,7 +25,7 @@ const SEV: Record<Severity, string> = { critical: "text-destructive", high: "tex
 
 function Section({ n, title, children, note }: { n: number; title: string; children: ReactNode; note?: string | undefined }) {
   return (
-    <section className="report-section mt-8 break-inside-avoid-page">
+    <section className="report-section mt-8">
       <h2 className="border-b pb-1 text-base font-semibold">{n}. {title}</h2>
       {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
       <div className="mt-3">{children}</div>
@@ -127,7 +127,7 @@ function ReportPage() {
                 <span key="c" className={cn("font-mono", o.critical ? "text-destructive" : "text-muted-foreground")}>{o.critical}</span>,
                 <span key="h" className="font-mono">{o.high}</span>,
               ])} />
-              {r.findingsUnattributed > 0 && <p className="mt-1 text-xs text-muted-foreground">{r.findingsUnattributed} more finding{r.findingsUnattributed > 1 ? "s" : ""} concern the model as a whole rather than one owner.</p>}
+              {r.findingsUnattributed > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="report-model-wide">{unattributedLine(r.findingsUnattributed, r.findingsUnattributedTop)}</p>}
             </div>
           )}
         </Section>
@@ -136,12 +136,12 @@ function ReportPage() {
           {r.dq.total > 0 ? (
             <>
               <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{r.dq.technical ? ` (measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"})` : ""}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
-              {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
+              {r.dq.belowAcceptable.length > 0 && <div className="mt-3"><T head={["Rule", "Data", "Result", "Acceptable / minimum", "Owner"]} empty="" rows={r.dq.belowAcceptable.map((x) => [x.rule, x.cde, <span key="r" className={cn("whitespace-nowrap font-mono", x.status === "red" ? "text-destructive" : "text-warning-foreground")}>{x.result}% {x.status === "red" ? "red" : "amber"}</span>, <span key="l" className="whitespace-nowrap font-mono text-xs">{x.acceptable}% / {x.minimum}%</span>, x.owner])} /></div>}
             </>
           ) : <p className="text-sm text-muted-foreground">No business quality rules are linked to critical data yet.</p>}
           {r.exposure && <CostExposure e={r.exposure} owners={exposureByOwner(m, r.exposure)} />}
           <div className="mt-3" />
-          <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="font-mono text-xs">{i.due}</span>])} />
+          <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="whitespace-nowrap font-mono text-xs">{i.due}</span>])} />
         </Section>
 
         <Section n={6} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
@@ -149,7 +149,7 @@ function ReportPage() {
           {r.recallDrills.length > 0 && (
             <div className="mt-3" data-testid="report-drills">
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recall drills (last {r.recallDrills.length})</h3>
-              <T head={["Date", "Element and lot", "Result"]} empty="" rows={r.recallDrills.map((d) => [<span key="d" className="font-mono text-xs">{d.date}</span>, d.label, <span key="r" className="text-muted-foreground">{d.detail}</span>])} />
+              <T head={["Date", "Element and lot", "Result"]} empty="" rows={r.recallDrills.map((d) => [<span key="d" className="whitespace-nowrap font-mono text-xs">{d.date}</span>, d.label, <span key="r" className="text-muted-foreground">{d.detail}</span>])} />
             </div>
           )}
         </Section>

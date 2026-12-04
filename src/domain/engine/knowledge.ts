@@ -186,11 +186,11 @@ export function catalogWeaknesses(m: ModelState, now = Date.now()): Omit<Weaknes
     if (termOverdue(t, now))
       out.push({ category: "Metadata", severity: "low", title: `Glossary term "${t.name}" is past its review date`, evidence: `Review was due ${t.reviewDue}.`, impact: "Stale definitions undermine trust in the glossary.", fix: "Have the owner re-confirm or update the definition.", link: { to: "/catalog", tab: "glossary" } });
     if (t.status === "Deprecated" && t.cdeIds.length)
-      out.push({ category: "Metadata", severity: "medium", title: `Deprecated term "${t.name}" is still linked to CDEs`, evidence: `${t.cdeIds.length} CDE(s) still point to a retired definition.`, impact: "Reports may be built on a definition the business has withdrawn.", fix: "Relink the CDEs to the replacement term.", link: { to: "/catalog", tab: "glossary" } });
+      out.push({ category: "Metadata", severity: "medium", title: `Deprecated term "${t.name}" is still linked to CDEs`, evidence: `${t.cdeIds.length} ${t.cdeIds.length === 1 ? "CDE still points" : "CDEs still point"} to a retired definition.`, impact: "Reports may be built on a definition the business has withdrawn.", fix: "Relink the CDEs to the replacement term.", link: { to: "/catalog", tab: "glossary" } });
   }
   for (const f of m.flows ?? []) {
     if (f.mode === "Manual" && !f.controlled && f.cdeIds.length)
-      out.push({ category: "Lineage", severity: "high", title: `Manual, uncontrolled flow ${sysName(m, f.from)} → ${sysName(m, f.to)}`, evidence: `Carries ${f.cdeIds.length} CDE(s) with no reconciliation control.`, impact: "Errors introduced by hand reach reports undetected.", fix: "Add a reconciliation control and plan automation of the flow.", link: { to: "/catalog", tab: "lineage" } });
+      out.push({ category: "Lineage", severity: "high", title: `Manual, uncontrolled flow ${sysName(m, f.from)} → ${sysName(m, f.to)}`, evidence: `Carries ${f.cdeIds.length} ${f.cdeIds.length === 1 ? "CDE" : "CDEs"} with no reconciliation control.`, impact: "Errors introduced by hand reach reports undetected.", fix: "Add a reconciliation control and plan automation of the flow.", link: { to: "/catalog", tab: "lineage" } });
   }
   for (const s of m.systems ?? []) {
     // A system that may fall under NIS2 needs named custody and tested recovery whatever its classification (Art. 21(2)(c)).

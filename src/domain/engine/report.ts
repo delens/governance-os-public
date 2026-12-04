@@ -42,6 +42,8 @@ export interface ReportData {
   findingsByOwner: { param: string; owner: string; total: number; critical: number; high: number }[];
   /** Findings that point at no single owner (model-wide gaps). */
   findingsUnattributed: number;
+  /** The categories those model-wide findings fall in, largest first (at most three). */
+  findingsUnattributedTop: { category: string; n: number }[];
   /** The last three recorded recall drills, newest first. */
   recallDrills: { date: string; label: string; detail: string }[];
   /** What moved since the last period close; undefined until a period has been closed. */
@@ -145,12 +147,13 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
 export const NEXT90_PER_PERIOD = 2;
 
 /** Group findings by the owner they point at (same attribution as the owner panel and the Review filter). */
-export function findingsByOwnerOf(m: ModelState, ws: Weakness[]): Pick<ReportData, "findingsByOwner" | "findingsUnattributed"> {
+export function findingsByOwnerOf(m: ModelState, ws: Weakness[]): Pick<ReportData, "findingsByOwner" | "findingsUnattributed" | "findingsUnattributedTop"> {
   const groups = new Map<string | null, Weakness[]>();
   let unattributed = 0;
+  const cats = new Map<string, number>();
   for (const w of ws) {
     const o = ownerOfFinding(m, w);
-    if (o === undefined) { unattributed++; continue; }
+    if (o === undefined) { unattributed++; cats.set(w.category, (cats.get(w.category) ?? 0) + 1); continue; }
     groups.set(o, [...(groups.get(o) ?? []), w]);
   }
   const rows = [...groups.entries()].map(([o, list]) => ({
@@ -161,7 +164,8 @@ export function findingsByOwnerOf(m: ModelState, ws: Weakness[]): Pick<ReportDat
     high: list.filter((w) => w.severity === "high").length,
   }));
   rows.sort((a, b) => b.critical - a.critical || b.high - a.high || b.total - a.total || a.owner.localeCompare(b.owner));
-  return { findingsByOwner: rows, findingsUnattributed: unattributed };
+  const top = [...cats.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([category, n]) => ({ category, n }));
+  return { findingsByOwner: rows, findingsUnattributed: unattributed, findingsUnattributedTop: top };
 }
 
 /** Keep the first `perPeriod` items of each period ("First 30 days", …), preserving order. */
@@ -172,4 +176,15 @@ export function previewByPeriod<T extends { when: string }>(items: T[], perPerio
     seen.set(x.when, n + 1);
     return n < perPeriod;
   });
+}
+
+/** "28 more findings concern the model as a whole rather than one owner. Largest groups: AI data rules (6), RACI (3) and Certified reports (2)." ("mostly" only when those groups are more than half.) */
+export function unattributedLine(n: number, top: { category: string; n: number }[]): string {
+  if (!n) return "";
+  const head = `${n} more finding${n > 1 ? "s concern" : " concerns"} the model as a whole rather than one owner`;
+  if (!top.length) return `${head}.`;
+  const parts = top.map((t) => `${t.category} (${t.n})`);
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  const covered = top.reduce((a, t) => a + t.n, 0);
+  return covered * 2 > n ? `${head}, mostly ${list}.` : `${head}. Largest groups: ${list}.`;
 }

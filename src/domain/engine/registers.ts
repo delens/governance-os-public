@@ -207,9 +207,15 @@ export function registerSummary(m: ModelState, now = Date.now()): RegisterSummar
     { register: "Reference code lists", entries: codeLists(m).length, openGaps: count(["Reference data"]), headline: `${codeLists(m).filter((c) => !codeListOverdue(c, now)).length} of ${codeLists(m).length} reviewed on time` },
     { register: "Processing records (GDPR Art. 30)", entries: processingActivities(m).length, openGaps: count(["Personal data"]), headline: `${listed} of ${pd.length} systems with personal data listed in a record` },
     { register: "Retention schedule", entries: retentionRules(m).length, openGaps: count(["Retention"]), headline: `${retentionRules(m).filter((r) => !disposalOverdue(r, now)).length} of ${retentionRules(m).length} rules with evidenced disposal or on hold` },
-    { register: "Certified reports", entries: reports.length, openGaps: count(["Certified reports"]), headline: `${certified} of ${reports.length} reports with a valid certificate; ${reports.filter((r) => r.status === "certified" && failingCdesOf(m, r).length).length} certified report(s) use red data` },
+    { register: "Certified reports", entries: reports.length, openGaps: count(["Certified reports"]), headline: certifiedHeadline(certified, reports.length, reports.filter((r) => r.status === "certified" && failingCdesOf(m, r).length).length) },
     { register: "Traceability", entries: traceChains(m).length, openGaps: count(["Traceability"]), headline: traceChains(m).length ? `${traceChains(m).filter((t) => t.status === "ready").length} of ${traceChains(m).length} batch, lot or material elements traceable end to end without an unchecked manual step; ${recallDrillLine(m)}` : "No batch, lot or material element is marked critical" },
     { register: "Documents", entries: (m.documents ?? []).length, openGaps: documentWeaknesses(m, now).length, headline: `${(m.documents ?? []).filter((d) => d.status === "approved" && !documentReviewOverdue(d, now)).length} of ${(m.documents ?? []).filter((d) => d.status !== "retired").length} documents approved and within their review date` },
     { register: "Data contracts", entries: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length, openGaps: count(["Data contracts"]), headline: `${agreed} of ${crit.length} flows carrying critical data under an agreed contract` },
   ];
+}
+
+function certifiedHeadline(certified: number, total: number, onRed: number): string {
+  const base = `${certified} of ${total} reports with a valid certificate`;
+  if (!onRed) return `${base}; none uses red data`;
+  return `${base}; ${onRed} certified ${onRed === 1 ? "report uses" : "reports use"} red data`;
 }
