@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 00:50 CET: night rounds B9 and B10, systems and lineage hops from a spreadsheet (740 tests)
+1. **Import > Systems**: Name, Layer, Kind, Technology, Owner, Classification, Personal data, Recovery tested, NIS2. Same preview, notes, "create missing owners" and opt-in update in place as the registers (`engine/register-import.ts`). Download spreadsheet on Catalogue > Systems; the export round-trips.
+2. **Import > Data flows**: one row per lineage hop (From, To, Mode, Controlled, Data elements). New hops are added, existing ones unchanged or updated on request, unknown systems skipped with a pointer to import them first, unknown data elements noted (never wiping links). Download all hops on Catalogue > Lineage. With systems imported first, the Halvard export rebuilds the lineage in an empty model.
+
 ### 5 December, 00:30 CET: night rounds B7 and B8, master data survivorship and a foldable steering report (732 tests)
 1. **Master data**: each master entity lists its key attributes with a survivorship rule (named system wins, most recent, most complete, most frequent, steward decides), the winning system and whether it is required; plus complete golden records % and the steward queue. Review raises a medium finding when a "named system wins" attribute has no system. The spreadsheet columns Key attributes, Complete % and Steward queue round-trip; update in place compares lists of records in full (`engine/update-plan.ts`).
 2. **Halvard**: customer, supplier and material carry attributes; health unchanged (38, 50 findings, 7 high). Demo edition 2026-12-05.2.
