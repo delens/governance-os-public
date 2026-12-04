@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
 import { CommitInput, OverflowMenu, RagDot, RoleSelect } from "@/components/gov/ui";
+import { CostField } from "@/components/gov/CostField";
+import { applyCost } from "@/domain/engine/cost";
 import type { DQBands, DQDimension, DQRule } from "@/domain/types";
 import { DQ_DIMENSIONS } from "@/domain/types";
 import {
@@ -158,6 +160,7 @@ export function DqRulesTab() {
                             </Select>
                             <RoleSelect m={m} value={r.ownerRoleId ?? null} allowNone label={`Business owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} />
                           </div>
+                          <CostField className="mt-1" label={r.name} value={r} onChange={(p) => upd(r.id, (t) => applyCost(t, p))} />
                           <div className="mt-1 font-mono text-[10px] text-muted-foreground">{r.id}</div>
                         </TableCell>
                         <TableCell><BandInputs label={r.name} bands={ruleBands(r)} onChange={(k, v) => setBand(r, k, v)} /></TableCell>
