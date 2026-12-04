@@ -112,9 +112,9 @@ describe("retention, certified reports and data contracts", () => {
 
 describe("registers in the steering report and the blueprint", () => {
   const m = createSeed();
-  it("the report lists all six registers with entries and gaps", () => {
+  it("the report lists every register with entries and gaps", () => {
     const r = buildReport(m);
-    expect(r.registers.map((x) => x.register)).toEqual(["Master data", "Reference code lists", "Processing records (GDPR Art. 30)", "Retention schedule", "Certified reports", "Data contracts"]);
+    expect(r.registers.map((x) => x.register)).toEqual(["Master data", "Reference code lists", "Processing records (GDPR Art. 30)", "Retention schedule", "Certified reports", "Documents", "Data contracts"]);
     expect(r.registers.find((x) => x.register === "Retention schedule")!.entries).toBe(6);
     expect(r.registers.reduce((a, x) => a + x.openGaps, 0)).toBeGreaterThan(0);
     expect(src("src/routes/report.tsx")).toContain('title="Registers"');

@@ -51,9 +51,10 @@ describe("round 4: first impression and meta", () => {
     expect(r).not.toContain("summary_large_image");
     expect(r).toContain("theme-color");
   });
-  it("the web font keeps a gstatic preconnect (deferring it measured slower on Lighthouse mobile)", () => {
+  it("web fonts are self-hosted: no third-party font stylesheet blocks the first paint", () => {
     const r = src("routes/__root.tsx");
-    expect(r).toContain('href: "https://fonts.gstatic.com", crossOrigin: "anonymous"');
+    expect(r).not.toContain("fonts.googleapis.com");
+    expect(src("styles.css")).toContain('@import "@fontsource/ibm-plex-sans/latin-400.css"');
     expect(r).not.toContain("useDeferredFont");
   });
   it("try page title matches its heading", () => {
