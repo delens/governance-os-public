@@ -1,14 +1,14 @@
 import { DIAGNOSTIC, mapLegacyAnswers } from "./diagnostic";
 import { KNOWLEDGE_AREAS } from "./knowledge";
 import { MISSIONS } from "./missions";
-import { ARTEFACTS, FLOWS, SYSTEMS, TERMS } from "./seed-catalog";
+import { ARTEFACTS, FLOWS, SYSTEMS, TERMS, TRACE_FLOWS, TRACE_SYSTEMS } from "./seed-catalog";
 import { AI_RULES, AI_TOOLS } from "./seed-ai-rules";
 import { AI_CONTROL, AI_KPI, addAiRulesTracking, normalizeAiModel } from "./engine/ai-rules";
 import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
 import { alignKpiHistory } from "./engine/metrics";
-import { applyDemoCosts, seedAuditLog, seedDocuments, seedPeriod } from "./seed-records";
+import { applyDemoCosts, seedAuditLog, seedDocuments, seedPeriods } from "./seed-records";
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
@@ -426,6 +426,16 @@ export function withDemoAdditions(old: ModelState): ModelState {
     applyDemoCosts(costed);
     next = { ...next, dqRules: costed.dqRules, dqIssues: costed.dqIssues };
   }
+  if (!(next.systems ?? []).some((x) => x.id === "s-mes") && !(next.flows ?? []).some((f) => f.id === "f14")) {
+    const haveSys = new Set((next.systems ?? []).map((x) => x.id));
+    const haveFlow = new Set((next.flows ?? []).map((f) => f.id));
+    const haveCde = new Set((next.cdes ?? []).map((c) => c.id));
+    next = {
+      ...next,
+      systems: [...(next.systems ?? []), ...TRACE_SYSTEMS.filter((x) => !haveSys.has(x.id)).map((x) => structuredClone(x))],
+      flows: [...(next.flows ?? []), ...TRACE_FLOWS().filter((f) => !haveFlow.has(f.id) && f.cdeIds.every((id) => haveCde.has(id)))],
+    };
+  }
   if ((next.kpis ?? []).some((k) => !k.metric && seed.kpis.some((s) => s.id === k.id && s.metric && s.name === k.name)))
     next = { ...next, kpis: next.kpis.map((k) => (!k.metric ? (seed.kpis.find((s) => s.id === k.id && s.metric && s.name === k.name) ?? k) : k)) };
   return next;
@@ -598,7 +608,7 @@ export function createSeed(): ModelState {
   applyDemoCosts(seed);
   seed.documents = seedDocuments();
   seed.auditLog = seedAuditLog(seed);
-  seed.periods = [seedPeriod(seed)];
+  seed.periods = seedPeriods(seed);
   return seed;
 }
 

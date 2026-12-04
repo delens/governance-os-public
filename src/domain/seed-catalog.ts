@@ -24,6 +24,26 @@ export const TERMS: GlossaryTerm[] = [
 ];
 
 /** Systems of the demo landscape, from where data is created to where it is used. */
+/** Plant and logistics systems for batch and material traceability (added in the overnight round 5). */
+export const TRACE_SYSTEMS: DataSystem[] = [
+  { id: "s-srm", name: "Supplier portal", layer: "Source", tech: "Supplier collaboration portal", kind: "saas", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
+  { id: "s-mes", name: "Manufacturing execution (MES)", layer: "Source", tech: "MES", kind: "custom", personalData: false, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
+  { id: "s-tms", name: "Shipping and transport", layer: "Consumption", tech: "Transport management", kind: "saas", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
+];
+
+/**
+ * Where batch and material numbers travel. The supplier lot is keyed by hand from the delivery note into the ERP,
+ * and the batch number is not passed on to shipping: two recall-readiness gaps. The material number is clean.
+ */
+export function TRACE_FLOWS(): DataFlow[] {
+  return [
+    { id: "f13", from: "s-srm", to: "s-erp", cdeIds: ["cde-batch"], mode: "Manual", controlled: false },
+    { id: "f14", from: "s-erp", to: "s-mes", cdeIds: ["cde-material", "cde-batch"], mode: "Automated", controlled: true },
+    { id: "f15", from: "s-mes", to: "s-wms", cdeIds: ["cde-material", "cde-batch"], mode: "Automated", controlled: true },
+    { id: "f16", from: "s-wms", to: "s-tms", cdeIds: ["cde-material"], mode: "Automated", controlled: false },
+  ];
+}
+
 export const SYSTEMS: DataSystem[] = [
   { id: "s-erp", name: "ERP (finance & orders)", layer: "Source", tech: "SAP S/4HANA", kind: "erp", personalData: true, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Restricted" },
   { id: "s-crm", name: "CRM", layer: "Source", tech: "Salesforce", kind: "crm", personalData: true, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential" },
@@ -37,6 +57,7 @@ export const SYSTEMS: DataSystem[] = [
   { id: "s-stat", name: "Statutory accounts", layer: "Consumption", tech: "Consolidation tool", kind: "bi", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Restricted" },
   { id: "s-inv", name: "Inventory report", layer: "Consumption", tech: "BI dashboards", kind: "bi", personalData: false, nis2Status: "out-of-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
   { id: "s-ai", name: "Churn & pricing models", layer: "Consumption", tech: "ML platform", kind: "custom", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-ai-lead", recoveryTested: false, classification: "Confidential" },
+  ...TRACE_SYSTEMS,
 ];
 
 export const FLOWS: DataFlow[] = [
@@ -52,6 +73,7 @@ export const FLOWS: DataFlow[] = [
   { id: "f10", from: "s-lake", to: "s-board", cdeIds: ["cde-forecast"], mode: "Manual", controlled: false },
   { id: "f11", from: "s-dwh", to: "s-ai", cdeIds: ["cde-cust-id", "cde-seg", "cde-tier", "cde-price"], mode: "Automated", controlled: false },
   { id: "f12", from: "s-crm", to: "s-stat", cdeIds: ["cde-seg"], mode: "Manual", controlled: false },
+  ...TRACE_FLOWS(),
 ];
 
 /** Artefact register status of the demo: governance basics exist, newer disciplines are thin. */

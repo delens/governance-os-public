@@ -42,6 +42,21 @@ export function seedAuditLog(m: ModelState): AuditEntry[] {
 }
 
 /** The previous steering committee's close, so the steering report can show what moved since. */
+/**
+ * The demo's closed periods: two earlier committees a month apart and last week's, so the cost trend has a history.
+ * Earlier closes carry a higher exposure and a lower health score; their details mirror the latest close.
+ */
+export function seedPeriods(m: ModelState): PeriodSnapshot[] {
+  const last = seedPeriod(m);
+  const earlier = ([[-69, 1.45, 8], [-38, 1.3, 5]] as const).map(([days, f, dh], i): PeriodSnapshot => {
+    const when = at(days, 17);
+    const label = `Steering committee ${new Date(Date.parse(when)).toLocaleString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}`;
+    const exposure = last.exposure !== undefined ? { exposure: Math.round((last.exposure / 1.12 * f) / 500) * 500 } : {};
+    return { ...last, ...exposure, id: `pd-seed-0${i}`, at: when, label, health: Math.max(0, last.health - dh) };
+  });
+  return [...earlier, last];
+}
+
 export function seedPeriod(m: ModelState): PeriodSnapshot {
   const now = snapshotNow(m, "", at(-7, 17));
   const close = new Date(Date.parse(at(-7, 17)));
