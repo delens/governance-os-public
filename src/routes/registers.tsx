@@ -10,12 +10,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { download, tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, TRANSFER_SAFEGUARDS } from "@/domain/types";
-import type { ProcessingRole, TransferSafeguard } from "@/domain/types";
+import { DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, SURVIVORSHIP_RULES, TRANSFER_SAFEGUARDS } from "@/domain/types";
+import type { MasterAttribute, ProcessingRole, SurvivorshipRule, TransferSafeguard } from "@/domain/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { CodeList, DataContract, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "@/domain/types";
 import {
-  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, emptyContract, failingCdesOf, hasTransfer, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
+  attributeSummary, codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, newMasterAttribute, emptyContract, failingCdesOf, hasTransfer, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
@@ -149,11 +149,15 @@ function MasterTab() {
       {list.length === 0 && <EmptyState title="No master data entities yet" body="Start with the objects every system shares: customer, supplier, material or product, plant and legal entity." action={<Button onClick={() => add(newMasterEntity())}><Plus className="h-4 w-4" />Add master entity</Button>} />}
       {f.paged.shown.map((e: MasterEntity) => {
         const over = duplicatesOverTolerance(e);
+        const attr = attributeSummary(e);
         return (
           <ReadFirstCard key={e.id} testId="master-row" title={e.name} badge={<Badge variant={over ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{e.duplicatePct}% duplicates · tolerance {e.duplicateTolerancePct}%</Badge>}
             menu={<OverflowMenu label={`Actions for ${e.name}`} items={[{ label: "Delete master entity", destructive: true, onClick: () => remove(e.id) }]} />}
-            facts={[["System of record", sysName(e.systemOfRecordId), !e.systemOfRecordId], ["Domain", e.domain], ["Owner", roleName(e.ownerRoleId), !e.ownerRoleId], ["Steward", roleName(e.stewardRoleId), !e.stewardRoleId], ["Golden records", e.records.toLocaleString("en-GB")], ["Match rule", e.matchRule.trim() || "Not written", !e.matchRule.trim()]]}
-            gaps={[!e.ownerRoleId && "owner", !e.systemOfRecordId && "system of record", !e.matchRule.trim() && "match rule", !e.survivorship.trim() && "survivorship rule", over && "duplicates above tolerance"]} description="Master data entity. Each field saves when you leave it.">
+            facts={[["System of record", sysName(e.systemOfRecordId), !e.systemOfRecordId], ["Domain", e.domain], ["Owner", roleName(e.ownerRoleId), !e.ownerRoleId], ["Steward", roleName(e.stewardRoleId), !e.stewardRoleId], ["Golden records", e.records.toLocaleString("en-GB")], ["Match rule", e.matchRule.trim() || "Not written", !e.matchRule.trim()],
+              ["Key attributes", attr.total ? (attr.settled === attr.total ? `${attr.total}, each with a survivorship rule` : `${attr.total}, ${attr.total - attr.settled} without a winning system`) : "None listed", !attr.total || attr.settled < attr.total],
+              ["Complete golden records", e.completePct === undefined ? "Not measured" : `${e.completePct}%`, e.completePct === undefined],
+              ["Waiting for a steward", e.stewardQueue === undefined ? "Not counted" : `${e.stewardQueue.toLocaleString("en-GB")} possible duplicate${e.stewardQueue === 1 ? "" : "s"}`]]}
+            gaps={[!e.ownerRoleId && "owner", !e.systemOfRecordId && "system of record", !e.matchRule.trim() && "match rule", !e.survivorship.trim() && "survivorship rule", over && "duplicates above tolerance", !attr.total && "key attributes", attr.settled < attr.total && `winning system for ${attr.total - attr.settled} attribute${attr.total - attr.settled === 1 ? "" : "s"}`]} description="Master data entity. Each field saves when you leave it.">
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of master entity ${e.id}`} value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Domain">
                 <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
@@ -174,6 +178,9 @@ function MasterTab() {
                   <CommitInput type="number" step="0.1" min={0} max={100} label={`Accepted duplicate share of ${e.name}`} value={e.duplicateTolerancePct} onCommit={(v) => upd(e.id, (t) => { t.duplicateTolerancePct = Math.min(100, Math.max(0, Number(v) || 0)); })} />
                 </div>
               </Field>
+              <Field label="Complete golden records (%)"><CommitInput type="number" step="0.1" min={0} max={100} label={`Complete golden records of ${e.name}`} value={e.completePct ?? ""} placeholder="Not measured" onCommit={(v) => upd(e.id, (t) => { if (v.trim() === "") delete t.completePct; else t.completePct = Math.min(100, Math.max(0, Number(v) || 0)); })} /></Field>
+              <Field label="Possible duplicates waiting for a steward"><CommitInput type="number" min={0} label={`Steward queue of ${e.name}`} value={e.stewardQueue ?? ""} placeholder="Not counted" onCommit={(v) => upd(e.id, (t) => { if (v.trim() === "") delete t.stewardQueue; else t.stewardQueue = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
+              <Field label="Key attributes: which value survives a merge" className="sm:col-span-2"><MasterAttributesEditor m={m} e={e} onChange={(fn) => upd(e.id, fn)} /></Field>
               <Field label="Critical data it carries"><IdChips label={e.name} ids={e.cdeIds} options={cdes} addLabel="Link CDE" onChange={(ids) => upd(e.id, (t) => { t.cdeIds = ids; })} /></Field>
               <Field label="Systems that use it"><IdChips label={`${e.name} consumers`} ids={e.consumerSystemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(e.id, (t) => { t.consumerSystemIds = ids; })} /></Field>
             </ReadFirstCard>
@@ -314,6 +321,34 @@ function useNames(m: ModelState) {
     sysName: (id: string | null | undefined) => (id ? m.systems.find((x) => x.id === id)?.name ?? id : "None"),
     roleName: (id: string | null | undefined) => (id ? m.roles.find((x) => x.id === id)?.name ?? id : "None"),
   };
+}
+
+/** Key attributes of a master entity, one row each: name, survivorship rule, winning system, required. Each change saves at once. */
+function MasterAttributesEditor({ m, e, onChange }: { m: ModelState; e: MasterEntity; onChange: (fn: (t: MasterEntity) => void) => void }) {
+  const list = e.attributes ?? [];
+  const set = (i: number, fn: (a: MasterAttribute) => void) => onChange((t) => { const a = (t.attributes ??= [])[i]; if (a) fn(a); });
+  return (
+    <div className="space-y-2" data-testid="master-attributes">
+      {list.length === 0 && <p className="text-xs text-muted-foreground">List the attributes that make a golden record, such as VAT number, legal name and delivery address, and say which value wins when systems disagree.</p>}
+      {list.map((a, i) => (
+        <div key={i} className="grid gap-1.5 rounded border p-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+          <CommitInput label={`Attribute ${i + 1} of ${e.name}`} placeholder="Attribute, e.g. VAT number" value={a.name} onCommit={(v) => set(i, (x) => { x.name = v; })} />
+          <Select value={a.rule} onValueChange={(v) => set(i, (x) => { x.rule = v as SurvivorshipRule; if (v !== "source-priority") x.winnerSystemId = null; })}>
+            <SelectTrigger className="h-8 text-xs" aria-label={`Survivorship rule for ${a.name || `attribute ${i + 1}`}`}><SelectValue /></SelectTrigger>
+            <SelectContent>{SURVIVORSHIP_RULES.map((r) => <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>)}</SelectContent>
+          </Select>
+          {a.rule === "source-priority" ? (
+            <SystemSelect m={m} label={`Winning system for ${a.name || `attribute ${i + 1}`}`} value={a.winnerSystemId} onChange={(v) => set(i, (x) => { x.winnerSystemId = v; })} />
+          ) : <span className="self-center text-xs text-muted-foreground">No single system wins</span>}
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={a.required} onChange={(ev) => set(i, (x) => { x.required = ev.target.checked; })} />Required</label>
+            <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${a.name || `attribute ${i + 1}`}`} onClick={() => onChange((t) => { t.attributes = (t.attributes ?? []).filter((_, k) => k !== i); })}><X className="h-3.5 w-3.5" /></Button>
+          </div>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="outline" onClick={() => onChange((t) => { (t.attributes ??= []).push(newMasterAttribute()); })}><Plus className="h-3.5 w-3.5" />Add attribute</Button>
+    </div>
+  );
 }
 
 /** The full Article 30 record in a side drawer: every field saves as you leave it. */

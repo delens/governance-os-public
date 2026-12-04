@@ -8,7 +8,7 @@ import { DOMAINS, LAWFUL_BASES, TRANSFER_SAFEGUARDS } from "../types";
 import type { Role, CodeList, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
-import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, processingActivities, reportAssets, retentionRules } from "./registers";
+import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, parseAttributes, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
 import { newId } from "./ids";
 import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
@@ -128,8 +128,11 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
       numCol(["records"], "Records", (r, n) => { r.records = n; }),
       numCol(["duplicate %", "duplicate pct", "duplicates"], "Duplicate %", (r, n) => { r.duplicatePct = n; }),
       numCol(["tolerance %", "tolerance", "duplicate tolerance"], "Tolerance %", (r, n) => { r.duplicateTolerancePct = n; }),
+      { headers: ["key attributes", "attributes"], label: "Key attributes", set: (r, v, c) => { if (!v.trim()) return; const p = parseAttributes(v, (n) => sysId(c.m, n)); p.warnings.forEach((w) => c.warn(w)); r.attributes = p.attributes; } },
+      numCol(["complete %", "complete golden records %"], "Complete %", (r, n) => { r.completePct = Math.min(100, Math.max(0, n)); }),
+      numCol(["steward queue", "waiting for a steward"], "Steward queue", (r, n) => { r.stewardQueue = Math.max(0, Math.round(n)); }),
     ],
-    template: "Name,Domain,Owner,Steward,System of record,Hub,Consumers,Data elements,Match rule,Survivorship,Records,Duplicate %,Tolerance %\nCustomer,Sales,Sales Data Owner,,,,,,VAT number or name + postcode,Most recently verified value,0,0,1\n",
+    template: "Name,Domain,Owner,Steward,System of record,Hub,Consumers,Data elements,Match rule,Survivorship,Records,Duplicate %,Tolerance %,Key attributes,Complete %,Steward queue\nCustomer,Sales,Sales Data Owner,,,,,,VAT number or name + postcode,Most recently verified value,0,0,1,VAT number | Steward decides | required; Delivery address | Most recent value | required,,\n",
   },
   reference: {
     label: "Code lists", tab: "reference", nameHeaders: ["name", "code list"],

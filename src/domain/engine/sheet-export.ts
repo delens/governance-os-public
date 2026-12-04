@@ -4,7 +4,7 @@
  * Glossary and data-element columns match the import templates, so a saved file can be imported again.
  */
 import { csvCell } from "./audit";
-import { codeLists, masterEntities, processingActivities, reportAssets, retentionRules } from "./registers";
+import { codeLists, formatAttributes, masterEntities, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
 import { LAWFUL_BASES } from "../types";
 import type { DataFlow, ModelState } from "../types";
@@ -49,10 +49,11 @@ export function exportCdesCsv(m: ModelState): string {
 
 export function exportMasterCsv(m: ModelState): string {
   return toCsv(
-    ["Name", "Domain", "Owner", "Steward", "System of record", "Hub", "Consumers", "Data elements", "Match rule", "Survivorship", "Records", "Duplicate %", "Tolerance %"],
+    ["Name", "Domain", "Owner", "Steward", "System of record", "Hub", "Consumers", "Data elements", "Match rule", "Survivorship", "Records", "Duplicate %", "Tolerance %", "Key attributes", "Complete %", "Steward queue"],
     masterEntities(m).map((e) => [
       e.name, e.domain, role(m, e.ownerRoleId), role(m, e.stewardRoleId), sys(m, e.systemOfRecordId), sys(m, e.hubSystemId),
       names(m.systems, e.consumerSystemIds), names(m.cdes, e.cdeIds), e.matchRule, e.survivorship, e.records, e.duplicatePct, e.duplicateTolerancePct,
+      formatAttributes(e, (id) => sys(m, id)), e.completePct ?? "", e.stewardQueue ?? "",
     ]),
   );
 }

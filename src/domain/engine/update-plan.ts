@@ -19,7 +19,11 @@ const empty = (v: unknown) => v === null || v === undefined || v === "" || (Arra
 /** Equality that ignores order in lists and treats null, undefined, "" and an empty list alike. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (empty(a) && empty(b)) return true;
-  if (Array.isArray(a) && Array.isArray(b)) return JSON.stringify(a.map(String).sort()) === JSON.stringify(b.map(String).sort());
+  if (Array.isArray(a) && Array.isArray(b)) {
+    // Lists of records (such as key attributes) compare in full and in order; lists of ids or names compare as sets.
+    if ([...a, ...b].some((x) => x !== null && typeof x === "object")) return JSON.stringify(a) === JSON.stringify(b);
+    return JSON.stringify(a.map(String).sort()) === JSON.stringify(b.map(String).sort());
+  }
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -29,6 +33,7 @@ export function describeValue(m: ModelState, v: unknown): string {
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (Array.isArray(v)) return v.map((x) => describeValue(m, x)).join(", ");
   if (typeof v === "string") return idName(m, v) ?? (v.length > 90 ? `${v.slice(0, 87)}…` : v);
+  if (typeof v === "object" && typeof (v as { name?: unknown }).name === "string") return (v as { name: string }).name;
   if (typeof v === "object") { const s = JSON.stringify(v); return s.length > 90 ? `${s.slice(0, 87)}…` : s; }
   return String(v);
 }

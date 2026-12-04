@@ -44,6 +44,6 @@ describe("the demo tells one story", () => {
   });
   it("the blueprint picks up the run and the demo edition was bumped", () => {
     expect(buildBlueprint(m).sections[0]!.md).toContain(`The most recent stress-test scored ${m.runs[0]!.result.score}/100 (resolved late`);
-    expect(DEMO_EDITION).toBe("2026-12-05.1");
+    expect(DEMO_EDITION).toBe("2026-12-05.2");
   });
 });

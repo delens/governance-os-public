@@ -407,7 +407,7 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
               {detail.map((i, k) => (
                 <li key={k} className="truncate">
                   {!sel.kind && <span className="text-muted-foreground">{i.kind}: </span>}
-                  {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} className="text-primary underline-offset-2 hover:underline">{i.label}</Link> : i.label}
+                  {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} className="text-primary underline underline-offset-2">{i.label}</Link> : i.label}
                 </li>
               ))}
             </ul>
@@ -419,7 +419,7 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
             <ul className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
               {v.unowned.map((u, i) => (
                 <li key={i} className={cn("truncate", !all && i >= 8 && "hidden print:list-item")}><span className="text-muted-foreground">{u.kind}: </span>
-                  {u.to ? <Link to={u.to} {...(u.search ? { search: u.search } : {})} className="text-primary underline-offset-2 hover:underline">{u.label}</Link> : u.label}
+                  {u.to ? <Link to={u.to} {...(u.search ? { search: u.search } : {})} className="text-primary underline underline-offset-2">{u.label}</Link> : u.label}
                 </li>
               ))}
             </ul>
@@ -453,7 +453,7 @@ function RoleItems({ m, roleId, onClose }: { m: ModelState; roleId: string; onCl
           <ul className="mt-0.5 space-y-0.5">
             {list.slice(0, 4).map((i, k) => (
               <li key={k} className="truncate">
-                {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} onClick={onClose} className="text-primary underline-offset-2 hover:underline">{i.label}</Link> : i.label}
+                {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} onClick={onClose} className="text-primary underline underline-offset-2">{i.label}</Link> : i.label}
               </li>
             ))}
             {list.length > 4 && <li className="text-muted-foreground">and {list.length - 4} more</li>}

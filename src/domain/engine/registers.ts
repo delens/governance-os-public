@@ -1,4 +1,5 @@
-import type { CodeList, DataContract, DataFlow, DataSystem, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness } from "../types";
+import type { CodeList, DataContract, DataFlow, DataSystem, MasterAttribute, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness } from "../types";
+import { SURVIVORSHIP_RULES } from "../types";
 import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
@@ -16,6 +17,46 @@ export const reportAssets = (m: ModelState): ReportAsset[] => m.reports ?? [];
 
 export const codeListOverdue = (c: CodeList, now = Date.now()): boolean => !!c.reviewDue && Date.parse(c.reviewDue) < now;
 export const duplicatesOverTolerance = (e: MasterEntity): boolean => e.duplicatePct > e.duplicateTolerancePct;
+/** Key attributes whose surviving value is meant to come from a named system that is not named. */
+export const attributesWithoutWinner = (e: MasterEntity): MasterAttribute[] => (e.attributes ?? []).filter((a) => a.rule === "source-priority" && !a.winnerSystemId);
+/** "4 key attributes, 3 with a rule" style summary. Pure. */
+export function attributeSummary(e: MasterEntity): { total: number; settled: number; required: number } {
+  const list = e.attributes ?? [];
+  return { total: list.length, settled: list.length - attributesWithoutWinner(e).length, required: list.filter((a) => a.required).length };
+}
+/** Spreadsheet cell for key attributes: "VAT number | ERP | required; Delivery address | Most recent value". Pure. */
+export function formatAttributes(e: MasterEntity, systemName: (id: string) => string): string {
+  return (e.attributes ?? []).filter((a) => a.name.trim()).map((a) => {
+    const how = a.rule === "source-priority" ? (a.winnerSystemId ? systemName(a.winnerSystemId) : "Named system wins") : SURVIVORSHIP_RULES.find((r) => r.id === a.rule)!.label;
+    return [a.name, how, ...(a.required ? ["required"] : [])].join(" | ");
+  }).join("; ");
+}
+
+/** Reads the cell written by formatAttributes. Unknown systems are reported and left without a winner. Pure. */
+export function parseAttributes(cell: string, systemId: (name: string) => string | null): { attributes: MasterAttribute[]; warnings: string[] } {
+  const attributes: MasterAttribute[] = []; const warnings: string[] = [];
+  for (const part of cell.split(";").map((x) => x.trim()).filter(Boolean)) {
+    const [name, ...rest] = part.split("|").map((x) => x.trim());
+    if (!name) continue;
+    const a: MasterAttribute = { name, rule: "source-priority", winnerSystemId: null, required: false };
+    for (const tok of rest) {
+      if (!tok) continue;
+      const low = tok.toLowerCase();
+      if (low === "required") { a.required = true; continue; }
+      if (low === "optional") continue;
+      const rule = SURVIVORSHIP_RULES.find((r) => r.label.toLowerCase() === low || r.id === low);
+      if (rule) { a.rule = rule.id; continue; }
+      const id = systemId(tok);
+      if (id) a.winnerSystemId = id; else warnings.push(`System "${tok}" for attribute "${name}" is not in the model, so no system wins it yet.`);
+    }
+    attributes.push(a);
+  }
+  return { attributes, warnings };
+}
+
+export function newMasterAttribute(): MasterAttribute {
+  return { name: "", rule: "source-priority", winnerSystemId: null, required: true };
+}
 
 /** Systems flagged as holding personal data that no processing record lists. */
 export function personalDataSystemsWithoutRecord(m: ModelState): DataSystem[] {
@@ -43,6 +84,9 @@ export function registerWeaknesses(m: ModelState, now = Date.now()): Omit<Weakne
       out.push({ category: "Master data", severity: "high", title: `Master entity "${e.name}" has no named owner`, evidence: e.ownerRoleId ? `${getRole(m, e.ownerRoleId)?.name ?? e.ownerRoleId} is vacant.` : "No owner role is set.", impact: "Nobody decides on match rules, merges or which source wins.", fix: "Name a business owner for the entity.", link: { to: "/registers", tab: "master" } });
     if (!e.matchRule.trim() || !e.survivorship.trim())
       out.push({ category: "Master data", severity: "medium", title: `Master entity "${e.name}" has no ${!e.matchRule.trim() ? "match rule" : "survivorship rule"}`, evidence: !e.matchRule.trim() ? "It is not written down how two records are recognised as the same." : "It is not written down which value wins when sources disagree.", impact: "Merges depend on who does them, so duplicates come back.", fix: "Write the match and survivorship rules and have the owner approve them.", link: { to: "/registers", tab: "master" } });
+    const loose = attributesWithoutWinner(e).filter((a) => a.name.trim());
+    if (loose.length)
+      out.push({ category: "Master data", severity: "medium", title: `${loose.length} key attribute${loose.length === 1 ? "" : "s"} of "${e.name}" ${loose.length === 1 ? "has" : "have"} no winning system`, evidence: `${loose.map((a) => a.name).join(", ")}: the rule says a named system wins, but none is named.`, impact: "When sources disagree the merge keeps whichever value the tool meets first, so the golden record drifts.", fix: "Name the system whose value wins for each attribute, or pick another rule such as most recent value.", link: { to: "/registers", tab: "master" } });
     if (duplicatesOverTolerance(e))
       out.push({ category: "Master data", severity: "medium", title: `Duplicates in "${e.name}" above tolerance`, evidence: `${e.duplicatePct}% duplicates vs ${e.duplicateTolerancePct}% accepted by the owner.`, impact: "Duplicate records split history, credit limits and stock across copies.", fix: "Run a merge campaign and fix the source that creates duplicates.", link: { to: "/registers", tab: "master" } });
   }

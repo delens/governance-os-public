@@ -615,6 +615,32 @@ export interface MasterEntity {
   duplicatePct: number;
   /** Highest duplicate share (%) the owner accepts. */
   duplicateTolerancePct: number;
+  /** Key attributes of the golden record and, for each, which value survives a merge. */
+  attributes?: MasterAttribute[];
+  /** Share of golden records with every required attribute filled (%). */
+  completePct?: number;
+  /** Possible duplicate pairs waiting for a steward to decide (match or not). */
+  stewardQueue?: number;
+}
+
+/** How the surviving value of one attribute is chosen when sources disagree. */
+export type SurvivorshipRule = "source-priority" | "most-recent" | "most-complete" | "most-frequent" | "steward";
+export const SURVIVORSHIP_RULES: { id: SurvivorshipRule; label: string }[] = [
+  { id: "source-priority", label: "Named system wins" },
+  { id: "most-recent", label: "Most recent value" },
+  { id: "most-complete", label: "Most complete value" },
+  { id: "most-frequent", label: "Most frequent value" },
+  { id: "steward", label: "Steward decides" },
+];
+
+/** One key attribute of a master entity, such as VAT number or delivery address. */
+export interface MasterAttribute {
+  name: string;
+  rule: SurvivorshipRule;
+  /** The system whose value wins when the rule is "source-priority". */
+  winnerSystemId: string | null;
+  /** A golden record is complete only when every required attribute is filled. */
+  required: boolean;
 }
 
 /** A reference data code list maintained in one place and used across systems. */

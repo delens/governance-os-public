@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
-import { Flag, Printer } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { exposureByOwner, formatMoney, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
@@ -27,13 +28,43 @@ export const Route = createFileRoute("/report")({
 
 const SEV: Record<Severity, string> = { critical: "text-destructive", high: "text-destructive", medium: "text-warning-foreground", low: "text-muted-foreground" };
 
-function Section({ n, title, children, note }: { n: number; title: string; children: ReactNode; note?: string | undefined }) {
+/** A numbered report section. On a phone, sections after the first two fold behind their title and a one-line summary; print always shows everything. */
+function Section({ n, title, children, note, summary }: { n: number; title: string; children: ReactNode; note?: string | undefined; summary?: string | undefined }) {
+  const mobile = useIsMobile();
+  const id = `report-s${n}`;
+  const foldable = mobile && summary !== undefined;
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const check = () => { if (window.location.hash === `#${id}`) setOpen(true); };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => window.removeEventListener("hashchange", check);
+  }, [id]);
+  const shown = !foldable || open;
   return (
-    <section className="report-section mt-8">
-      <h2 className="border-b pb-1 text-base font-semibold">{n}. {title}</h2>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
-      <div className="mt-3">{children}</div>
+    <section id={id} className="report-section mt-8 scroll-mt-20" data-testid={`report-section-${n}`}>
+      {foldable ? (
+        <h2 className="border-b pb-1 text-base font-semibold">
+          <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left print:min-h-0">
+            <span className="min-w-0"><span className="block">{n}. {title}</span>{!open && <span className="block text-xs font-normal text-muted-foreground print:hidden">{summary}</span>}</span>
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform print:hidden", open && "rotate-180")} aria-hidden="true" />
+          </button>
+        </h2>
+      ) : <h2 className="border-b pb-1 text-base font-semibold">{n}. {title}</h2>}
+      <div className={cn(!shown && "hidden print:block")}>
+        {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+        <div className="mt-3">{children}</div>
+      </div>
     </section>
+  );
+}
+
+/** Jump links to every section, on screen only. */
+function Contents({ items }: { items: [n: number, title: string][] }) {
+  return (
+    <nav aria-label="Report contents" className="mt-4 flex flex-wrap gap-x-3 gap-y-1 border-y py-2 text-xs print:hidden">
+      {items.map(([n, t]) => <a key={n} href={`#report-s${n}`} className="text-primary underline-offset-2 hover:underline">{n}. {t}</a>)}
+    </nav>
   );
 }
 
@@ -100,6 +131,7 @@ function ReportPage() {
           <h2 className="mt-1 text-2xl font-semibold">{r.company}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{r.office} · {r.date} · model version {r.modelVersion}{r.kind === "demo" ? " · demo company, made up" : ""}</p>
         </header>
+        <Contents items={[[1, "Summary"], [2, "Since last period"], [3, "Top gaps"], [4, "Owners and vacancies"], [5, "Data quality"], [6, "Registers"], [7, "AI usage rules"], [8, "Open decisions"], [9, "Next 90 days"]]} />
 
         <Section n={1} title="Summary">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -114,15 +146,15 @@ function ReportPage() {
           <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
         </Section>
 
-        <Section n={2} title="Since last period" note={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label} (${new Date(r.sincePeriod.since.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).` : undefined}>
+        <Section n={2} title="Since last period" summary={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label}` : "No period closed yet"} note={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label} (${new Date(r.sincePeriod.since.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).` : undefined}>
           <SinceLastPeriod r={r} />
         </Section>
 
-        <Section n={3} title="Top gaps" note="The most severe weaknesses the checks found, with the fix.">
+        <Section n={3} title="Top gaps" summary={`${r.gaps.length} gap${r.gaps.length === 1 ? "" : "s"}${r.gaps.filter((g) => g.severity === "critical").length ? `, ${r.gaps.filter((g) => g.severity === "critical").length} critical` : ""}`} note="The most severe weaknesses the checks found, with the fix.">
           <T head={["Severity", "Gap", "Fix"]} empty="No gaps found." rows={r.gaps.map((g) => [<span key="s" className={cn("font-medium capitalize", SEV[g.severity])}>{g.severity}</span>, g.title, <span key="f" className="text-muted-foreground">{g.fix}</span>])} />
         </Section>
 
-        <Section n={4} title="Owners and vacancies">
+        <Section n={4} title="Owners and vacancies" summary={`${r.people.vacant.length} vacant role${r.people.vacant.length === 1 ? "" : "s"}, ${r.people.cdesWithoutOwner.length} critical data element${r.people.cdesWithoutOwner.length === 1 ? "" : "s"} without an owner`}>
           <p className="text-sm">{r.people.named} of {r.people.roles} roles have a named person{r.people.unnamed ? `; ${r.people.unnamed} starter role${r.people.unnamed > 1 ? "s" : ""} still need${r.people.unnamed > 1 ? "" : "s"} one` : ""}. {r.people.cdesWithoutOwner.length ? `${r.people.cdesWithoutOwner.length} critical data element${r.people.cdesWithoutOwner.length > 1 ? "s have" : " has"} no named owner: ${r.people.cdesWithoutOwner.join(", ")}.` : "Every critical data element has a named owner."}</p>
           <div className="mt-3"><T head={["Vacant role", "Area"]} empty="No vacant roles." rows={r.people.vacant.map((v) => [v.role, v.area || "—"])} /></div>
           {r.findingsByOwner.length > 0 && (
@@ -139,7 +171,7 @@ function ReportPage() {
           )}
         </Section>
 
-        <Section n={5} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
+        <Section n={5} title="Data quality" summary={`${r.dq.red} red, ${r.dq.amber} amber, ${r.issues.length} open issue${r.issues.length === 1 ? "" : "s"}`} note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">
           {r.dq.total > 0 ? (
             <>
               <p className="text-sm">{r.dq.total} rule-to-CDE result{r.dq.total === 1 ? "" : "s"} from {r.dq.business} business rule{r.dq.business === 1 ? "" : "s"}{` (${r.dq.measured} measured by ${r.dq.technical} technical rule${r.dq.technical === 1 ? "" : "s"}, ${r.dq.business - r.dq.measured} typed in by hand)`}: <span className="font-medium text-success">{r.dq.green} green</span>, <span className="font-medium text-warning-foreground">{r.dq.amber} amber</span>, <span className="font-medium text-destructive">{r.dq.red} red</span>; {r.dq.onTarget} on target.</p>
@@ -151,7 +183,7 @@ function ReportPage() {
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="whitespace-nowrap font-mono text-xs">{i.due}</span>])} />
         </Section>
 
-        <Section n={6} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
+        <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
           <T head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
           {r.recallDrills.length > 0 && (
             <div className="mt-3" data-testid="report-drills">
@@ -161,15 +193,15 @@ function ReportPage() {
           )}
         </Section>
 
-        <Section n={7} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
+        <Section n={7} title="AI usage rules" summary={`${r.aiRules.length} rule${r.aiRules.length === 1 ? "" : "s"}`} note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">
           <T head={["Data source", "AI use", "Risk band", "Logged", "Tools", "Last review"]} empty="No AI usage rules recorded yet." rows={r.aiRules.map((a) => [a.source, a.permission, a.risk, a.logged ? "Yes" : "No", a.tools, a.review])} />
         </Section>
 
-        <Section n={8} title="Open decisions" note="What the committee or a named owner needs to decide.">
+        <Section n={8} title="Open decisions" summary={`${r.decisions.length} waiting`} note="What the committee or a named owner needs to decide.">
           <T head={["Decision", "Who"]} empty="Nothing waiting for a decision." rows={r.decisions.map((d) => [d.what, d.who])} />
         </Section>
 
-        <Section n={9} title="Next 90 days" note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
+        <Section n={9} title="Next 90 days" summary={`${r.next90.length} planned action${r.next90.length === 1 ? "" : "s"}`} note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
           <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
           {planCapped && (
             <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 print:hidden" aria-expanded={fullPlan} onClick={() => setFullPlan((v) => !v)}>
