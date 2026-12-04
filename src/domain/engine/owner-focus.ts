@@ -1,4 +1,4 @@
-import type { ModelState, Severity } from "../types";
+import type { ModelState, Severity, Weakness } from "../types";
 import { dqExposure, exposureOwnerOf, type ExposureItem } from "./cost";
 import { itemOwnerRoleId, reviewQueue, type ReviewItem } from "./delivery";
 import { findWeaknesses } from "./validation";
@@ -22,7 +22,6 @@ export interface OwnerFocus {
   reviews: ReviewItem[];
 }
 
-const SEV_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
 /** Everything that sits with one owner, or with nobody: cost, open issues, critical data, findings, reviews. */
 export function ownerFocus(m: ModelState, ownerRoleId: string | null, now = Date.now()): OwnerFocus {
@@ -34,13 +33,35 @@ export function ownerFocus(m: ModelState, ownerRoleId: string | null, now = Date
     .filter((i) => i.stage !== "Closed" && (i.ownerRoleId ?? cdeOwner(i.cdeId)) === ownerRoleId)
     .map((i) => ({ id: i.id, title: i.title, stage: i.stage }));
   const cdes = m.cdes.filter((c) => (c.ownerRoleId ?? null) === ownerRoleId).map((c) => ({ id: c.id, name: c.name }));
-  // A finding is this owner's when it names the role, one of their critical data elements, or one of their open issues.
-  const marks = role ? [role.name, ...cdes.map((c) => `"${c.name}"`), ...issues.map((i) => i.id)] : [];
-  const mine = (text: string) => marks.some((k) => text.includes(k));
-  const findings = findWeaknesses(m, now)
-    .filter((w) => (role ? mine(w.title) || w.evidence.includes(role.name) : NO_OWNER.test(w.title)))
-    .sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity])
+  const findings = findingsForOwner(m, ownerRoleId, findWeaknesses(m, now))
     .map((w) => ({ title: w.title, severity: w.severity }));
   const reviews = ownerRoleId ? reviewQueue(m).filter((q) => itemOwnerRoleId(q.id) === ownerRoleId) : [];
   return { ownerRoleId, owner, holder: role?.holder ?? null, cost: costItems.reduce((a, x) => a + x.cost, 0), costItems, issues, cdes, findings, reviews };
+}
+
+/** URL value for an owner: the role id, or "none" for findings and cost nobody owns. */
+export const ownerParam = (ownerRoleId: string | null): string => ownerRoleId ?? "none";
+export const ownerFromParam = (v: string): string | null => (v === "none" ? null : v);
+
+/**
+ * Who a finding belongs to: null when it is about a missing owner, otherwise the role it names, the owner of the
+ * critical data element it quotes, or the owner of the DQ issue it cites. Undefined when it points at nobody in particular.
+ */
+export function ownerOfFinding(m: ModelState, w: Pick<Weakness, "title" | "evidence">): string | null | undefined {
+  if (NO_OWNER.test(w.title)) return null;
+  const role = [...m.roles].sort((a, b) => b.name.length - a.name.length).find((r) => w.title.includes(r.name));
+  if (role) return role.id;
+  const cde = m.cdes.find((c) => w.title.includes(`"${c.name}"`) || w.title.endsWith(` on ${c.name}`));
+  if (cde) return cde.ownerRoleId ?? null;
+  const issue = m.dqIssues.find((i) => new RegExp(`\\b${i.id}\\b`).test(w.title));
+  if (issue) return issue.ownerRoleId ?? m.cdes.find((c) => c.id === issue.cdeId)?.ownerRoleId ?? null;
+  const byEvidence = m.roles.find((r) => w.evidence.includes(r.name));
+  return byEvidence ? byEvidence.id : undefined;
+}
+
+const SEV_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+
+/** The findings that belong to one owner (or to nobody), worst first. */
+export function findingsForOwner<W extends Weakness>(m: ModelState, ownerRoleId: string | null, ws: W[]): W[] {
+  return ws.filter((w) => ownerOfFinding(m, w) === ownerRoleId).sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]);
 }

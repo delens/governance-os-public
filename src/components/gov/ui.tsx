@@ -88,7 +88,7 @@ export function OverflowMenu({ items, label = "More actions" }: { items: Overflo
   );
 }
 
-export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: boolean }) {
+export function WeaknessRow({ w, showFix = true, owner }: { w: Weakness; showFix?: boolean; owner?: { param: string; name: string } | undefined }) {
   const applyFix = useGov((s) => s.applyFix);
   return (
     <div className="flex flex-wrap items-start gap-3 border-b py-2.5 last:border-0">
@@ -98,6 +98,7 @@ export function WeaknessRow({ w, showFix = true }: { w: Weakness; showFix?: bool
         <div className="text-xs text-muted-foreground">{w.evidence}</div>
         <div className="text-xs italic text-muted-foreground">Impact: {w.impact}</div>
         <div className="text-xs">Fix: {w.fix}</div>
+        {owner && <div className="mt-0.5 text-xs print:hidden"><Link to="/missions" search={{ owner: owner.param }} hash="owner-focus" className="font-medium underline-offset-2 hover:underline" data-testid="finding-owner">Owner: {owner.name} →</Link></div>}
       </div>
       {showFix && (
         <div className="flex gap-1.5 print:hidden">

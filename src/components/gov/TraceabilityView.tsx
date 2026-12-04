@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, Download } from "lucide-react";
+import { ArrowRight, CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,9 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/gov/help";
 import { cn } from "@/lib/utils";
-import { recallCallList, recallDrills, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
+import { recallCallList, recallDrills, recallPrintHtml, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
 import { recallCsv } from "@/domain/engine/audit";
 import { download } from "@/lib/gov-utils";
+import { companyLabel } from "@/domain/engine/helpers";
 import { useGov } from "@/store/model";
 import type { ModelState } from "@/domain/types";
 
@@ -135,6 +136,14 @@ function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
           <label className="space-y-1 text-xs"><span className="block font-medium">Produced or received since</span>
             <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm" aria-label="Since date" /></label>
           <Button size="sm" variant="outline" onClick={() => download(file, recallCsv(rows), "text/csv;charset=utf-8")}><Download className="h-4 w-4" />Download call list (CSV)</Button>
+          <Button size="sm" variant="outline" data-testid="print-call-list" onClick={() => {
+            const w = window.open("", "_blank");
+            if (!w) { toast.error("Allow pop-ups for this site to print the call list."); return; }
+            w.document.write(recallPrintHtml({ company: companyLabel(m), cdeName: chain.cdeName, lot, since, rows }));
+            w.document.close();
+            w.focus();
+            w.print();
+          }}><Printer className="h-4 w-4" />Print call list</Button>
           <Button size="sm" onClick={() => { record(chain.cdeId, lot, since); toast.success("Drill recorded", { description: "It is in the change log, and the steering report and blueprint show the last drill." }); }}><ClipboardCheck className="h-4 w-4" />Record this drill</Button>
         </div>
         <p className="text-xs text-muted-foreground" data-testid="last-drill">{last ? <>Last recorded drill: {new Date(last.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, {last.label} ({last.detail}). {drills.length > 1 ? `${drills.length} drills on record.` : ""}</> : "No drill recorded yet. Record one after you have walked through the list, so the report can show it was practised."}</p>

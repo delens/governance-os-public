@@ -4,7 +4,7 @@
  */
 import { PRACTICE_ACTIVITIES, type ActivityStatus } from "../practice";
 import { KNOWLEDGE_AREAS } from "../knowledge";
-import { OWNER_ROLES, guideFor, needsDeliveryCheck } from "../item-guides";
+import { OWNER_ROLES, guideShape, needsDeliveryCheck } from "../guide-shapes";
 import type { ArtefactStatus, EvidenceKind, EvidenceLink, ItemDelivery, ModelState, Role } from "../types";
 
 export const NOTE_MIN = 15;
@@ -100,19 +100,19 @@ export interface DeliveryState {
 }
 
 export function deliveryState(m: ModelState, id: string): DeliveryState {
-  const g = guideFor(id);
+  const g = guideShape(id);
   if (!g || !needsDeliveryCheck(id)) return { criteriaTotal: 0, criteriaDone: 0, evidenceTotal: 0, evidenceDone: 0, slotProblems: [], verified: true };
   const d = (m.delivery ?? {})[id];
-  const ticked = new Set((d?.criteria ?? []).filter((i) => i >= 0 && i < g.done.length));
-  const slotProblems = g.deliverables.map((_, i) => validateEvidence(m, d?.evidence?.[String(i)]));
+  const ticked = new Set((d?.criteria ?? []).filter((i) => i >= 0 && i < g.done));
+  const slotProblems = Array.from({ length: g.deliverables }, (_, i) => validateEvidence(m, d?.evidence?.[String(i)]));
   const evidenceDone = slotProblems.filter((p) => p === null).length;
   return {
-    criteriaTotal: g.done.length,
+    criteriaTotal: g.done,
     criteriaDone: ticked.size,
-    evidenceTotal: g.deliverables.length,
+    evidenceTotal: g.deliverables,
     evidenceDone,
     slotProblems,
-    verified: ticked.size === g.done.length && evidenceDone === g.deliverables.length,
+    verified: ticked.size === g.done && evidenceDone === g.deliverables,
   };
 }
 
@@ -172,7 +172,7 @@ export const REVIEW_NOTE_MAX = 200;
 export function itemOwnerRoleId(id: string): string | null {
   const act = PRACTICE_ACTIVITIES.find((a) => a.id === id);
   if (act) return act.ownerRoleId;
-  const g = guideFor(id);
+  const g = guideShape(id);
   return g ? OWNER_ROLES[g.owner].roleId : null;
 }
 
@@ -319,10 +319,10 @@ export function requestArtefactStatus(m: ModelState, id: string, status: Artefac
 
 /** Test and demo helper: tick every point and link a note to every deliverable of an item. */
 export function deliverFully(m: ModelState, id: string, note = "Evidence recorded in the programme folder for this item.") {
-  const g = guideFor(id);
+  const g = guideShape(id);
   if (!g) return;
-  g.done.forEach((_, i) => setCriterion(m, id, i, true));
-  g.deliverables.forEach((_, i) => setEvidence(m, id, i, { kind: "note", ref: note }));
+  for (let i = 0; i < g.done; i++) setCriterion(m, id, i, true);
+  for (let i = 0; i < g.deliverables; i++) setEvidence(m, id, i, { kind: "note", ref: note });
 }
 
 /** Test and demo helper: approve an item that is awaiting review with the first valid reviewer. */
