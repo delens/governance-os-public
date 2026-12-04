@@ -120,6 +120,14 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 21:42 CET: review round A, fixes and facts (683 tests)
+1. **Rules**: a technical rule's owner now sits in the "System · technical owner" column. A CDE whose minimum / acceptable / target levels are out of order is flagged on the rule and in Review ("Levels out of order").
+2. **Facts**: customer and supplier processing records give the same retention as the schedule (contact details 6 years after the contract, invoices 10 years). NIS2 scope wording follows Article 2(1) (size cap with partner and linked companies) and names the size-independent cases of Article 2(2).
+3. **Lineage**: end-to-end now needs every source that feeds a CDE to reach a report, not just one path.
+4. **Measures**: the sparkline uses closed-period values when two or more exist. In the Nordvik example the stored KPI value equals the live one. Start here says Nordvik has "all but two reviewed" (two stay in the review queue on purpose).
+5. **Housekeeping**: new records get collision-free ids; a saved stress-test run writes a change-log line (period close and recall drill already did). AI-rule normalisation lost two checks that did nothing.
+6. **Live**: Lighthouse phone 86 / desktop 100 / accessibility 100, 487 KiB. Live e2e 14/14, zero console errors.
+
 ### 4 December, 20:57 CET: visual refresh of shared components (671 tests)
 1. **Look**: slightly larger corner radius, a softer border colour and a light card shadow. Section titles and the page title use a tighter tracking and a consistent size. Table headers are small-caps uppercase with a little more padding. Badges are pills.
 2. **Scope**: tokens and shared primitives only (card, table, badge, button, page header). No logic, route or store change.
