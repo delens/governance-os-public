@@ -120,6 +120,13 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 22:33 CET: review round B2+C1, one importer and the full Article 30 record (697 tests)
+1. **Import**: one page, one choice of sheet: the six catalogue sheets and the register sheets sit in the same list. Every register has a "Try it with the sample" button; owners named in the sheet that do not exist yet can be created as roles in the same step.
+2. **Records of processing**: each record reads first (role, lawful basis, owner, how long it is kept, DPIA, transfers, special categories) with a "To complete" line; Edit opens a side drawer with every field.
+3. **GDPR Art. 30 fields added**: controller and DPO contact, controller or processor, special categories with the Art. 9 condition, and the safeguard for transfers outside the EEA. Review raises a high finding for special-category data with no Art. 9 condition and for a transfer with no safeguard. The processing spreadsheet has the new columns.
+4. **Demo**: Halvard records filled with contacts; the marketing transfer uses the EU-US Data Privacy Framework (adequacy). Nordvik employee records carry health data under Art. 9(2)(b). Health unchanged (Halvard 40, Nordvik 100).
+5. **Live**: Lighthouse phone 85 / desktop 100 / accessibility 100, 489 KiB. Live e2e 14/14, zero console errors.
+
 ### 4 December, 22:20 CET: review round B1, ways in and phone tables (690 tests)
 1. **Start here**: three equal ways in, side by side: the messy Halvard demo, the finished Nordvik example, and your own company (the 3-minute check or an empty model). The one open now is marked. On a phone each is one line.
 2. **After the check**: an own model with answers and no critical data is offered, once, starter processes and critical data elements for its weakest area (owners left empty on purpose so Review asks for them).
