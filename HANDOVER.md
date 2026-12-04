@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 20:57 CET: visual refresh of shared components (671 tests)
+1. **Look**: slightly larger corner radius, a softer border colour and a light card shadow. Section titles and the page title use a tighter tracking and a consistent size. Table headers are small-caps uppercase with a little more padding. Badges are pills.
+2. **Scope**: tokens and shared primitives only (card, table, badge, button, page header). No logic, route or store change.
+3. **Live**: Lighthouse phone 87 / desktop 100 / accessibility 100, 486 KiB — same as before the refresh. Contrast passes. No sideways scroll on the phone. Live e2e 14/14, zero console errors.
+
 ### 4 December, 19:40 CET: second UX pass and a simpler Start here (671 tests)
 1. **Start here**: three headline numbers (model health, critical data with an owner, open data issues) instead of five; maturity and last stress-test sit in the full dashboard. The three phases are one strip; the six-step checklist is behind "Show the checklist (n of 6 done)"; "Take the tour" stays beside it. A brand-new own model shows only its names, one next step, the three-step strip and the spreadsheet link; "Switch model" holds "Load the demo" and the completed example.
 2. **Menu**: the Plan group is folded by default, like Use & adoption and Help. The group holding the current page opens by itself.
