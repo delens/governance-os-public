@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionCoverage } from "@/domain/engine/knowledge";
+import { exposureByOwner, formatEur, hasCostEstimates } from "@/domain/engine/cost";
 import { activityPct, metricCurrent, metricRag } from "@/domain/engine/practice";
 import { getRole } from "@/domain/engine/helpers";
 import { areasForMission, MISSIONS, type Mission } from "@/domain/missions";
@@ -102,6 +103,7 @@ function MissionsPage() {
         <Stat label="Outputs approved" value={`${approved} / ${arts.length}`} sub={`${arts.filter((a) => (m.artefacts[a.id] ?? "Missing") === "Missing").length} missing${noEvidence ? ` · ${noEvidence} need evidence` : ""}`} />
       </div>
       <ReviewQueue />
+      <OwnerCost />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {scores.map((s) => (
           <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="print-keep-button break-inside-avoid text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg" aria-label={`Open ${s.mission.name}`}>
@@ -305,3 +307,27 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
   );
 }
 
+
+/** The monthly cost of poor data quality by accountable owner, so each owner sees the figure that is theirs. */
+function OwnerCost() {
+  const m = useModel();
+  const owners = useMemo(() => (hasCostEstimates(m) ? exposureByOwner(m) : []), [m]);
+  if (!owners.length) return null;
+  const max = owners[0]!.cost || 1;
+  return (
+    <Section title="Cost of poor data quality by owner" desc="Monthly estimates from open issues and failing rules, under the person accountable for the data." aside={<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to="/dq-issues" search={{ tab: "scorecard" }}>Quality scorecard →</Link></Button>}>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="owner-cost">
+        {owners.map((o) => (
+          <li key={o.ownerRoleId ?? "none"} className="rounded-md border p-3 text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
+              <span className="shrink-0 font-mono text-sm font-semibold">{formatEur(o.cost)}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 rounded bg-muted"><div className={cn("h-1.5 rounded", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
+            <div className="mt-1 text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""}</div>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}

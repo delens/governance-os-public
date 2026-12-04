@@ -9,7 +9,7 @@ export const seedMasterEntities = (): MasterEntity[] => [
   { id: "me-supplier", name: "Supplier", domain: "Supply Chain", systemOfRecordId: "s-erp", hubSystemId: "s-mdm", consumerSystemIds: ["s-wms", "s-dwh"], ownerRoleId: "r-sc-owner", stewardRoleId: "r-sc-steward", cdeIds: ["cde-leadtime", "cde-contract-end"],
     matchRule: "Same VAT number, or same IBAN", survivorship: "ERP wins for payment account details and payment terms; contract system wins for contract dates", records: 2350, duplicatePct: 0.9, duplicateTolerancePct: 1 },
   { id: "me-material", name: "Material / SKU", domain: "Operations", systemOfRecordId: "s-erp", hubSystemId: null, consumerSystemIds: ["s-wms", "s-plan", "s-dwh", "s-inv"], ownerRoleId: "r-ops-owner", stewardRoleId: "r-sc-steward", cdeIds: ["cde-material", "cde-bom", "cde-batch", "cde-stock"],
-    matchRule: "Same manufacturer part number and unit of measure", survivorship: "", records: 46200, duplicatePct: 0.4, duplicateTolerancePct: 0.5 },
+    matchRule: "Same manufacturer part number and unit of measure", survivorship: "ERP wins for description, unit of measure and status; the plant system wins for routing and work centre", records: 46200, duplicatePct: 0.4, duplicateTolerancePct: 0.5 },
   { id: "me-plant", name: "Plant and work centre", domain: "Operations", systemOfRecordId: "s-erp", hubSystemId: null, consumerSystemIds: ["s-wms", "s-plan", "s-dwh"], ownerRoleId: "r-ops-owner", stewardRoleId: "r-sc-steward", cdeIds: ["cde-plant", "cde-yield"],
     matchRule: "Same plant code", survivorship: "ERP is the only source", records: 64, duplicatePct: 0, duplicateTolerancePct: 0 },
   { id: "me-entity", name: "Legal entity", domain: "Finance", systemOfRecordId: "s-stat", hubSystemId: null, consumerSystemIds: ["s-erp", "s-dwh"], ownerRoleId: "r-fin-owner", stewardRoleId: "r-fin-steward", cdeIds: [],
@@ -36,7 +36,7 @@ export const seedProcessingActivities = (): ProcessingActivity[] => [
     retention: "6 years after delivery", security: "Role-based access, carrier data sharing agreements", systemIds: ["s-erp", "s-etl"], ownerRoleId: "r-sales-owner", dpia: "not-needed" },
   { id: "pa-marketing", name: "Customer analytics and marketing", purpose: "Segment customers and measure campaign results", lawfulBasis: "legitimate-interests",
     dataSubjects: "Contact persons at business customers", dataCategories: "Name, work email, purchase history, campaign responses", recipients: "Email service provider", transfers: "United States, under the EU-US Data Privacy Framework",
-    retention: "", security: "Pseudonymised in the warehouse, access limited to the analytics team", systemIds: ["s-crm", "s-dwh"], ownerRoleId: "r-sales-owner", dpia: "done" },
+    retention: "24 months after the last campaign response, then anonymised", security: "Pseudonymised in the warehouse, access limited to the analytics team", systemIds: ["s-crm", "s-dwh"], ownerRoleId: "r-sales-owner", dpia: "done" },
   { id: "pa-suppliers", name: "Supplier management", purpose: "Qualify suppliers, place purchase orders and pay invoices", lawfulBasis: "contract",
     dataSubjects: "Contact persons at suppliers", dataCategories: "Name, work email, phone, payment account of sole traders", recipients: "Payment provider, auditors", transfers: "None",
     retention: "Contract term plus 6 years", security: "Role-based access, dual approval for payment detail changes", systemIds: ["s-erp", "s-mdm"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
@@ -49,19 +49,19 @@ export const seedRetentionRules = (): RetentionRule[] => [
   { id: "rr-delivery", recordClass: "Delivery and shipping records", basis: "Contract and limitation period for claims", months: 72, trigger: "Delivery date", action: "delete", systemIds: ["s-erp", "s-etl"], processingActivityIds: ["pa-orders"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: day(-150) },
   { id: "rr-marketing", recordClass: "Campaign and segmentation data", basis: "Legitimate interests; no longer needed after two campaign cycles", months: 24, trigger: "Last campaign response", action: "anonymise", systemIds: ["s-crm", "s-dwh"], processingActivityIds: ["pa-marketing"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: "" },
   { id: "rr-batch", recordClass: "Batch and lot traceability records", basis: "Product liability and recall: product lifetime plus the claim period", months: 180, trigger: "Batch release", action: "archive", systemIds: ["s-erp"], processingActivityIds: [], ownerRoleId: "r-ops-owner", legalHold: true, lastDisposal: "" },
-  { id: "rr-lake", recordClass: "Analytics lake extracts", basis: "Working copies for analysis; the source keeps the record", months: 12, trigger: "Extract date", action: "delete", systemIds: ["s-lake"], processingActivityIds: [], ownerRoleId: null, legalHold: false, lastDisposal: day(-200) },
+  { id: "rr-lake", recordClass: "Analytics lake extracts", basis: "Working copies for analysis; the source keeps the record", months: 12, trigger: "Extract date", action: "delete", systemIds: ["s-lake"], processingActivityIds: [], ownerRoleId: "r-hodg", legalHold: false, lastDisposal: day(-200) },
 ];
 
 const REPORT_META: Record<string, Omit<ReportAsset, "id" | "name" | "cdeIds">> = {
   "Annual financial statements": { systemId: "s-stat", ownerRoleId: "r-fin-owner", audience: "external", status: "certified", certifiedOn: day(-120), recertifyDue: day(245) },
-  "Statutory accounts": { systemId: "s-stat", ownerRoleId: "r-fin-owner", audience: "regulator", status: "certified", certifiedOn: day(-385), recertifyDue: day(-20) },
+  "Statutory accounts": { systemId: "s-stat", ownerRoleId: "r-fin-owner", audience: "regulator", status: "certified", certifiedOn: day(-25), recertifyDue: day(340) },
   "Board KPI pack": { systemId: "s-board", ownerRoleId: "r-sales-owner", audience: "board", status: "in-review", certifiedOn: "", recertifyDue: "" },
   "Management dashboard": { systemId: "s-board", ownerRoleId: "r-coo", audience: "management", status: "certified", certifiedOn: day(-60), recertifyDue: day(305) },
   "Inventory report": { systemId: "s-inv", ownerRoleId: "r-ops-owner", audience: "operational", status: "not-certified", certifiedOn: "", recertifyDue: "" },
-  "Supplier scorecard": { systemId: "s-inv", ownerRoleId: "r-sc-owner", audience: "management", status: "not-certified", certifiedOn: "", recertifyDue: "" },
+  "Supplier scorecard": { systemId: "s-inv", ownerRoleId: "r-ops-owner", audience: "management", status: "not-certified", certifiedOn: "", recertifyDue: "" },
   "Production yield report": { systemId: "s-board", ownerRoleId: "r-ops-owner", audience: "management", status: "in-review", certifiedOn: "", recertifyDue: "" },
   "Production cost report": { systemId: "s-dwh", ownerRoleId: "r-fin-owner", audience: "management", status: "certified", certifiedOn: day(-90), recertifyDue: day(275) },
-  "Traceability report": { systemId: "s-erp", ownerRoleId: "r-ops-owner", audience: "regulator", status: "in-review", certifiedOn: "", recertifyDue: "" },
+  "Traceability report": { systemId: "s-erp", ownerRoleId: "r-ops-owner", audience: "regulator", status: "certified", certifiedOn: day(-45), recertifyDue: day(320) },
 };
 
 /** The demo's reports register, built from the reports its CDEs feed. */

@@ -96,7 +96,7 @@ export function normalizeDqRules(m: ModelState): ModelState {
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
-import type { AiDataset, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, Workflow } from "./types";
+import type { AiDataset, AiRule, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, Workflow } from "./types";
 import { seedCodeLists, seedMasterEntities, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
 import { syncLineage, withSyncedLineage } from "./engine/lineage";
 
@@ -139,7 +139,7 @@ const WORKFLOWS: Workflow[] = [
   { id: "wf-dq", processId: "p-dq", name: "DQ issue resolution", steps: [
     { id: "s1", name: "Triage and severity rating", roleId: "r-dq-lead", slaHours: 8, escalationRoleId: "r-hodg", escalateAfterHours: 12 },
     { id: "s2", name: "Root cause analysis", roleId: "r-fin-steward", slaHours: 24, escalationRoleId: "r-fin-owner", escalateAfterHours: 36 },
-    { id: "s3", name: "Technical remediation", roleId: "r-custodian", slaHours: 130, escalationRoleId: "r-hodg", escalateAfterHours: 48 },
+    { id: "s3", name: "Technical remediation", roleId: "r-custodian", slaHours: 72, escalationRoleId: "r-hodg", escalateAfterHours: 48 },
     { id: "s4", name: "Validate fix and close", roleId: "r-dq-lead", slaHours: 12, escalationRoleId: "r-hodg", escalateAfterHours: 24 },
   ] },
   { id: "wf-cde", processId: "p-cde-cert", name: "CDE certification", steps: [
@@ -177,21 +177,21 @@ const CDES: DataElement[] = [
   C("cde-cust-acct", "Customer Account Number", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Annual financial statements"], 92, true),
   C("cde-margin", "Gross Margin", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Management dashboard"], 64, false),
   C("cde-stock", "Inventory on Hand", "Supply Chain", null, "r-sc-steward", ["Inventory report", "Management dashboard"], 55, false),
-  C("cde-leadtime", "Supplier Lead Time", "Supply Chain", null, "r-sc-steward", ["Supplier scorecard"], 48, false),
-  C("cde-seg", "Customer Segment", "Customer", null, null, ["Annual financial statements", "Board KPI pack"], 35, false),
+  C("cde-leadtime", "Supplier Lead Time", "Supply Chain", null, "r-sc-steward", ["Supplier scorecard"], 68, false),
+  C("cde-seg", "Customer Segment", "Customer", null, "r-sales-steward", ["Annual financial statements", "Board KPI pack"], 35, false),
   C("cde-price", "Unit Price", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Board KPI pack"], 70, true),
   C("cde-forecast", "Demand Forecast", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Management dashboard"], 81, true),
   C("cde-gl", "GL Account Balance", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 95, true),
   C("cde-entity", "Legal Entity", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements", "Statutory accounts"], 88, true),
   C("cde-discount", "Discount Rate", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts"], 74, true),
   C("cde-returns", "Return Rate", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts"], 60, false),
-  C("cde-po", "Purchase Order Value", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Inventory report"], 52, false),
+  C("cde-po", "Purchase Order Value", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Inventory report"], 72, false),
   C("cde-safety", "Safety Stock Level", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Supplier scorecard"], 58, false),
   C("cde-overdue", "Overdue Invoice Flag", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 83, true),
   C("cde-provision", "Bad Debt Provision", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements"], 79, true),
   C("cde-opex", "Operating Expenses", "Finance", "r-fin-owner", "r-fin-steward", ["Annual financial statements", "Board KPI pack"], 90, true),
   C("cde-ctry", "Ship-to Country", "Sales", "r-sales-owner", "r-sales-steward", ["Statutory accounts", "Board KPI pack"], 86, true),
-  C("cde-cust-id", "Customer Identifier", "Customer", "r-cust-owner", "r-fin-steward", ["Annual financial statements"], 72, false),
+  C("cde-cust-id", "Customer Identifier", "Customer", "r-cust-owner", "r-sales-steward", ["Annual financial statements"], 72, false),
   C("cde-contract-end", "Supplier Contract End Date", "Supply Chain", "r-ops-owner", "r-sc-steward", ["Inventory report", "Supplier scorecard"], 66, false),
   C("cde-material", "Material Number (SKU)", "Operations", "r-ops-owner", "r-sc-steward", ["Inventory report", "Production yield report"], 74, true),
   C("cde-bom", "Bill of Materials Version", "Operations", "r-ops-owner", "r-sc-steward", ["Production cost report"], 62, false),
@@ -234,8 +234,8 @@ const DQ_RULES: DQRule[] = [
   RULE("grade_domain", "Classification grade on approved scale", "Validity", "Classification grade is on the approved scale.", 98.0, 96.1, [["cde-tier", 95]], "Re-map legacy grades to the approved scale and restore the library tolerance."),
   RULE("legal_entity_domain", "Legal entity on group list", "Validity", "Legal entity uses the group legal-entity identifier list.", 100, 100, [["cde-entity"]], "Correct the entity mapping table and reprocess affected records."),
   RULE("product_domain", "Product family on glossary list", "Validity", "Product family is on the glossary list.", 100, 100, [["cde-prod"]], "Add missing glossary terms through the approval workflow or correct the product code."),
-  RULE("party_on_master", "Party on master data", "Integrity", "Party identifier (customer, supplier or business partner) exists on the master data list. A blank is a fail.", 99.0, 97.8, [["cde-cust-acct"]], "Onboard missing parties to the master and align identifiers to the golden source."),
-  RULE("data_on_time", "Data available by agreed cut-off", "Timeliness", "Lag from the as-of date to availability is within the agreed service level (an internal target, not an external deadline).", 98.0, 96.8, [["cde-period-end"]], "Fix the late feeds and add job monitoring so data lands by the cut-off."),
+  RULE("party_on_master", "Party on master data", "Integrity", "Party identifier (customer, supplier or business partner) exists on the master data list. A blank is a fail.", 99.0, 99.3, [["cde-cust-acct"]], "Onboard missing parties to the master and align identifiers to the golden source."),
+  RULE("data_on_time", "Data available by agreed cut-off", "Timeliness", "Lag from the as-of date to availability is within the agreed service level (an internal target, not an external deadline).", 98.0, 98.6, [["cde-period-end"]], "Fix the late feeds and add job monitoring so data lands by the cut-off."),
   RULE("as_of_date_populated", "As-of date populated", "Completeness", "As-of date is present.", 100, 100, [["cde-period-end"]], "Stamp the as-of date at extraction."),
   RULE("price_populated", "Unit price populated", "Completeness", "Every order line carries a unit price valid on the order date.", 99.5, 96.0, [["cde-price"]], "Reject order lines without a valid price at the pricing interface and backfill from the price list."),
   RULE("leadtime_unit_valid", "Lead time recorded in days", "Validity", "Supplier lead time is stored in days, using the UN/ECE Recommendation 20 code DAY.", 99.0, 91.0, [["cde-leadtime"]], "Convert week-based values, then restrict the unit field to the approved unit-of-measure list."),
@@ -252,20 +252,36 @@ export const DQ_TECH_RULES: DQRule[] = [
   TECH("t_erp_net_amount_notnull", "amount_populated", "ERP net amount not null", "s-erp", "sales_order_item.net_amount", "sales_order_item.net_amount IS NOT NULL", 99.4, "r-custodian", "Backfill missing amounts from the billing documents."),
   TECH("t_dwh_net_revenue_notnull", "amount_populated", "Warehouse net revenue not null", "s-dwh", "fact_sales.net_revenue", "fact_sales.net_revenue IS NOT NULL", 99.7, "r-architect", "Add a completeness gate to the sales load."),
   TECH("t_erp_currency_iso", "currency_domain", "ERP currency on ISO list", "s-erp", "sales_order.currency_code", "sales_order.currency_code IN (SELECT iso_code FROM ref_currency)", 99.6, "r-custodian", "Map non-ISO codes and block unknown codes at entry."),
-  TECH("t_erp_customer_on_mdm", "party_on_master", "ERP customer exists in MDM", "s-erp", "sales_order.sold_to_id", "sales_order.sold_to_id IN (SELECT party_id FROM mdm_party)", 97.8, "r-custodian", "Onboard missing parties in the MDM hub before order release."),
-  TECH("t_crm_account_on_mdm", "party_on_master", "CRM account linked to MDM", "s-crm", "account.mdm_party_id", "account.mdm_party_id IS NOT NULL AND account.mdm_party_id IN (SELECT party_id FROM mdm_party)", 98.9, "r-custodian", "Run the CRM to MDM match for unlinked accounts."),
+  TECH("t_erp_customer_on_mdm", "party_on_master", "ERP customer exists in MDM", "s-erp", "sales_order.sold_to_id", "sales_order.sold_to_id IN (SELECT party_id FROM mdm_party)", 99.3, "r-custodian", "Onboard missing parties in the MDM hub before order release."),
+  TECH("t_crm_account_on_mdm", "party_on_master", "CRM account linked to MDM", "s-crm", "account.mdm_party_id", "account.mdm_party_id IS NOT NULL AND account.mdm_party_id IN (SELECT party_id FROM mdm_party)", 99.4, "r-custodian", "Run the CRM to MDM match for unlinked accounts."),
   TECH("t_crm_tier_scale", "grade_domain", "CRM tier on approved scale", "s-crm", "account.customer_tier", "account.customer_tier IN ('A','B','C','Not graded')", 96.1, "r-custodian", "Re-map legacy tiers in CRM to the approved scale."),
-  TECH("t_etl_sales_load_on_time", "data_on_time", "Sales load finished by cut-off", "s-etl", "job_run.finished_at", "job_run.finished_at <= as_of_date + 1 working day 06:00", 96.8, "r-architect", "Add alerting on late sales loads and move the job earlier."),
+  TECH("t_etl_sales_load_on_time", "data_on_time", "Sales load finished by cut-off", "s-etl", "job_run.finished_at", "job_run.finished_at <= as_of_date + 1 working day 06:00", 98.6, "r-architect", "Add alerting on late sales loads and move the job earlier."),
   TECH("t_dwh_freshness", "data_on_time", "Warehouse sales table fresh", "s-dwh", "fact_sales.loaded_at", "MAX(fact_sales.loaded_at) >= today 07:00", 99.0, "r-architect", "Rerun the load and check upstream dependencies."),
   TECH("t_erp_unit_price_notnull", "price_populated", "ERP unit price not null", "s-erp", "sales_order_item.unit_price", "sales_order_item.unit_price IS NOT NULL", 96.0, "r-custodian", "Stop the pricing feed from dropping lines without an effective date."),
   TECH("t_dwh_leadtime_uom_day", "leadtime_unit_valid", "Warehouse lead time unit is DAY", "s-dwh", "dim_supplier_item.lead_time_uom", "dim_supplier_item.lead_time_uom = 'DAY'", 91.0, "r-architect", "Convert week values in the load job and reject unknown units."),
 ];
 
 const AI_DATASETS: AiDataset[] = [
-  { id: "ai-eligibility-train", name: "Customer eligibility — training set v3", system: "Customer eligibility scoring model (high-risk use case)", ownerRoleId: "r-ai-lead", protectedAttribute: "Age band (synthetic)", privilegedRate: 0.78, unprivilegedRate: 0.54, rows: 4000, documented: false },
+  { id: "ai-eligibility-train", name: "Customer eligibility — training set v3", system: "Customer eligibility scoring model (high-risk use case)", ownerRoleId: "r-ai-lead", protectedAttribute: "Age band (synthetic)", privilegedRate: 0.78, unprivilegedRate: 0.54, rows: 4000, documented: true },
   { id: "ai-eligibility-test", name: "Customer eligibility — test set v1", system: "Customer eligibility scoring model", ownerRoleId: "r-ai-lead", protectedAttribute: "Age band (synthetic)", privilegedRate: 0.66, unprivilegedRate: 0.61, rows: 1200, documented: true },
 ];
 
+
+/**
+ * The demo's AI rules, brought to a mid-maturity state: most rules are owned, logged and reviewed this year.
+ * The teaching gaps stay on purpose, one of each kind the page explains: meeting recordings (personal data
+ * allowed, no approved tool, not logged, review overdue), employee records (no decision yet) and warehouse data
+ * (no owner while the supply chain owner post is vacant).
+ */
+function demoAiRules(): AiRule[] {
+  const recent = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  const patch: Record<string, Partial<AiRule>> = {
+    "air-supplier-contracts": { ownerRoleId: "r-ops-owner", reviewed: recent(60) },
+    "air-product-specs": { logged: true },
+    "air-warehouse": { conditions: "Stock levels and movements only; no supplier prices.", logged: true, reviewed: recent(75) },
+  };
+  return structuredClone(AI_RULES).map((r) => ({ ...r, ...(patch[r.id] ?? {}) }));
+}
 
 const DQ = (id: string, title: string, cdeId: string, report: string, severity: DQIssue["severity"], stage: DQIssue["stage"], owner: string | null, openedDays: number, slaDays: number, rootCause: string, remediation: string): DQIssue => ({
   id, title, cdeId, report, severity, stage, ownerRoleId: owner, opened: d(openedDays), slaDue: d(openedDays + slaDays), rootCause, rootCauseKind: "unknown", remediation,
@@ -307,7 +323,7 @@ const DQ_ISSUES: DQIssue[] = [
   { ...DQ("DQ-1041", "Null unit prices on 4% of order lines", "cde-price", "Statutory accounts", "critical", "Remediation", "r-sales-owner", -4, 3, "Upstream pricing feed drops records with a missing effective date", "Backfill effective dates; add completeness rule at ingestion"), ruleIds: ["price_populated"] },
   DQ("DQ-1042", "Inventory on hand double-counts goods in transit", "cde-stock", "Inventory report", "high", "Triage", null, -2, 5, "Warehouse mapping table not updated after a policy change", "Update reference table; recheck the last 3 stock counts"),
   { ...DQ("DQ-1043", "Duplicate customer account numbers across order systems", "cde-cust-acct", "Statutory accounts", "medium", "Assigned", "r-sales-owner", -6, 10, "No golden source for customer accounts", "Implement match & merge in MDM"), ruleIds: ["party_on_master"] },
-  DQ("DQ-1044", "Net revenue differs between Finance and Sales extracts", "cde-rev", "Management dashboard", "high", "Validation", "r-sales-owner", -12, 10, "Divergent definitions of returns netting", "Agree single definition; certify CDE"),
+  DQ("DQ-1044", "Net revenue differs between Finance and Sales extracts", "cde-rev", "Management dashboard", "high", "Validation", "r-sales-owner", -7, 10, "Divergent definitions of returns netting", "Agree single definition; certify CDE"),
   DQ("DQ-1045", "GL balances not matched for subsidiary entity", "cde-gl", "Annual financial statements", "medium", "Closed", "r-fin-owner", -20, 7, "Late manual journal", "Automated matching control added"),
   DQ("DQ-1046", "Customer segment missing for new SME clients", "cde-seg", "Annual financial statements", "high", "Logged", null, 0, 5, "Onboarding form lacks mandatory field", "Make field mandatory; backfill"),
   DQ("DQ-1047", "Demand forecast values outside model range", "cde-forecast", "Statutory accounts", "medium", "Remediation", "r-sales-owner", -8, 10, "Model recalibration not propagated", "Deploy recalibrated parameters"),
@@ -581,7 +597,7 @@ export function createSeed(): ModelState {
     dqIssues: [...DQ_ISSUES, ...HISTORICAL_ISSUES],
     dqRules: [...DQ_RULES, ...DQ_TECH_RULES],
     aiDatasets: AI_DATASETS,
-    aiRules: structuredClone(AI_RULES),
+    aiRules: demoAiRules(),
     aiTools: structuredClone(AI_TOOLS),
     terms: structuredClone(TERMS),
     systems: structuredClone(SYSTEMS),
