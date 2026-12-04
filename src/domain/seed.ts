@@ -96,7 +96,9 @@ export function normalizeDqRules(m: ModelState): ModelState {
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
-import type { AiDataset, AiRule, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, Workflow } from "./types";
+import type { AiDataset, AiRule, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, SimulationRun, Workflow } from "./types";
+import { SCENARIOS } from "./scenarios";
+import { defaultChoices, simulate } from "./engine/simulation";
 import { seedCodeLists, seedMasterEntities, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
 import { syncLineage, withSyncedLineage } from "./engine/lineage";
 
@@ -625,7 +627,18 @@ export function createSeed(): ModelState {
   seed.documents = seedDocuments();
   seed.auditLog = seedAuditLog(seed);
   seed.periods = seedPeriods(seed);
+  seed.runs = [demoStressRun(seed)];
   return seed;
+}
+
+/**
+ * One stress-test the demo company ran three weeks ago: null unit prices three days before a statutory
+ * filing (the same break as DQ-1041). Played against the demo model itself, so the result matches today's gaps.
+ */
+function demoStressRun(m: ModelState): SimulationRun {
+  const sc = SCENARIOS.find((s) => s.id === "sc-b")!;
+  const choices = defaultChoices(sc);
+  return { id: "run-demo-filing", scenarioId: sc.id, date: new Date(Date.now() - 21 * 86400000).toISOString(), modelVersion: m.version, choices, result: simulate(m, sc, choices) };
 }
 
 /** A valid empty operating model: structure without the Halvard demo content. */

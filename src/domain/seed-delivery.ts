@@ -3,7 +3,7 @@
  * demo shows as done, approved or under way. Notes and links are fictional; entity links point at demo records.
  */
 import type { EvidenceLink, ItemDelivery } from "./types";
-import { guideFor } from "./item-guides";
+import { guideShape } from "./guide-shapes";
 import { itemOwnerRoleId } from "./engine/delivery";
 
 const n = (ref: string): EvidenceLink => ({ kind: "note", ref });
@@ -28,6 +28,9 @@ const DELIVERED: Record<string, EvidenceLink[]> = {
   "metadata-a4": [r("term", "t-customer"), r("control", "c4"), r("system", "s-mdm")],
   "dq-a1": [u("data-quality-standard-v1.pdf"), r("dq-rule", "record_id_populated"), n("Finance and Sales data owners agreed the thresholds by email; the thread is kept with the standard.")],
   "dq-a3": [r("dq-rule", "amount_populated"), n("Domain owners signed off the tolerances in the stewardship meeting.")],
+  "dq-a2": [u("data-quality-strategy-2026.pdf"), n("The plan names the quality lead and two domain stewards at about a day a week each; the CDO approved it in May.")],
+  "dq-a4": [u("initial-quality-assessment-2026-q2.pdf"), r("dq-rule", "record_id_populated"), n("Problems found in the spring assessment are listed with example records; the domain owners walked through them in June.")],
+  "dq-a5": [u("quality-improvement-plan-2026.xlsx"), r("kpi", "k3"), n("Owners accepted their improvement items and dates at the July stewardship meeting.")],
   "dq-a6": [r("process", "p-dq"), r("control", "c6"), r("kpi", "k3")],
   "ai-a1": [r("ai-dataset", "ai-eligibility-train"), n("The AI Lead confirmed the owner and risk class of each system in the inventory review.")],
   // outputs shown as Approved
@@ -61,7 +64,7 @@ const PARTIAL: Record<string, { criteria: number[]; evidence: (EvidenceLink | nu
   "mdm-a1": { criteria: [0], evidence: [n("Match rules for customers drafted; supplier rules are not yet written."), r("control", "c14"), null] },
   "bi-a1": { criteria: [], evidence: [null, null] },
   "metadata-a1": { criteria: [0], evidence: [u("metadata-strategy-draft.docx"), null] },
-  "dq-a2": { criteria: [0], evidence: [u("quality-strategy-draft.docx"), null] },
+  "metadata-a2": { criteria: [0], evidence: [n("Catalogue needs gathered from the Finance, Sales and Operations stewards; ranking them is still to do."), null] },
   "ai-a2": { criteria: [0], evidence: [r("ai-dataset", "ai-eligibility-test")] },
   "ethics-a1": { criteria: [0], evidence: [n("Two significant uses identified so far: customer tiering and supplier risk scoring."), r("ethics-review", "er-1")] },
   "ethics-a2": { criteria: [], evidence: [null, null] },
@@ -97,9 +100,9 @@ export const isDemoDelivered = (id: string) => id in DELIVERED;
 export function seedDelivery(): Record<string, ItemDelivery> {
   const out: Record<string, ItemDelivery> = {};
   for (const [id, links] of Object.entries(DELIVERED)) {
-    const g = guideFor(id);
+    const g = guideShape(id);
     out[id] = {
-      criteria: (g?.done ?? []).map((_, i) => i),
+      criteria: Array.from({ length: g?.done ?? 0 }, (_, i) => i),
       evidence: Object.fromEntries(links.map((l, i) => [String(i), { ...l }])),
       review: DEMO_AWAITING_REVIEW.has(id) ? { state: "awaiting", at: DEMO_REVIEW_DAY } : { state: "approved", reviewerRoleId: demoReviewer(id), at: DEMO_REVIEW_DAY },
     };

@@ -15,8 +15,8 @@ export const EXTRA_ARTEFACTS: Record<string, "Missing" | "Draft" | "Approved"> =
 /** Starter activity statuses: foundations exist, newer disciplines are thin. */
 export const ACTIVITY_STATUS: Record<string, ActivityStatus> = Object.fromEntries(
   PRACTICE_ACTIVITIES.map((a) => {
-    const done = new Set(["governance-a1", "governance-a6", "governance-a7", "governance-a10", "governance-a13", "governance-a14", "architecture-a1", "modeling-a1", "storage-a1", "security-a2", "integration-a4", "mdm-a2", "metadata-a4", "dq-a1", "dq-a3", "dq-a6", "ai-a1"]);
-    const wip = new Set(["governance-a5", "governance-a12", "governance-a17", "architecture-a2", "architecture-a3", "modeling-a2", "storage-a3", "security-a3", "integration-a1", "content-a1", "mdm-a1", "bi-a1", "metadata-a1", "dq-a2", "ai-a2", "ethics-a1", "ethics-a2", "change-a3", "change-a4"]);
+    const done = new Set(["governance-a1", "governance-a6", "governance-a7", "governance-a10", "governance-a13", "governance-a14", "architecture-a1", "modeling-a1", "storage-a1", "security-a2", "integration-a4", "mdm-a2", "metadata-a4", "dq-a1", "dq-a2", "dq-a3", "dq-a4", "dq-a5", "dq-a6", "ai-a1"]);
+    const wip = new Set(["governance-a5", "governance-a12", "governance-a17", "architecture-a2", "architecture-a3", "modeling-a2", "storage-a3", "security-a3", "integration-a1", "content-a1", "mdm-a1", "bi-a1", "metadata-a1", "metadata-a2", "ai-a2", "ethics-a1", "ethics-a2", "change-a3", "change-a4"]);
     const st: ActivityStatus = done.has(a.id) ? "done" : wip.has(a.id) ? "in_progress" : "not_started";
     return [a.id, st];
   }),

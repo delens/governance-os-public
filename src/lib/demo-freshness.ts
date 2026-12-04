@@ -2,7 +2,8 @@
  * Which edition of the Halvard demo this browser saved. Kept in its own localStorage key so the
  * model type does not change: a demo saved before the current edition shows a one-click refresh.
  */
-export const DEMO_EDITION = "2026-12-04";
+/** Bump whenever the demo data changes, so browsers holding an older copy are offered a refresh. */
+export const DEMO_EDITION = "2026-12-04.2";
 export const DEMO_EDITION_LABEL = "4 December 2026";
 const KEY = "govos-demo-edition";
 const STATE_KEY = "govos-state-v1";
