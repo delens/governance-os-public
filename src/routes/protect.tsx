@@ -18,6 +18,7 @@ import { BiasPanel } from "@/components/gov/BiasPanel";
 import { ETHICS_STATUSES, type EthicsReview, type EthicsStatus, ETHICS_HARMS, type EthicsHarm } from "@/domain/practice";
 import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { biasScreen } from "@/domain/engine/dq";
+import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/protect")({
   head: () => ({ meta: [
@@ -117,7 +118,7 @@ function NewEthics({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState(""); const [purpose, setPurpose] = useState(""); const [risks, setRisks] = useState(""); const [mitigations, setMitigations] = useState(""); const [harms, setHarms] = useState<EthicsHarm[]>([]);
   const [owner, setOwner] = useState<string | undefined>(() => defaultRoleIds(m).owner || undefined);
   const save = () => {
-    const item: EthicsReview = { id: `er-${Date.now()}`, title: title.trim(), purpose: purpose.trim(), risks: risks.trim(), harmTypes: harms, mitigations: mitigations.trim(), ownerRoleId: owner ?? defaultRoleIds(m).owner, status: "Draft", updated: new Date().toISOString().slice(0, 10) };
+    const item: EthicsReview = { id: newId("er"), title: title.trim(), purpose: purpose.trim(), risks: risks.trim(), harmTypes: harms, mitigations: mitigations.trim(), ownerRoleId: owner ?? defaultRoleIds(m).owner, status: "Draft", updated: new Date().toISOString().slice(0, 10) };
     edit((x) => { x.ethicsReviews.unshift(item); });
     setTitle(""); setPurpose(""); setRisks(""); setMitigations(""); setHarms([]); onClose();
   };

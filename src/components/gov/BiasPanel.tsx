@@ -12,6 +12,7 @@ import { useGov, useModel } from "@/store/model";
 import { CommitInput, RoleSelect } from "./ui";
 import { EmptyState, FieldHelp } from "./help";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { newId } from "@/domain/engine/ids";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const rate = (v: string) => Math.min(1, Math.max(0, Number(v) || 0));
@@ -69,7 +70,7 @@ function NewAiDatasetDialog({ open, onClose }: { open: boolean; onClose: () => v
   const ownerId = owner ?? m.roles[0]?.id ?? "";
   const save = () => {
     edit((x) => {
-      x.aiDatasets.push({ id: `ai-${Date.now()}`, name: name.trim(), system: system.trim() || "Not named yet", ownerRoleId: ownerId, protectedAttribute: attr.trim() || "Not set", privilegedRate: 0.5, unprivilegedRate: 0.5, rows: Math.max(0, Number(rows) || 0), documented: false });
+      x.aiDatasets.push({ id: newId("ai"), name: name.trim(), system: system.trim() || "Not named yet", ownerRoleId: ownerId, protectedAttribute: attr.trim() || "Not set", privilegedRate: 0.5, unprivilegedRate: 0.5, rows: Math.max(0, Number(rows) || 0), documented: false });
     });
     setName(""); setSystem(""); onClose();
   };

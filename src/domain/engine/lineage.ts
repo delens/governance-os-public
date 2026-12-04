@@ -2,7 +2,7 @@ import type { DataElement, ModelState } from "../types";
 
 /**
  * Lineage coverage worked out from the documented flows that carry a CDE:
- * - 60 points when the hops reach from a Source system to a Consumption system (30 when the chain is broken);
+ * - 60 points when every Source system feeding the CDE reaches a Consumption system (30 when any branch is broken);
  * - up to 40 points for the share of those hops with a reconciliation control.
  * Undefined when no flow carries the CDE: the typed estimate stays.
  */
@@ -12,17 +12,21 @@ export function flowLineage(m: ModelState, cdeId: string): { coverage: number; h
   const layer = (id: string) => (m.systems ?? []).find((s) => s.id === id)?.layer;
   const next = new Map<string, string[]>();
   for (const f of flows) next.set(f.from, [...(next.get(f.from) ?? []), f.to]);
-  const starts = flows.map((f) => f.from).filter((id) => layer(id) === "Source");
-  const seen = new Set<string>();
-  const stack = [...new Set(starts)];
-  let endToEnd = false;
-  while (stack.length) {
-    const id = stack.pop()!;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (layer(id) === "Consumption" && starts.length) { endToEnd = true; break; }
-    stack.push(...(next.get(id) ?? []));
-  }
+  const starts = [...new Set(flows.map((f) => f.from).filter((id) => layer(id) === "Source"))];
+  // Every source that feeds this CDE must reach a Consumption system; one orphaned source branch means the chain is broken.
+  const reachesConsumption = (start: string): boolean => {
+    const seen = new Set<string>();
+    const stack = [start];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (layer(id) === "Consumption") return true;
+      stack.push(...(next.get(id) ?? []));
+    }
+    return false;
+  };
+  const endToEnd = starts.length > 0 && starts.every(reachesConsumption);
   const controlled = flows.filter((f) => f.controlled).length;
   const coverage = Math.round((endToEnd ? 60 : 30) + (40 * controlled) / flows.length);
   return { coverage, hops: flows.length, controlled, endToEnd };

@@ -30,7 +30,7 @@ export const seedCodeLists = (): CodeList[] => [
 export const seedProcessingActivities = (): ProcessingActivity[] => [
   { id: "pa-customers", name: "Customer account management", purpose: "Open and run customer accounts, credit checks and invoicing", lawfulBasis: "contract",
     dataSubjects: "Contact persons at business customers", dataCategories: "Name, job title, work email, work phone", recipients: "Credit insurer, tax authority on request", transfers: "None",
-    retention: "Contract term plus 6 years for invoices", security: "Role-based access, encryption at rest, quarterly access review", systemIds: ["s-erp", "s-crm", "s-mdm"], ownerRoleId: "r-cust-owner", dpia: "not-needed" },
+    retention: "Contact details 6 years after the contract ends; invoices 10 years after the financial year ends (longest national accounting period)", security: "Role-based access, encryption at rest, quarterly access review", systemIds: ["s-erp", "s-crm", "s-mdm"], ownerRoleId: "r-cust-owner", dpia: "not-needed" },
   { id: "pa-orders", name: "Order fulfilment and delivery", purpose: "Process orders and arrange delivery to customer sites", lawfulBasis: "contract",
     dataSubjects: "Customer contacts, delivery recipients", dataCategories: "Name, delivery address, phone", recipients: "Carriers and logistics partners", transfers: "None",
     retention: "6 years after delivery", security: "Role-based access, carrier data sharing agreements", systemIds: ["s-erp", "s-etl"], ownerRoleId: "r-sales-owner", dpia: "not-needed" },
@@ -39,7 +39,7 @@ export const seedProcessingActivities = (): ProcessingActivity[] => [
     retention: "24 months after the last campaign response, then anonymised", security: "Pseudonymised in the warehouse, access limited to the analytics team", systemIds: ["s-crm", "s-dwh"], ownerRoleId: "r-sales-owner", dpia: "done" },
   { id: "pa-suppliers", name: "Supplier management", purpose: "Qualify suppliers, place purchase orders and pay invoices", lawfulBasis: "contract",
     dataSubjects: "Contact persons at suppliers", dataCategories: "Name, work email, phone, payment account of sole traders", recipients: "Payment provider, auditors", transfers: "None",
-    retention: "Contract term plus 6 years", security: "Role-based access, dual approval for payment detail changes", systemIds: ["s-erp", "s-mdm"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
+    retention: "Contact details 6 years after the contract ends; invoices 10 years after the financial year ends (longest national accounting period)", security: "Role-based access, dual approval for payment detail changes", systemIds: ["s-erp", "s-mdm"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
 ];
 
 /** Halvard retention schedule. Gaps: marketing data never disposed of; the analytics lake extract has no owner. */

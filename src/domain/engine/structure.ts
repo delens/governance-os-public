@@ -1,6 +1,7 @@
 import { SCENARIOS } from "../scenarios";
 import type { BodyType, GovernanceBody, ModelState, Process } from "../types";
 import type { RoleReference } from "./roles";
+import { newId } from "./ids";
 
 export const BODY_TYPES: { id: BodyType; label: string }[] = [
   { id: "council", label: "Council or board" },
@@ -33,7 +34,7 @@ export function bodyAndDescendants(m: ModelState, id: string): Set<string> {
 
 export function newBody(m: ModelState): GovernanceBody {
   const parent = m.bodies.find((b) => !b.parentId);
-  return { id: `b-new-${Date.now()}`, name: "New body", type: "other", description: "", members: 0, cadence: "Monthly", ...(parent ? { parentId: parent.id } : {}) };
+  return { id: newId("b-new"), name: "New body", type: "other", description: "", members: 0, cadence: "Monthly", ...(parent ? { parentId: parent.id } : {}) };
 }
 
 /** Call only when bodyReferences is empty. */
@@ -51,7 +52,7 @@ export function processReferences(m: ModelState, id: string): RoleReference[] {
 }
 
 export function newProcess(): Process {
-  return { id: `p-new-${Date.now()}`, name: "New process", description: "", regulatory: false };
+  return { id: newId("p-new"), name: "New process", description: "", regulatory: false };
 }
 
 /** Call only when processReferences is empty. Also drops the process's RACI row. */

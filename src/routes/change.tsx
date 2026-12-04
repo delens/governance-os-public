@@ -19,6 +19,7 @@ import { useGov, useModel } from "@/store/model";
 import { ADOPTION_CHECKPOINTS, COMMS_STATUSES, PRACTICE_METRICS, type CommsItem, type CommsStatus, COMMS_CHANNELS, COMMS_CADENCES } from "@/domain/practice";
 import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { metricCurrent } from "@/domain/engine/practice";
+import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/change")({
   head: () => ({ meta: [
@@ -143,7 +144,7 @@ function NewComms({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [owner, setOwner] = useState<string | undefined>(() => defaultRoleIds(m).owner || undefined);
   const [cadence, setCadence] = useState("Monthly");
   const save = () => {
-    const item: CommsItem = { id: `cm-${Date.now()}`, audience: audience.trim(), message: message.trim(), channel, channelKind: channel, ownerRoleId: owner ?? defaultRoleIds(m).owner, cadence, status: "Planned" };
+    const item: CommsItem = { id: newId("cm"), audience: audience.trim(), message: message.trim(), channel, channelKind: channel, ownerRoleId: owner ?? defaultRoleIds(m).owner, cadence, status: "Planned" };
     edit((x) => { x.commsPlan.push(item); });
     setAudience(""); setMessage(""); setChannel("Briefing"); onClose();
   };

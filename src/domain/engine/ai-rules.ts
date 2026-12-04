@@ -1,6 +1,7 @@
 import type { AiPermission, AiRule, AiTool, Classification, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
 import { AI_RULES, AI_TOOLS } from "../seed-ai-rules";
 import { getRole, needsPerson } from "./helpers";
+import { newId } from "./ids";
 
 /** A rule counts as current when it was reviewed within this many days. */
 export const REVIEW_DAYS = 365;
@@ -148,7 +149,7 @@ export function syncRuleToolsText(m: ModelState, r: AiRule): void {
 export function normalizeAiModel(old: ModelState): ModelState {
   const rules = Array.isArray(old.aiRules) ? old.aiRules : [];
   const complete = Array.isArray(old.aiTools)
-    && rules.every((r) => Array.isArray(r.toolIds) && "aiActRisk" in r && "purpose" in r && "actRole" in r && Array.isArray(r.cdeIds) && typeof (r.notes ?? "") === "string")
+    && rules.every((r) => Array.isArray(r.toolIds) && "aiActRisk" in r && "purpose" in r && "actRole" in r && Array.isArray(r.cdeIds) && typeof r.notes === "string")
     && rules.every((r) => (r.cdeIds ?? []).every((id) => (old.cdes ?? []).some((c) => c.id === id)));
   if (complete) return old;
   const tools = [...(old.aiTools ?? [])];
@@ -164,12 +165,8 @@ export function normalizeAiModel(old: ModelState): ModelState {
         if (id && !r.toolIds.includes(id)) r.toolIds.push(id);
       }
     } else {
-      r.toolIds = r.toolIds.filter((id) => (next.aiTools ?? []).some((t) => t.id === id) || true);
-      for (const id of r.toolIds) {
-        if (!(next.aiTools ?? []).some((t) => t.id === id)) {
-          // keep the id; a stale id is surfaced by validation
-        }
-      }
+      // Keep every id, including stale ones: validation reports a tool id that no longer exists.
+      r.toolIds = [...r.toolIds];
     }
     if (r.purpose === undefined) r.purpose = null;
     if (r.aiActRisk === undefined) r.aiActRisk = null;
@@ -285,7 +282,7 @@ export function permissionCounts(m: ModelState): Record<AiPermission | "none", n
 }
 
 export function newAiRule(): AiRule {
-  return { id: `air-${Date.now()}`, source: "New source", systemId: null, cdeIds: [], ownerRoleId: null, sensitivity: "Internal", permission: null, tools: "", toolIds: [], purpose: null, aiActRisk: null, actRole: null, conditions: "", notes: "", logged: false, reviewed: null };
+  return { id: newId("air"), source: "New source", systemId: null, cdeIds: [], ownerRoleId: null, sensitivity: "Internal", permission: null, tools: "", toolIds: [], purpose: null, aiActRisk: null, actRole: null, conditions: "", notes: "", logged: false, reviewed: null };
 }
 
 export function removeAiRuleFrom(m: ModelState, id: string): void {
@@ -311,7 +308,7 @@ export function importAiSources(m: ModelState, raw: string): number {
     if (!source || /^(source|source name)$/i.test(source)) continue;
     if (existing.has(source.toLowerCase())) continue;
     existing.add(source.toLowerCase());
-    m.aiRules.push({ ...newAiRule(), id: `air-${Date.now()}-${added}`, source });
+    m.aiRules.push({ ...newAiRule(), id: newId("air"), source });
     added += 1;
   }
   return added;

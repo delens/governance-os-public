@@ -38,7 +38,7 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
         const example = buildNordvikExample(createBlankModel());
         if (user) await createAndOpen(`${NORDVIK.orgName} example`, example);
         else importModel(example);
-        toast.success("Completed example loaded", { description: `${NORDVIK.orgName}: every section filled, every mission item delivered and reviewed. Edit anything; it is your copy.` });
+        toast.success("Completed example loaded", { description: `${NORDVIK.orgName}: every section filled, every mission item delivered and all but two reviewed (two wait in the review queue so you can see how approval works). Edit anything; it is your copy.` });
       } else if (user) {
         await createAndOpen(kind === "own" ? "My company" : "Halvard demo", kind === "own" ? createBlankModel() : createSeed());
         toast.success(kind === "own" ? "Empty workspace ready" : "Demo workspace ready");
@@ -96,7 +96,7 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
           <AlertDialogHeader>
             <AlertDialogTitle>{pending === "own" ? "Start an empty model?" : pending === "example" ? "Load the fully completed example?" : "Switch to the demo company?"}</AlertDialogTitle>
             <AlertDialogDescription>
-              {pending === "example" ? "Nordvik Components, a made-up manufacturer and distributor, with every section filled in: named owners, rules with levels, controls, measures and every mission item delivered and reviewed. " : ""}
+              {pending === "example" ? "Nordvik Components, a made-up manufacturer and distributor, with every section filled in: named owners, rules with levels, controls, measures and every mission item delivered and all but two reviewed (two wait in the review queue so you can see how approval works). " : ""}
               {user
                 ? "This creates a new workspace. Your other workspaces stay as they are."
                 : pending === "example"

@@ -31,6 +31,7 @@ import { EmptyState, FieldHelp } from "@/components/gov/help";
 import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
+import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/catalog")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"].slice(0, 80) } : {}), ...urlOwner(s) }),
@@ -168,7 +169,7 @@ function NewTerm({ open, onClose }: { open: boolean; onClose: () => void }) {
   const edit = useGov((s) => s.edit);
   const [name, setName] = useState(""); const [def, setDef] = useState(""); const [domain, setDomain] = useState<Domain>("Sales");
   const save = () => {
-    const id = `t-${Date.now()}`;
+    const id = newId("t");
     edit((x) => { x.terms.unshift({ id, name: name.trim(), definition: def.trim(), domain, status: "Draft", ownerRoleId: null, stewardRoleId: null, cdeIds: [], synonyms: [], classification: "Internal", updated: today(), reviewDue: today(), history: [{ at: new Date().toISOString(), status: "Draft", note: "Created" }] }); });
     setName(""); setDef(""); onClose();
   };

@@ -23,12 +23,13 @@ import { ListMore, ListSearch } from "@/components/gov/ListControls";
 import { matchesQuery } from "@/domain/engine/search";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
-import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
+import { kpiCurrent, kpiRag, kpiTrend } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, needsPerson, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types";
 import { CONTROL_FREQUENCIES } from "@/domain/types";
 import { ownershipFindings } from "@/domain/engine/dq";
+import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
@@ -97,7 +98,7 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
   const move = (i: number, d: -1 | 1) => updWf((w) => { const j = i + d; if (j < 0 || j >= w.steps.length) return; [w.steps[i], w.steps[j]] = [w.steps[j]!, w.steps[i]!]; });
   const addStep = () => {
     const d = defaultRoleIds(m);
-    updWf((w) => { w.steps.push({ id: `s-${Date.now()}`, name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); });
+    updWf((w) => { w.steps.push({ id: newId("s"), name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); });
   };
 
   return (
@@ -207,7 +208,7 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
 
 function newControl(x: ModelState) {
   const proc = x.processes[0]?.id ?? "";
-  x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: proc, ...(proc ? {} : { missionId: "decide" }) });
+  x.controls.push({ id: newId("c"), name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: proc, ...(proc ? {} : { missionId: "decide" }) });
 }
 
 function ControlsTab({ q }: { q?: string | undefined }) {
@@ -322,7 +323,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
                     : <CommitInput type="number" className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
                 </TableCell>
                 <TableCell><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
-                <TableCell><Sparkline values={[...k.history, kpiCurrent(m, k)]} /></TableCell>
+                <TableCell><Sparkline values={kpiTrend(m, k)} /></TableCell>
                 <TableCell><OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} /></TableCell>
               </TableRow>
             ))}

@@ -227,17 +227,22 @@ export function ruleBreaches(m: ModelState): RuleBreach[] {
 
 export type ToleranceFinding =
   | { kind: "loosened"; rule: DQRule; cde: DataElement; tolerance: number }
-  | { kind: "conflict"; cde: DataElement; dimension: DQDimension; tolerances: number[]; ruleIds: string[] };
+  | { kind: "conflict"; cde: DataElement; dimension: DQDimension; tolerances: number[]; ruleIds: string[] }
+  | { kind: "inverted"; rule: DQRule; cde: DataElement; bands: DQBands };
 
 /**
- * Tolerance consistency: a CDE link looser than the library threshold of its rule, or
- * one CDE carrying different tolerances for the same dimension.
+ * Tolerance consistency: a CDE link looser than the library threshold of its rule, a CDE whose
+ * minimum / acceptable / target levels are out of order, or one CDE carrying different tolerances for the same dimension.
  */
 export function toleranceFindings(m: ModelState): ToleranceFinding[] {
   const out: ToleranceFinding[] = [];
   for (const rule of m.dqRules) for (const l of rule.links) {
     const cde = m.cdes.find((c) => c.id === l.cdeId);
     if (cde && l.tolerance < rule.threshold) out.push({ kind: "loosened", rule, cde, tolerance: l.tolerance });
+    // The CDE's levels must stay in order: minimum <= acceptable <= target. A minimum above the acceptable level
+    // (or an acceptable level above the target) leaves no amber band and flips green and red.
+    const b = linkBands(rule, l);
+    if (cde && !bandsInOrder(b)) out.push({ kind: "inverted", rule, cde, bands: b });
   }
   for (const cde of m.cdes) {
     const byDim = new Map<DQDimension, { t: number; id: string }[]>();

@@ -1,6 +1,7 @@
 import type { DataFlow, DataSystem, ModelState } from "../types";
 import type { RoleReference } from "./roles";
 import { dropFromRegisters } from "./registers";
+import { newId } from "./ids";
 
 /** Lineage hops that start or end at a system. A system with hops cannot be deleted. */
 export function systemReferences(m: ModelState, id: string): RoleReference[] {
@@ -9,7 +10,7 @@ export function systemReferences(m: ModelState, id: string): RoleReference[] {
 }
 
 export function newSystem(): DataSystem {
-  return { id: `sys-${Date.now()}`, name: "New system", layer: "Source", tech: "", kind: "other", personalData: false, nis2Status: "not-assessed", custodianRoleId: null, recoveryTested: false, classification: "Internal" };
+  return { id: newId("sys"), name: "New system", layer: "Source", tech: "", kind: "other", personalData: false, nis2Status: "not-assessed", custodianRoleId: null, recoveryTested: false, classification: "Internal" };
 }
 
 /** Call only when systemReferences is empty. AI data rules that named the system keep their source name and lose the link. */
@@ -32,7 +33,7 @@ export function addHop(m: ModelState, cdeId: string, from: string, to: string, m
   if (hopProblem(m, from, to)) return;
   const existing = m.flows.find((f) => f.from === from && f.to === to);
   if (existing) { if (!existing.cdeIds.includes(cdeId)) existing.cdeIds.push(cdeId); return; }
-  m.flows.push({ id: `flow-${Date.now()}`, from, to, cdeIds: [cdeId], mode, controlled: false });
+  m.flows.push({ id: newId("flow"), from, to, cdeIds: [cdeId], mode, controlled: false });
 }
 
 /** Stop recording an element on a hop; the hop goes when it carries nothing. */

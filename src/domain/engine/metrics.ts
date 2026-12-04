@@ -90,3 +90,24 @@ export function alignKpiHistory(m: ModelState): void {
       : [...k.history.slice(0, -1), live];
   }
 }
+
+/**
+ * The points behind a measure's sparkline. With two or more closed periods that recorded the measure,
+ * the line is those period values (oldest first) plus today's value; otherwise the typed history plus today's value.
+ */
+export function kpiTrend(m: ModelState, k: Kpi): number[] {
+  const now = kpiCurrent(m, k);
+  const snaps = [...(m.periods ?? [])].filter((p) => typeof p.kpis[k.id] === "number").sort((a, b) => a.at.localeCompare(b.at));
+  if (snaps.length >= 2) return [...snaps.map((p) => p.kpis[k.id]!), now];
+  return [...k.history, now];
+}
+
+/** Sets each live measure's stored value (and the last typed history point) to what the model shows today. */
+export function alignKpisToModel(m: ModelState): void {
+  for (const k of m.kpis) {
+    if (!k.metric) continue;
+    const v = kpiCurrent(m, k);
+    k.current = v;
+    if (k.history.length) k.history = [...k.history.slice(0, -1), v];
+  }
+}

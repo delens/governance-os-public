@@ -8,6 +8,7 @@ import { DOMAINS, type Domain, type Workflow } from "@/domain/types";
 import { useGov, useModel } from "@/store/model";
 import { MissionSelect, RoleSelect } from "./ui";
 import { defaultRoleIds } from "@/domain/engine/helpers";
+import { newId } from "@/domain/engine/ids";
 
 type DialogProps = { open: boolean; onClose: () => void };
 
@@ -24,7 +25,7 @@ export function NewWorkflowDialog({ open, onClose, onCreated }: DialogProps & { 
     const doer = m.roles.find((r) => r.id === owner);
     const boss = m.roles.find((r) => r.id === escalation) ?? doer;
     if (!doer || !boss) return;
-    const id = `wf-${Date.now()}`;
+    const id = newId("wf");
     const step = (n: number, name: string, roleId: string, slaHours: number, escalate: boolean): Workflow["steps"][number] => ({
       id: `${id}-s${n}`, name, roleId, slaHours,
       ...(escalate ? { escalationRoleId: boss.id, escalateAfterHours: Math.round(slaHours * 1.5) } : {}),
@@ -72,7 +73,7 @@ export function NewKpiDialog({ open, onClose }: DialogProps) {
   const [missionId, setMissionId] = useState<string | undefined>("decide");
   const save = () => {
     edit((x) => {
-      x.kpis.push({ id: `kpi-${Date.now()}`, name: name.trim(), formula: formula.trim() || "Describe how it is calculated", target: Number(target) || 0, current: 0, unit: unit.trim() || "%", direction, history: [], ...(missionId ? { missionId } : {}) });
+      x.kpis.push({ id: newId("kpi"), name: name.trim(), formula: formula.trim() || "Describe how it is calculated", target: Number(target) || 0, current: 0, unit: unit.trim() || "%", direction, history: [], ...(missionId ? { missionId } : {}) });
     });
     setName(""); setFormula(""); setMissionId("decide"); onClose();
   };
@@ -113,7 +114,7 @@ export function NewCdeDialog({ open, onClose, onCreated }: DialogProps & { onCre
   const [domain, setDomain] = useState<Domain>("Sales");
   const [owner, setOwner] = useState<string | undefined>(undefined);
   const save = () => {
-    const id = `cde-${Date.now()}`;
+    const id = newId("cde");
     edit((x) => {
       x.cdes.push({ id, name: name.trim(), domain, ownerRoleId: owner ?? null, stewardRoleId: null, regulatoryReports: [], lineageCoverage: 0, certified: false });
     });

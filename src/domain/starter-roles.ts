@@ -1,4 +1,5 @@
 import type { Domain, GovernanceBody, ModelState, Role } from "./types";
+import { newId } from "@/domain/engine/ids";
 
 export const ROLE_NAME_MAX = 80;
 export const PERSON_NAME_MAX = 80;
@@ -104,7 +105,7 @@ export function addRoleTo(
   if (!name) return null;
   const holder = input.holder?.trim().slice(0, PERSON_NAME_MAX) || null;
   const role: Role = {
-    id: `r-new-${Date.now()}`,
+    id: newId("r-new"),
     name,
     bodyId: input.bodyId && m.bodies.some((b) => b.id === input.bodyId) ? input.bodyId : (m.bodies[0]?.id ?? ""),
     holder,

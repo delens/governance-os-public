@@ -109,6 +109,8 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
   for (const f of toleranceFindings(m)) {
     if (f.kind === "loosened")
       add({ category: "DQ rules", severity: "medium", title: `Minimum for "${f.rule.name}" loosened on ${f.cde.name}`, evidence: `${f.tolerance}% minimum on this CDE vs ${f.rule.threshold}% for the rule.`, impact: "Lower quality is accepted silently on this data element.", fix: "Restore the rule's minimum or record an approved exception.", link: { to: "/configure", tab: "rules" }, autoFix: { kind: "setTolerance", ruleId: f.rule.id, cdeId: f.cde.id, tolerance: f.rule.threshold } });
+    else if (f.kind === "inverted")
+      add({ category: "DQ rules", severity: "medium", title: `Levels out of order for "${f.rule.name}" on ${f.cde.name}`, evidence: `Minimum ${f.bands.minimum}%, acceptable ${f.bands.acceptable}%, target ${f.bands.target}% on this CDE.`, impact: "With the minimum above the acceptable level (or acceptable above target) a result can be red and green at once, so the status cannot be trusted.", fix: "Set the CDE levels so that minimum ≤ acceptable ≤ target, or remove the CDE-level override.", link: { to: "/configure", tab: "rules" } });
     else
       add({ category: "DQ rules", severity: "medium", title: `Inconsistent ${f.dimension.toLowerCase()} tolerances on ${f.cde.name}`, evidence: `Tolerances ${f.tolerances.join("% / ")}% across ${f.ruleIds.join(", ")}.`, impact: "The same data element is judged fit or unfit depending on which rule is read.", fix: "Agree one tolerance per dimension with the data owner.", link: { to: "/configure", tab: "rules" } });
   }

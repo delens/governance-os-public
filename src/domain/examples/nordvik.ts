@@ -3,7 +3,7 @@
  * buildNordvik() takes the model a person gets from "Start my own model" and fills every
  * section with realistic, internally consistent values: no vacant roles, a RACI with one
  * Accountable per process, catalogue, quality rules and issues, AI rules, controls, measures
- * and every mission item ticked, evidenced and approved by a second person.
+ * and every mission item ticked and evidenced; all but two are approved by a second person (two stay in the review queue on purpose).
  *
  * Used by e2e/full-journey.spec.ts and by "Load a fully completed example" (loaded on demand, so it stays out of the first bundle).
  */

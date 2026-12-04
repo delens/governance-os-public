@@ -34,6 +34,7 @@ import { ownerListLink, teamView, teamViewCsv } from "@/domain/engine/team-view"
 import { BODY_TYPES, bodyAndDescendants, bodyReferences, newBody, newProcess, processReferences, removeBodyFrom, removeProcessFrom } from "@/domain/engine/structure";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DOMAINS, type Domain, type GovernanceBody, type ModelState, type Role, type RaciValue, MEETING_CADENCES } from "@/domain/types";
+import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/design")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
@@ -513,7 +514,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const roleRows = m.roles.filter((r) => matchesQuery(roleQ, r.name, r.holder, r.domain, m.bodies.find((b) => b.id === r.bodyId)?.name));
   const rolePaged = usePaged(roleRows, roleQ);
   const edit = useGov((s) => s.edit);
-  const addRole = () => edit((x) => { const id = `r-new-${Date.now()}`; x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
+  const addRole = () => edit((x) => { const id = newId("r-new"); x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
   const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
   const tryRemove = (id: string, name: string) => {
     const refs = roleReferences(m, id);
@@ -785,11 +786,11 @@ function RightsTab() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle>Decision rights</CardTitle>
-        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
+        <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: newId("dr"), decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {m.decisionRights.length === 0 ? (
-          <EmptyState title="No decision rights yet" body="A decision right says who may decide something, such as approving a new definition, and who it goes to when stuck." action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: `dr-${Date.now()}`, decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add a decision</Button>} />
+          <EmptyState title="No decision rights yet" body="A decision right says who may decide something, such as approving a new definition, and who it goes to when stuck." action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: newId("dr"), decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add a decision</Button>} />
         ) : (
         <Table className="stack-table">
           <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>

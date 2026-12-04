@@ -12,6 +12,8 @@ import { applyFixes } from "@/domain/engine/review-groups";
 import type { AutoFix, DQIssue, DQStage, ModelState, RaciValue, SimulationRun } from "@/domain/types";
 import { DQ_STAGES } from "@/domain/types";
 import { closeBlocker } from "@/domain/engine/dq";
+import { newId } from "@/domain/engine/ids";
+import { SCENARIOS } from "@/domain/scenarios";
 
 const CYCLE: RaciValue[] = [null, "R", "A", "C", "I"];
 
@@ -67,10 +69,13 @@ export const useGov = create<Store>()(
         }),
         addRun: (run) => {
           const m = structuredClone(get().model);
-          const id = `run-${Date.now()}-${m.runs.length}`;
+          const id = newId("run");
           // The run records the version it tested; saving the run is itself a change.
-          m.runs.push({ ...run, id, date: new Date().toISOString(), modelVersion: m.version });
+          const at = new Date().toISOString();
+          m.runs.push({ ...run, id, date: at, modelVersion: m.version });
           m.version += 1;
+          // Runs are not a list the change log compares, so the run writes its own line.
+          appendAudit(m, [{ id: newId("au"), at, version: m.version, kind: "change", area: "Stress-test", action: "added", label: SCENARIOS.find((x) => x.id === run.scenarioId)?.title ?? run.scenarioId, ...(run.result ? { detail: `score ${run.result.score}` } : {}) }]);
           set({ model: m });
           return id;
         },

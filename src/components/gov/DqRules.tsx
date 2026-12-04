@@ -114,6 +114,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
             {tolIssues.map((f, i) => (
               <div key={i} className="rounded border border-warning/40 bg-warning/10 p-2">
                 {f.kind === "loosened" ? <><span className="font-medium">{f.cde.name}</span>: “{f.rule.name}” minimum {f.tolerance}% vs {f.rule.threshold}% for the rule</>
+                  : f.kind === "inverted" ? <><span className="font-medium">{f.cde.name}</span>: “{f.rule.name}” levels out of order (minimum {f.bands.minimum}%, acceptable {f.bands.acceptable}%, target {f.bands.target}%)</>
                   : <><span className="font-medium">{f.cde.name}</span>: {f.dimension} minimums differ ({f.tolerances.join("% / ")}%)</>}
               </div>
             ))}
@@ -264,11 +265,11 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                           <SelectTrigger className={cn("h-8 w-full text-xs", !r.systemId && "border-warning")} aria-label={`System where ${r.name} runs`}><SelectValue placeholder="Pick a system">{sysName(r.systemId)}</SelectValue></SelectTrigger>
                           <SelectContent>{m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
                         </Select>
+                        <RoleSelect m={m} value={r.technicalOwnerRoleId ?? null} allowNone label={`Technical owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.technicalOwnerRoleId = v ?? null; })} />
                       </TableCell>
                       <TableCell>
                         <CommitInput label={`Field checked by ${r.name}`} className="font-mono text-[11px]" placeholder="table.field" value={r.field ?? ""} onCommit={(v) => upd(r.id, (t) => { t.field = v; })} />
                         <CommitInput label={`Expression of ${r.name}`} className={cn("mt-1 font-mono text-[11px]", !r.expression?.trim() && "border-warning")} placeholder="e.g. field IS NOT NULL" value={r.expression ?? ""} onCommit={(v) => upd(r.id, (t) => { t.expression = v; })} />
-                        <RoleSelect m={m} value={r.technicalOwnerRoleId ?? null} allowNone label={`Technical owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.technicalOwnerRoleId = v ?? null; })} />
                       </TableCell>
                       <TableCell><CommitInput type="number" step="0.1" label={`Pass % of ${r.name}`} className={cn("w-20", bandStatus(r.passRate, b) === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} /></TableCell>
                       <TableCell><OverflowMenu label="Technical rule actions" items={[{ label: "Delete technical rule", onClick: () => edit((x) => deleteDqRule(x, r.id)), destructive: true }]} /></TableCell>

@@ -1,3 +1,4 @@
+import { alignKpisToModel } from "../engine/metrics";
 import type { DataSystem, DQRule, ModelState } from "../types";
 import { syncLineage } from "../engine/lineage";
 import { buildNordvik } from "./nordvik";
@@ -38,4 +39,9 @@ export function withNordvikTraceability(m: ModelState): ModelState {
 }
 
 /** The completed example as loaded from Start here. */
-export const buildNordvikExample = (base: ModelState): ModelState => withNordvikTraceability(buildNordvik(base));
+export const buildNordvikExample = (base: ModelState): ModelState => {
+  const m = withNordvikTraceability(buildNordvik(base));
+  // Stored measure values and the last history point match what the finished model shows.
+  alignKpisToModel(m);
+  return m;
+};
