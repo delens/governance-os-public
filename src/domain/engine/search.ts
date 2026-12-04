@@ -59,6 +59,15 @@ export function searchModel(m: ModelState, query: string, perGroup = 6): SearchG
   add("Roles and people", m.roles.filter((r) => all(r.name, r.holder)).map((r) => ({ id: r.id, title: r.holder ? `${r.name} · ${r.holder}` : r.name, where: "Operating model, roles", to: "/design", search: { tab: "roles", q: r.name } })));
   add("Governance processes", m.processes.filter((p) => all(p.name)).map((p) => ({ id: p.id, title: p.name, where: "Operating model, RACI", to: "/design", search: { tab: "raci", q: p.name } })));
   add("Data quality issues", m.dqIssues.filter((i) => all(i.title)).map((i) => ({ id: i.id, title: i.title, where: `Data quality · ${i.severity}, ${i.stage}`, to: "/dq-issues", search: { issue: i.id } })));
+  const reg = (label: string, tab: string, rows: readonly { id: string }[], name: (x: never) => string) =>
+    add(label, rows.filter((x) => all(name(x as never))).map((x) => ({ id: x.id, title: name(x as never), where: `Registers, ${label.toLowerCase()}`, to: "/registers", search: { tab, q: name(x as never) } })));
+  reg("Master data", "master", m.masterEntities ?? [], (x: { name: string }) => x.name);
+  reg("Code lists", "reference", m.codeLists ?? [], (x: { name: string }) => x.name);
+  reg("Processing records", "processing", m.processingActivities ?? [], (x: { name: string }) => x.name);
+  reg("Retention rules", "retention", m.retentionRules ?? [], (x: { recordClass: string }) => x.recordClass);
+  reg("Certified reports", "reports", m.reports ?? [], (x: { name: string }) => x.name);
+  reg("Documents", "documents", m.documents ?? [], (x: { title: string }) => x.title);
+  add("Data quality rules", m.dqRules.filter((r) => all(r.name)).map((r) => ({ id: r.id, title: r.name, where: `Controls & KPIs, quality rules · ${r.kind === "technical" ? "technical" : "business"}`, to: "/configure", search: { tab: "rules", q: r.name } })));
   add("AI data rules", m.aiRules.filter((r) => all(r.source)).map((r) => ({ id: r.id, title: r.source, where: "AI data rules", to: "/ai-rules", search: { rule: r.id } })));
   return groups;
 }

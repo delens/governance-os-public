@@ -7,6 +7,9 @@ import { ShowMore } from "@/components/gov/paging";
 import { usePaged } from "@/lib/paging";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
+import { FILTER_FROM } from "@/lib/filtered-list";
+import { FilterBox } from "@/components/gov/FilterBox";
+import { matchesQuery } from "@/domain/engine/search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -175,6 +178,8 @@ function NewTerm({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+const LINEAGE_PICK_MAX = 100;
+
 function Lineage() {
   const m = useModel();
   const [selected, setCde] = useState<string>(m.cdes.some((c) => c.id === "cde-rev") ? "cde-rev" : (m.cdes[0]?.id ?? ""));
@@ -188,6 +193,10 @@ function Lineage() {
   const el = m.cdes.find((c) => c.id === cde);
   const term = m.terms.find((t) => t.cdeIds.includes(cde));
   const name = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  // With hundreds of elements the picker needs a search: it lists the matches (capped) and always keeps the one on screen.
+  const [cdeQ, setCdeQ] = useSearchBox();
+  const matching = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain));
+  const pickable = [...(matching.some((c) => c.id === cde) || !el ? [] : [el]), ...matching.slice(0, LINEAGE_PICK_MAX)];
   if (m.cdes.length === 0) return (
     <>
       <EmptyState title="No critical data elements yet" body="Add the pieces of data the business cannot run without, such as customer address or unit price. Then you can follow each one from source to report."
@@ -201,7 +210,9 @@ function Lineage() {
         <Label>Critical data element</Label>
         <Button size="sm" variant="outline" className="order-last" onClick={() => setAddingCde(true)}><Plus className="h-4 w-4" />Add</Button>
         <NewCdeDialog open={addingCde} onClose={() => setAddingCde(false)} onCreated={setCde} />
-        <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{m.cdes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+        {(m.cdes.length > FILTER_FROM || cdeQ) && <FilterBox value={cdeQ} onChange={setCdeQ} label="Find a data element" placeholder="Find a data element" />}
+        <Select value={cde} onValueChange={setCde}><SelectTrigger className="h-8 w-64 text-xs" aria-label="Select CDE"><SelectValue /></SelectTrigger><SelectContent>{pickable.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}{matching.length > LINEAGE_PICK_MAX && <div className="px-2 py-1.5 text-xs text-muted-foreground">Showing the first {LINEAGE_PICK_MAX} of {matching.length}. Type more of the name.</div>}</SelectContent></Select>
+        {cdeQ && <span className="text-xs text-muted-foreground" data-testid="lineage-count">{matching.length} of {m.cdes.length}</span>}
         {el && <span className="text-xs text-muted-foreground">Documented lineage coverage <b className="font-mono text-foreground">{el.lineageCoverage}%</b> · glossary term {term ? <b className="text-foreground">{term.name} ({term.status})</b> : <b className="text-destructive">none</b>} {el.regulatoryReports.length > 0 && <> · used in {el.regulatoryReports.join(", ")}</>}</span>}
         {el && (
           <div className="basis-full text-xs">

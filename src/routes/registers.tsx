@@ -24,11 +24,14 @@ import { lastPeriod } from "@/domain/engine/periods";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "@/domain/types";
 import type { AuditEntry, DocumentRecord } from "@/domain/types";
 import { useState } from "react";
+import { useFilteredList } from "@/lib/filtered-list";
+import { urlQuery } from "@/lib/url-query";
+import { ListMore, ListSearch } from "@/components/gov/ListControls";
 import { TraceabilityView } from "@/components/gov/TraceabilityView";
 import { traceChains } from "@/domain/engine/traceability";
 
 export const Route = createFileRoute("/registers")({
-  validateSearch: tabSearch,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
   head: () => ({ meta: [
     { title: "Registers · Governance OS" },
     { name: "description", content: "Master data, code lists, GDPR Article 30 records, retention schedule, certified reports, data contracts and governed documents, each with an owner, plus a log of every change." },
@@ -121,6 +124,8 @@ function MasterTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("masterEntities");
   const list = masterEntities(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.name, x.domain], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   return (
@@ -129,8 +134,9 @@ function MasterTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">One golden version of each shared business object: where it is mastered, who owns it, how duplicates are found and which value wins. ISO 8000-110 covers how master data is exchanged with its meaning intact.</p>
         <Button size="sm" onClick={() => add(newMasterEntity())}><Plus className="h-4 w-4" />Add master entity</Button>
       </div>
+      <ListSearch f={f} noun="master entities" />
       {list.length === 0 && <EmptyState title="No master data entities yet" body="Start with the objects every system shares: customer, supplier, material or product, plant and legal entity." action={<Button onClick={() => add(newMasterEntity())}><Plus className="h-4 w-4" />Add master entity</Button>} />}
-      {list.map((e: MasterEntity) => {
+      {f.paged.shown.map((e: MasterEntity) => {
         const over = duplicatesOverTolerance(e);
         return (
           <Card key={e.id}>
@@ -163,6 +169,7 @@ function MasterTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="master entities" />
     </div>
   );
 }
@@ -171,6 +178,8 @@ function ReferenceTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("codeLists");
   const list = codeLists(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.name, x.standard], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -178,8 +187,9 @@ function ReferenceTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">Lists of allowed values used across systems. Follow an external standard where one exists (ISO 4217 currencies, ISO 3166 countries, UN/ECE Recommendation 20 units of measure) and give every list an owner, a change process and a review date.</p>
         <Button size="sm" onClick={() => add(newCodeList())}><Plus className="h-4 w-4" />Add code list</Button>
       </div>
+      <ListSearch f={f} noun="code lists" />
       {list.length === 0 && <EmptyState title="No code lists yet" body="Start with currencies, countries, units of measure and your own reason codes." action={<Button onClick={() => add(newCodeList())}><Plus className="h-4 w-4" />Add code list</Button>} />}
-      {list.map((c: CodeList) => {
+      {f.paged.shown.map((c: CodeList) => {
         const late = codeListOverdue(c);
         return (
           <Card key={c.id}>
@@ -205,6 +215,7 @@ function ReferenceTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="code lists" />
     </div>
   );
 }
@@ -217,6 +228,8 @@ function ProcessingTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("processingActivities");
   const list = processingActivities(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.name, x.purpose, x.dataCategories], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const uncovered = personalDataSystemsWithoutRecord(m);
   return (
@@ -230,8 +243,9 @@ function ProcessingTab() {
           <span className="font-medium">Systems with personal data that no record lists: </span>{uncovered.map((s) => s.name).join(", ")}.
         </div>
       )}
+      <ListSearch f={f} noun="processing records" />
       {list.length === 0 && <EmptyState title="No processing records yet" body="Start with customer accounts, order fulfilment and employee administration, then link the systems that carry each one." action={<Button onClick={() => add(newProcessingActivity())}><Plus className="h-4 w-4" />Add processing record</Button>} />}
-      {list.map((a: ProcessingActivity) => (
+      {f.paged.shown.map((a: ProcessingActivity) => (
         <Card key={a.id}>
           <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
             <CommitInput label={`Name of processing record ${a.id}`} className="h-8 max-w-sm text-sm font-medium" value={a.name} onCommit={(v) => upd(a.id, (t) => { t.name = v || t.name; })} />
@@ -263,6 +277,7 @@ function ProcessingTab() {
           </CardContent>
         </Card>
       ))}
+      <ListMore f={f} noun="processing records" />
     </div>
   );
 }
@@ -275,6 +290,8 @@ function RetentionTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("retentionRules");
   const list = retentionRules(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.recordClass, x.basis], qUrl);
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   const acts = processingActivities(m).map((a) => ({ id: a.id, name: a.name }));
   return (
@@ -283,8 +300,9 @@ function RetentionTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">How long each class of records is kept, what starts the clock and what happens at the end. Personal data may be kept no longer than needed (GDPR Art. 5(1)(e)); a legal hold stops disposal. Record each disposal run as evidence.</p>
         <Button size="sm" onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>
       </div>
+      <ListSearch f={f} noun="retention rules" />
       {list.length === 0 && <EmptyState title="No retention rules yet" body="Start with accounting records, customer contacts, employee files and analytics extracts." action={<Button onClick={() => add(newRetentionRule())}><Plus className="h-4 w-4" />Add retention rule</Button>} />}
-      {list.map((r: RetentionRule) => {
+      {f.paged.shown.map((r: RetentionRule) => {
         const late = disposalOverdue(r);
         return (
           <Card key={r.id}>
@@ -319,6 +337,7 @@ function RetentionTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="retention rules" />
     </div>
   );
 }
@@ -334,6 +353,8 @@ function ReportsTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("reports");
   const list = reportAssets(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.name, x.audience], qUrl);
   const cdes = m.cdes.map((c) => ({ id: c.id, name: c.name }));
   return (
     <div className="space-y-3">
@@ -341,8 +362,9 @@ function ReportsTab() {
         <p className="max-w-3xl text-xs text-muted-foreground">Reports and dashboards that decisions rely on. Certifying a report means its owner signs off the definitions, the quality results and the lineage of the critical data behind it, and repeats this before the certificate expires.</p>
         <Button size="sm" onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>
       </div>
+      <ListSearch f={f} noun="reports" />
       {list.length === 0 && <EmptyState title="No reports yet" body="Start with what goes to the board, regulators and auditors." action={<Button onClick={() => add(newReportAsset())}><Plus className="h-4 w-4" />Add report</Button>} />}
-      {list.map((r: ReportAsset) => {
+      {f.paged.shown.map((r: ReportAsset) => {
         const failing = failingCdesOf(m, r);
         const expired = recertificationOverdue(r);
         const exposed = HIGH_STAKES.includes(r.audience) && r.status !== "certified";
@@ -386,6 +408,7 @@ function ReportsTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="reports" />
     </div>
   );
 }
@@ -406,11 +429,15 @@ function ContractsTab() {
     f.contract ??= emptyContract();
     fn(f.contract);
   });
+  const { q: qUrl } = Route.useSearch();
+  const sortedFlows = [...m.flows].sort((a, b) => Number(crit.has(b.id)) - Number(crit.has(a.id)));
+  const f = useFilteredList(sortedFlows, (x) => [sys(x.from), sys(x.to), x.mode], qUrl);
   if (!m.flows.length) return <EmptyState title="No data flows yet" body="Document the hops between systems in the catalogue's lineage view first; each hop can then carry a data contract." />;
   return (
     <div className="space-y-3">
       <p className="max-w-3xl text-xs text-muted-foreground">A data contract is what the sending side promises the receiving side: the layout, how fresh the data is, which quality rules it passes, and how a change is announced. Flows that carry critical data come first. Lineage coverage of each CDE is worked out from these hops: reaching from a source to a report, and how many hops have a reconciliation control.</p>
-      {[...m.flows].sort((a, b) => Number(crit.has(b.id)) - Number(crit.has(a.id))).map((f) => {
+      <ListSearch f={f} noun="data flows" />
+      {f.paged.shown.map((f) => {
         const c = f.contract;
         const gaps = contractGaps(c);
         return (
@@ -449,6 +476,7 @@ function ContractsTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="data flows" />
     </div>
   );
 }
@@ -459,14 +487,17 @@ function DocumentsTab() {
   const m = useModel();
   const { upd, add, remove } = useUpdater("documents");
   const list = documents(m);
+  const { q: qUrl } = Route.useSearch();
+  const f = useFilteredList(list, (x) => [x.title, x.kind], qUrl);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-3xl text-xs text-muted-foreground">Policies, standards, procedures, guidelines and kept records, each with an owner, a different approver (four eyes), the approved version and the next review. Approving a document writes it to the change log.</p>
         <Button size="sm" onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>
       </div>
+      <ListSearch f={f} noun="documents" />
       {list.length === 0 && <EmptyState title="No documents yet" body="Start with the data governance policy, the data quality standard and the issue procedure." action={<Button onClick={() => add(newDocument())}><Plus className="h-4 w-4" />Add document</Button>} />}
-      {list.map((d) => {
+      {f.paged.shown.map((d) => {
         const late = documentReviewOverdue(d);
         const selfApproved = !!d.ownerRoleId && d.ownerRoleId === d.approverRoleId;
         return (
@@ -510,6 +541,7 @@ function DocumentsTab() {
           </Card>
         );
       })}
+      <ListMore f={f} noun="documents" />
     </div>
   );
 }

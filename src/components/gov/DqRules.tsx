@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FilterBox } from "@/components/gov/FilterBox";
+import { matchesQuery } from "@/domain/engine/search";
+import { useUrlQuery } from "@/lib/url-query";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,16 +46,25 @@ function BandInputs({ bands, onChange, label }: { bands: DQBands; onChange: (k: 
   );
 }
 
-export function DqRulesTab() {
+export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [view, setView] = useState<"business" | "technical">("business");
   const [dim, setDim] = useState<"all" | DQDimension>("all");
+  const [q, setQ] = useUrlQuery(qUrl);
   const upd = (id: string, fn: (r: DQRule) => void) => edit((x) => { const t = x.dqRules.find((r) => r.id === id); if (t) fn(t); });
   const biz = businessRules(m);
   const tech = technicalRules(m);
-  const shownBiz = dim === "all" ? biz : biz.filter((r) => r.dimension === dim);
-  const shownTech = dim === "all" ? tech : tech.filter((r) => r.dimension === dim);
+  const ruleText = (r: DQRule) => [r.name, r.dimension, r.check];
+  const shownBiz = biz.filter((r) => (dim === "all" || r.dimension === dim) && matchesQuery(q, ...ruleText(r)));
+  const shownTech = tech.filter((r) => (dim === "all" || r.dimension === dim) && matchesQuery(q, ...ruleText(r)));
+  // Arriving from Quick search with a name that is only a technical rule: show that list.
+  useEffect(() => {
+    if (!qUrl) return;
+    const inBiz = biz.some((r) => matchesQuery(qUrl, ...ruleText(r)));
+    const inTech = tech.some((r) => matchesQuery(qUrl, ...ruleText(r)));
+    if (!inBiz && inTech) setView("technical");
+  }, [qUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const tolIssues = toleranceFindings(m);
   const split = ruleSplitFindings(m);
   const noRule = cdesWithoutRule(m);
@@ -122,11 +134,15 @@ export function DqRulesTab() {
             <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by dimension"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="all">All dimensions</SelectItem>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
           </Select>
+          {(biz.length + tech.length > 6 || q) && <FilterBox value={q} onChange={setQ} label="Search rules" placeholder="Search rules" />}
           {view === "business"
             ? <Button size="sm" onClick={() => edit((x) => { x.dqRules.push(newBusinessRule(x)); })}><Plus className="h-4 w-4" />Add business rule</Button>
             : <Button size="sm" disabled={!biz.length} onClick={() => edit((x) => { x.dqRules.push(newTechnicalRule(x)); })}><Plus className="h-4 w-4" />Add technical rule</Button>}
         </CardHeader>
         <CardContent className="overflow-x-auto">
+          {q.trim() !== "" && (view === "business" ? shownBiz : shownTech).length === 0 && (
+            <p className="mb-3 text-sm text-muted-foreground" data-testid="rules-no-match">No {view} rule matches “{q.trim()}”. <button type="button" className="underline" onClick={() => setQ("")}>Clear the search</button></p>
+          )}
           <p className="mb-3 text-xs text-muted-foreground">
             {view === "business"
               ? "Business rules say what good data means, in words the business owner signs. Each has a target, an acceptable level and a minimum: green at or above acceptable, amber below it, red below the minimum. A CDE can carry its own levels."

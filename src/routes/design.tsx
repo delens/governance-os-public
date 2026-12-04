@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plus, Search, Trash2, UserX } from "lucide-react";
+import { ChevronDown, Plus, Trash2, UserX } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { urlQuery, useUrlQuery } from "@/lib/url-query";
 import { matchesQuery } from "@/domain/engine/search";
-import { Input } from "@/components/ui/input";
+import { FilterBox } from "@/components/gov/FilterBox";
 import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -105,13 +105,6 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
         </>
       )}
     </div>
-  );
-}
-
-/** A small search box for a long table or list. */
-function FilterBox({ value, onChange, label, placeholder }: { value: string; onChange: (v: string) => void; label: string; placeholder: string }) {
-  return (
-    <div className="relative w-full sm:w-72 print:hidden"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-9 w-full pl-8 text-sm" aria-label={label} /></div>
   );
 }
 

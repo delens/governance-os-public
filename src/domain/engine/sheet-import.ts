@@ -243,3 +243,30 @@ export const TEMPLATES: Record<SheetKind, string> = {
   terms: "Name,Definition,Domain,Owner,Steward,Status,Synonyms,Classification,Review due,Data elements\nActive customer,A customer with at least one invoiced order in the last 12 months.,Sales,Sales Data Owner,,Draft,Active account,Internal,,\n",
   cdes: "Name,Domain,Owner,Steward,Certified,Reports\nSupplier Lead Time,Supply Chain,Supply Chain Data Owner,,no,Supplier scorecard\n",
 };
+
+/**
+ * A filled-in example for each kind, made of a manufacturer's usual terms and critical data. Owners use the starter role names,
+ * so on a new model every row matches. Import the data elements first: the terms point at them by name.
+ */
+export const SAMPLES: Record<SheetKind, string> = {
+  cdes: [
+    "Name,Domain,Owner,Steward,Certified,Reports",
+    "Customer Account Number,Sales,Data Owner — Sales,Data Steward — Sales,yes,Customer statements",
+    "Net Revenue,Finance,Data Owner — Finance,Data Steward — Finance,yes,Board pack; Monthly close",
+    "Unit Price,Sales,Data Owner — Sales,Data Steward — Sales,no,Price list",
+    "Material Number,Operations,Data Owner — Operations,Data Steward — Operations,yes,Stock report",
+    "Supplier Lead Time,Operations,Data Owner — Operations,,no,Supplier scorecard",
+    "Delivery Country,Sales,Data Owner — Sales,Data Steward — Sales,no,Shipping documents",
+    "Employee Cost Centre,HR,Data Owner — HR,Data Steward — HR,no,Headcount report",
+    "Invoice Amount,Finance,Data Owner — Finance,Data Steward — Finance,yes,Monthly close",
+  ].join("\n") + "\n",
+  terms: [
+    "Name,Definition,Domain,Owner,Steward,Status,Synonyms,Classification,Review due,Data elements",
+    "Active customer,A customer with at least one invoiced order in the last 12 months.,Sales,Data Owner — Sales,Data Steward — Sales,Approved,Live account,Internal,,Customer Account Number",
+    "Net revenue,Invoiced sales after discounts and returns and before tax.,Finance,Data Owner — Finance,Data Steward — Finance,Approved,Net sales,Internal,,Net Revenue; Invoice Amount",
+    "On-time delivery,Share of order lines delivered on or before the confirmed date.,Operations,Data Owner — Operations,Data Steward — Operations,In review,OTD,Internal,,Delivery Country",
+    "Supplier lead time,Calendar days from purchase order to goods received.,Operations,Data Owner — Operations,,Draft,,Internal,,Supplier Lead Time",
+    "Unit price,List price per sales unit in the order currency.,Sales,Data Owner — Sales,Data Steward — Sales,Draft,List price,Internal,,Unit Price",
+    "Material,\"A raw material, part or finished good with its own number.\",Operations,Data Owner — Operations,Data Steward — Operations,In review,Item; Part,Internal,,Material Number",
+  ].join("\n") + "\n",
+};

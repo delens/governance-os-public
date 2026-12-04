@@ -17,6 +17,7 @@ import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { DqRulesTab } from "@/components/gov/DqRules";
+import { urlQuery } from "@/lib/url-query";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
@@ -27,7 +28,7 @@ import { CONTROL_FREQUENCIES } from "@/domain/types";
 import { ownershipFindings } from "@/domain/engine/dq";
 
 export const Route = createFileRoute("/configure")({
-  validateSearch: tabSearch,
+  validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
   head: () => ({ meta: [
     { title: "Controls & KPIs · Governance OS" },
     { name: "description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/configure")({
 const TABS = ["workflows", "rules", "controls", "kpis"] as const;
 
 function Configure() {
-  const { tab } = Route.useSearch();
+  const { tab, q } = Route.useSearch();
   const navigate = Route.useNavigate();
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "workflows";
   return (
@@ -57,7 +58,7 @@ function Configure() {
           <TabsTrigger value="kpis">KPIs</TabsTrigger>
         </TabsList>
         <TabsContent value="workflows"><WorkflowsTab /></TabsContent>
-        <TabsContent value="rules"><DqRulesTab /></TabsContent>
+        <TabsContent value="rules"><DqRulesTab q={q} /></TabsContent>
         <TabsContent value="controls"><ControlsTab /></TabsContent>
         <TabsContent value="kpis"><KpisTab /></TabsContent>
       </Tabs>

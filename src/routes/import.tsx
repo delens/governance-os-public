@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { applySheet, previewSheet, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
+import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
 import { toast } from "sonner";
 
@@ -75,7 +75,12 @@ function ImportPage() {
             ))}
           </div>
           <p className="text-xs text-muted-foreground">Columns it understands: {k.columns}. Only Name is required; the header row can be in any order. Owners and stewards are matched to your roles by role name or by the person's name.</p>
-          <Button size="sm" variant="outline" onClick={() => download(`governance-os-${kind}-template.csv`, TEMPLATES[kind], "text/csv")}><FileDown className="h-4 w-4" />Download a template</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => download(`governance-os-${kind}-template.csv`, TEMPLATES[kind], "text/csv")}><FileDown className="h-4 w-4" />Download a template</Button>
+            <Button size="sm" variant="outline" data-testid="import-sample-download" onClick={() => download(`governance-os-${kind}-sample.csv`, SAMPLES[kind], "text/csv")}><FileDown className="h-4 w-4" />Download a filled sample</Button>
+            <Button size="sm" variant="ghost" data-testid="import-sample-try" onClick={() => { setText(SAMPLES[kind]); setDone(null); }}>Try it with the sample</Button>
+          </div>
+          {kind === "terms" && <p className="text-xs text-muted-foreground">The sample terms point at the sample data elements by name, so import the data elements first to see them linked.</p>}
         </CardContent>
       </Card>
       <Card>
