@@ -16,7 +16,7 @@ describe("round 11c: create missing roles, only when asked", () => {
   it("off by default: nothing is created and owners stay empty", () => {
     const m = createBlankModel(); const roles = m.roles.length;
     const r = applySheet(m, previewSheet(m, "cdes", sheet, "Sales"));
-    expect(r).toEqual({ added: 4, roles: 0 });
+    expect(r).toEqual({ added: 4, roles: 0, updated: 0 });
     expect(m.roles.length).toBe(roles);
     expect(m.cdes.every((c) => c.ownerRoleId === null)).toBe(true);
   });
@@ -24,7 +24,7 @@ describe("round 11c: create missing roles, only when asked", () => {
     const m = createSeed(); const roles = m.roles.length; const now = Date.now();
     const p = previewSheet(m, "cdes", sheet, "Sales");
     const r = applySheet(m, p, { createRoles: true });
-    expect(r).toEqual({ added: 4, roles: 3 });
+    expect(r).toEqual({ added: 4, roles: 3, updated: 0 });
     const created = m.roles.slice(roles);
     expect(created.map((x) => x.name)).toEqual(["Plant Director", "Quality Lead", "Logistics Manager"]);
     expect(created.every((x) => x.holder === null && x.template === true && x.bodyId)).toBe(true);
@@ -43,6 +43,6 @@ describe("round 11c: create missing roles, only when asked", () => {
     const src = readFileSync("src/routes/import.tsx", "utf8");
     expect(src).toContain('useState(false)');
     expect(src).toContain('data-testid="import-create-roles"');
-    expect(src).toContain("applySheet(x, preview, { createRoles })");
+    expect(src).toContain("applySheet(x, preview, { createRoles, update })");
   });
 });

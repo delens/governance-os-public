@@ -307,23 +307,53 @@ function BodySheet({ bodyId, onClose }: { bodyId: string | null; onClose: () => 
 function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }) {
   const v = useMemo(() => teamView(m), [m]);
   const [all, setAll] = useState(false);
-  const shown = all ? v.unowned : v.unowned.slice(0, 8);
+  /** The clicked cell: a role (or "none") and a type (or null for the whole row). */
+  const [sel, setSel] = useState<{ who: string; kind: string | null } | null>(null);
+  const detail: RoleItem[] = useMemo(() => {
+    if (!sel) return [];
+    const base = sel.who === "none" ? v.unowned : roleItems(m, sel.who);
+    return sel.kind ? base.filter((i) => i.kind === sel.kind) : base;
+  }, [sel, v, m]);
+  const pick = (who: string, kind: string | null, n: number) => { if (n > 0) setSel((cur) => (cur && cur.who === who && cur.kind === kind ? null : { who, kind })); };
+  const cellBtn = (who: string, kind: string | null, n: number, danger = false) => n === 0
+    ? <span className="text-muted-foreground">·</span>
+    : <button type="button" data-testid={`team-cell-${who}-${kind ?? "all"}`} aria-pressed={sel?.who === who && sel.kind === kind} aria-label={`Show the ${n} ${kind ?? "items"}`}
+        onClick={() => pick(who, kind, n)}
+        className={cn("print-keep-button min-w-6 rounded px-1.5 py-0.5 tabular-nums underline-offset-2 hover:bg-primary/10 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring", danger && "font-medium text-destructive", sel?.who === who && sel.kind === kind && "bg-primary/15 font-semibold")}>{n}</button>;
+  const selName = sel ? (sel.who === "none" ? "No owner" : m.roles.find((r) => r.id === sel.who)?.name ?? "Role") : "";
+  const printIt = () => {
+    // Print only this card: hide everything beside it and beside the elements that hold it, then restore.
+    const card = document.getElementById("who-answers");
+    const hidden: Element[] = [];
+    for (let el: Element | null = card; el && el !== document.documentElement; el = el.parentElement) {
+      for (const sib of Array.from(el.parentElement?.children ?? [])) if (sib !== el && !hidden.includes(sib)) { sib.setAttribute("data-print-skip", ""); hidden.push(sib); }
+    }
+    document.body.classList.add("print-team");
+    const done = () => { document.body.classList.remove("print-team"); hidden.forEach((h) => h.removeAttribute("data-print-skip")); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    window.print();
+    window.setTimeout(done, 1500);
+  };
   return (
     <Card id="who-answers" data-testid="team-view" className="scroll-mt-16">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
         <div>
           <CardTitle className="text-sm">Who answers for what</CardTitle>
-          <p className="mt-1 text-xs text-muted-foreground">Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet.</p>
+          <p className="print-title mt-1 hidden text-xs print:block">{companyLabel(m)} · governance operating model · {new Date().toISOString().slice(0, 10)}</p>
+          <p className="mt-1 text-xs text-muted-foreground print:hidden">Every role against the kind of thing it owns, stewards or looks after. Click a number to see what it is. The last line is what nobody answers for yet.</p>
         </div>
-        <Button size="sm" variant="outline" data-testid="team-view-csv" disabled={v.rows.length === 0 && v.unowned.length === 0}
-          onClick={() => download("who-answers-for-what.csv", teamViewCsv(v), "text/csv;charset=utf-8")}>Download spreadsheet</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" data-testid="team-view-print" disabled={v.rows.length === 0 && v.unowned.length === 0} onClick={printIt}>Print</Button>
+          <Button size="sm" variant="outline" data-testid="team-view-csv" disabled={v.rows.length === 0 && v.unowned.length === 0}
+            onClick={() => download("who-answers-for-what.csv", teamViewCsv(v), "text/csv;charset=utf-8")}>Download spreadsheet</Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {v.rows.length === 0 && v.unowned.length === 0 ? (
           <p className="text-xs text-muted-foreground">Nothing is owned yet. Name an owner on a term, data element, control or register and it appears here.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
+          <div className="overflow-x-auto print:overflow-visible">
+            <Table className="team-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Role</TableHead>
@@ -335,28 +365,44 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
                 {v.rows.map((r) => (
                   <TableRow key={r.roleId} data-testid="team-view-row">
                     <TableCell className="whitespace-nowrap">
-                      <button type="button" className="text-left font-medium text-primary underline-offset-2 hover:underline" onClick={() => onEdit(r.roleId)}>{r.role}</button>
+                      <button type="button" className="print-keep-button text-left font-medium text-primary underline-offset-2 hover:underline" onClick={() => onEdit(r.roleId)}>{r.role}</button>
                       <div className="text-[11px] text-muted-foreground">{r.person || "No person named"}</div>
                     </TableCell>
-                    {v.kinds.map((k) => <TableCell key={k} className="text-right tabular-nums">{r.counts[k] ?? <span className="text-muted-foreground">·</span>}</TableCell>)}
-                    <TableCell className="text-right font-semibold tabular-nums">{r.total}</TableCell>
+                    {v.kinds.map((k) => <TableCell key={k} className="text-right tabular-nums">{cellBtn(r.roleId, k, r.counts[k] ?? 0)}</TableCell>)}
+                    <TableCell className="text-right font-semibold tabular-nums">{cellBtn(r.roleId, null, r.total)}</TableCell>
                   </TableRow>
                 ))}
                 <TableRow data-testid="team-view-unowned-row" className={cn(v.unowned.length > 0 && "bg-destructive/5")}>
                   <TableCell className="font-medium text-destructive">No owner</TableCell>
-                  {v.kinds.map((k) => { const n = v.unowned.filter((u) => u.kind === k).length; return <TableCell key={k} className={cn("text-right tabular-nums", n > 0 && "font-medium text-destructive")}>{n || <span className="text-muted-foreground">·</span>}</TableCell>; })}
-                  <TableCell className="text-right font-semibold tabular-nums text-destructive">{v.unowned.length}</TableCell>
+                  {v.kinds.map((k) => <TableCell key={k} className="text-right tabular-nums">{cellBtn("none", k, v.unowned.filter((u) => u.kind === k).length, true)}</TableCell>)}
+                  <TableCell className="text-right font-semibold tabular-nums text-destructive">{cellBtn("none", null, v.unowned.length, true)}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>
+          </div>
+        )}
+        {sel && detail.length > 0 && (
+          <div data-testid="team-view-detail" className="rounded-md border bg-muted/30 p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-medium">{selName}{sel.kind ? <> · {sel.kind}</> : <> · everything</>} <span className="font-normal text-muted-foreground">({detail.length})</span></div>
+              <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setSel(null)}>Close</Button>
+            </div>
+            <ul className="mt-1.5 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+              {detail.map((i, k) => (
+                <li key={k} className="truncate">
+                  {!sel.kind && <span className="text-muted-foreground">{i.kind}: </span>}
+                  {i.to ? <Link to={i.to} {...(i.search ? { search: i.search } : {})} className="text-primary underline-offset-2 hover:underline">{i.label}</Link> : i.label}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {v.unowned.length > 0 && (
           <div data-testid="team-view-unowned" className="text-xs">
             <div className="font-medium">Nobody answers for these ({v.unowned.length})</div>
             <ul className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
-              {shown.map((u, i) => (
-                <li key={i} className="truncate"><span className="text-muted-foreground">{u.kind}: </span>
+              {v.unowned.map((u, i) => (
+                <li key={i} className={cn("truncate", !all && i >= 8 && "hidden print:list-item")}><span className="text-muted-foreground">{u.kind}: </span>
                   {u.to ? <Link to={u.to} {...(u.search ? { search: u.search } : {})} className="text-primary underline-offset-2 hover:underline">{u.label}</Link> : u.label}
                 </li>
               ))}

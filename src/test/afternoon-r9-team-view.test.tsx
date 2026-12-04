@@ -94,3 +94,54 @@ describe("who answers for what", () => {
     expect((screen.getByTestId("team-view-csv") as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("who answers for what: cells open the list, print", () => {
+  it("clicking a number lists that role's items of that type, with links; clicking again closes", () => {
+    const m = createSeed(); m.controls[0]!.ownerRoleId = "";
+    useGov.setState({ model: m });
+    const C = DesignRoute.options.component as () => ReactNode;
+    render(<C />);
+    const v = teamView(m);
+    const row = v.rows.find((r) => (r.counts["Glossary term"] ?? 0) > 0)!;
+    const cell = screen.getByTestId(`team-cell-${row.roleId}-Glossary term`);
+    expect(screen.queryByTestId("team-view-detail")).toBeNull();
+    fireEvent.click(cell);
+    const detail = screen.getByTestId("team-view-detail");
+    expect(detail.querySelectorAll("li").length).toBe(row.counts["Glossary term"]);
+    expect(detail.querySelector("a")!.getAttribute("href")).toBe("/catalog");
+    expect(cell.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(cell);
+    expect(screen.queryByTestId("team-view-detail")).toBeNull();
+    // the row total shows everything with its type
+    fireEvent.click(screen.getByTestId(`team-cell-${row.roleId}-all`));
+    expect(screen.getByTestId("team-view-detail").querySelectorAll("li").length).toBe(row.total);
+    // the no-owner cells list what nobody owns
+    fireEvent.click(screen.getByTestId("team-cell-none-Control"));
+    expect(screen.getByTestId("team-view-detail").textContent).toContain(m.controls[0]!.name);
+  });
+  it("a zero cell is not clickable", () => {
+    const m = createSeed();
+    useGov.setState({ model: m });
+    const C = DesignRoute.options.component as () => ReactNode;
+    render(<C />);
+    const v = teamView(m);
+    const r = v.rows[0]!;
+    const zero = v.kinds.find((k) => !(r.counts[k] ?? 0))!;
+    expect(screen.queryByTestId(`team-cell-${r.roleId}-${zero}`)).toBeNull();
+  });
+  it("Print marks the page for the card's print rules and removes the mark afterwards", () => {
+    const spy = vi.spyOn(window, "print").mockImplementation(() => {});
+    useGov.setState({ model: createSeed() });
+    const C = DesignRoute.options.component as () => ReactNode;
+    render(<C />);
+    fireEvent.click(screen.getByTestId("team-view-print"));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(document.body.classList.contains("print-team")).toBe(true);
+    expect(document.querySelectorAll("[data-print-skip]").length).toBeGreaterThan(0);
+    expect(document.getElementById("who-answers")!.closest("[data-print-skip]")).toBeNull();
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.body.classList.contains("print-team")).toBe(false);
+    expect(document.querySelectorAll("[data-print-skip]").length).toBe(0);
+    spy.mockRestore();
+  });
+});

@@ -203,4 +203,14 @@
     @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #666; }
   }
   .report-section table { break-inside: auto; }
+  /* "Who answers for what": print only that card (the Print button marks everything else), small enough for the whole matrix on a landscape page. */
+  body.print-team [data-print-skip] { display: none !important; }
+  body.print-team #who-answers { border: 0; box-shadow: none; }
+  body.print-team #who-answers .team-table { font-size: 7pt; break-inside: auto; }
+  body.print-team #who-answers .team-table td:first-child { white-space: nowrap; }
+  body.print-team #who-answers .team-table th { font-size: 6.5pt; }
+  body.print-team #who-answers .team-table div { white-space: nowrap; }
+  body.print-team #who-answers .team-table th, body.print-team #who-answers .team-table td { padding: 2px 4px; white-space: normal; }
+  body.print-team #who-answers .team-table th { vertical-align: bottom; }
+  body.print-team #who-answers a { color: inherit; text-decoration: none; }
 }

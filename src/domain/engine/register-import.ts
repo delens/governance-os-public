@@ -10,6 +10,7 @@ import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
 import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
+import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
 export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "contracts";
 type Rec = { id: string };
@@ -250,6 +251,10 @@ export interface RegisterPreview {
   warnings: { row: number; message: string }[];
   /** Recognised column headers as written in the file. */
   columns: string[];
+  /** Rows that match an existing record by name and would change it. Applied only when the user opts in. */
+  updates: UpdatePlan[];
+  /** Rows that match an existing record and carry nothing new. */
+  unchanged: number;
 }
 
 /**
@@ -257,7 +262,7 @@ export interface RegisterPreview {
  * A flow that already has a contract, or that is not in the model, is skipped.
  */
 function previewContracts(m: ModelState, text: string): RegisterPreview {
-  const out: RegisterPreview = { kind: "contracts", items: [], skipped: [], warnings: [], columns: [] };
+  const out: RegisterPreview = { kind: "contracts", items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };
   const rows = parseTable(text);
   if (!rows.length) return { ...out, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] };
   const header = rows[0]!;
@@ -300,10 +305,54 @@ function previewContracts(m: ModelState, text: string): RegisterPreview {
   return out;
 }
 
-export function previewRegister(m: ModelState, kind: RegisterKind, text: string): RegisterPreview {
+/** The existing records of a register, in the same order as `spec.existing`. */
+function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
+  switch (kind) {
+    case "master": return masterEntities(m);
+    case "reference": return codeLists(m);
+    case "reports": return reportAssets(m);
+    case "documents": return documents(m);
+    case "processing": return processingActivities(m);
+    case "retention": return retentionRules(m);
+    default: return [];
+  }
+}
+
+/**
+ * What a row would change on the record with the same name. Each column's setter runs on a blank record (the new value)
+ * and on a copy of the existing one (to see which fields it touches); an empty cell is ignored and a value the setter
+ * could not read keeps the old one.
+ */
+function planRegisterUpdate(m: ModelState, spec: Spec<Rec & Record<string, unknown>>, ex: Rec, name: string, r: string[], cols: { c: Col<Rec & Record<string, unknown>>; at: number }[], rowNo: number, warn: (msg: string) => void): UpdatePlan {
+  const cur = ex as unknown as Record<string, unknown>;
+  const blank0 = spec.make(); spec.setName(blank0, name);
+  const patch: Record<string, unknown> = {};
+  const changes: FieldChange[] = [];
+  for (const { c, at } of cols) {
+    const v = (r[at] ?? "").trim();
+    if (!v) continue;
+    const warns: string[] = [];
+    const cand = structuredClone(blank0);
+    c.set(cand, v, { m, warn: (x) => warns.push(x) });
+    if (warns.length) { warn(`${c.label} "${v}" was not recognised, so the existing value is kept.`); continue; }
+    const probe = structuredClone(ex) as Rec & Record<string, unknown>;
+    c.set(probe, v, { m, warn: () => {} });
+    const keys = new Set([...changedKeys(blank0 as never, cand as never), ...changedKeys(cur, probe as never)]);
+    keys.delete("id");
+    for (const k of keys) {
+      const next = (cand as Record<string, unknown>)[k];
+      if (sameValue(cur[k], next) || k in patch) continue;
+      patch[k] = next;
+      changes.push({ column: c.label, from: describeValue(m, cur[k]), to: describeValue(m, next) });
+    }
+  }
+  return { id: ex.id, name, row: rowNo, changes, patch };
+}
+
+export function previewRegister(m: ModelState, kind: RegisterKind, text: string, opts: { update?: boolean } = {}): RegisterPreview {
   if (kind === "contracts") return previewContracts(m, text);
   const spec = SPECS[kind] as unknown as Spec<Rec & Record<string, unknown>>;
-  const empty: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: [] };
+  const empty: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };
   const rows = parseTable(text);
   if (!rows.length) return { ...empty, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] };
   const header = rows[0]!;
@@ -313,14 +362,26 @@ export function previewRegister(m: ModelState, kind: RegisterKind, text: string)
   const used = [header[nameAt]!];
   const cols = spec.cols.map((c) => ({ c, at: idx(c.headers) })).filter((x) => x.at >= 0);
   for (const x of cols) used.push(header[x.at]!);
-  const seen = new Set(spec.existing(m).map(norm));
-  const out: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: used };
+  const existingNames = spec.existing(m);
+  const existingRecs = recordsOf(m, kind);
+  const existingByName = new Map<string, Rec>();
+  existingNames.forEach((n, i) => { const rec = existingRecs[i]; if (rec && !existingByName.has(norm(n))) existingByName.set(norm(n), rec); });
+  const seen = new Set<string>();
+  const out: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: used, updates: [], unchanged: 0 };
   rows.slice(1, 1 + 2000).forEach((r, i) => {
     const rowNo = i + 2;
     const name = (r[nameAt] ?? "").trim();
     if (!name) { out.skipped.push({ row: rowNo, reason: "No name." }); return; }
-    if (seen.has(norm(name))) { out.skipped.push({ row: rowNo, reason: `"${name}" is already in the model or earlier in the sheet.` }); return; }
-    seen.add(norm(name));
+    const key = norm(name);
+    if (seen.has(key)) { out.skipped.push({ row: rowNo, reason: `"${name}" appears more than once in the sheet.` }); return; }
+    seen.add(key);
+    const ex = existingByName.get(key);
+    if (ex) {
+      const plan = planRegisterUpdate(m, spec, ex, name, r, cols, rowNo, opts.update ? (message) => out.warnings.push({ row: rowNo, message }) : () => {});
+      if (plan.changes.length) out.updates.push(plan); else out.unchanged++;
+      if (!opts.update) out.skipped.push({ row: rowNo, reason: EXISTING_REASON });
+      return;
+    }
     const rec = spec.make();
     spec.setName(rec, name);
     const ctx: Ctx = { m, warn: (message) => out.warnings.push({ row: rowNo, message }) };
@@ -344,4 +405,17 @@ export function applyRegister(m: ModelState, p: RegisterPreview): number {
   else if (p.kind === "processing") m.processingActivities = [...processingActivities(m), ...(items as ProcessingActivity[])];
   else m.retentionRules = [...retentionRules(m), ...(items as RetentionRule[])];
   return items.length;
+}
+
+/** Change the records the preview matched by name (call inside the store's edit, only when the user opted in). Returns how many changed. */
+export function applyRegisterUpdates(m: ModelState, p: RegisterPreview): number {
+  const recs = recordsOf(m, p.kind) as (Rec & Record<string, unknown>)[];
+  let n = 0;
+  for (const u of p.updates) {
+    const rec = recs.find((x) => x.id === u.id);
+    if (!rec || !u.changes.length) continue;
+    Object.assign(rec, structuredClone(u.patch));
+    n++;
+  }
+  return n;
 }

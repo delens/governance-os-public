@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { nextAfterImport } from "@/domain/engine/after-import";
 import { groupNotes, groupSkipped, rowsLabel } from "@/domain/engine/import-notes";
+import { UpdateOptIn } from "@/components/gov/UpdateOptIn";
+import { EXISTING_REASON, fieldCount } from "@/domain/engine/update-plan";
 import { RegisterImportCard } from "@/components/gov/RegisterImportCard";
 import { applySheet, previewSheet, SAMPLES, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
 import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
@@ -38,11 +40,13 @@ function ImportPage() {
   const [kind, setKind] = useState<SheetKind>("terms");
   const [text, setText] = useState("");
   const [domain, setDomain] = useState<Domain>("Operations");
-  const [done, setDone] = useState<{ n: number; kind: SheetKind; roles: number } | null>(null);
+  const [done, setDone] = useState<{ n: number; kind: SheetKind; roles: number; updated: number } | null>(null);
+  const [update, setUpdate] = useState(false);
   const [createRoles, setCreateRoles] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const k = KINDS.find((x) => x.id === kind)!;
-  const preview = useMemo(() => (text.trim() ? previewSheet(m, kind, text, domain) : null), [m, kind, text, domain]);
+  const preview = useMemo(() => (text.trim() ? previewSheet(m, kind, text, domain, new Date(), { update }) : null), [m, kind, text, domain, update]);
+  const otherSkipped = preview ? (update ? preview.skipped.length : preview.skipped.filter((x) => x.reason !== EXISTING_REASON).length) : 0;
   const pendingOwner = useMemo(() => {
     const names = new Map((preview?.newRoles ?? []).map((r) => [r.key, r.name]));
     return new Map((preview?.pending ?? []).filter((p) => p.field === "ownerRoleId").map((p) => [p.index, names.get(p.key) ?? ""]));
@@ -55,14 +59,16 @@ function ImportPage() {
     if (file.current) file.current.value = "";
   };
   const apply = () => {
-    if (!preview || !preview.items.length) return;
+    const upd = update ? preview?.updates.length ?? 0 : 0;
+    if (!preview || (!preview.items.length && !upd)) return;
     const n = preview.items.length;
     const roles = createRoles ? preview.newRoles.length : 0;
-    edit((x) => { applySheet(x, preview, { createRoles }); });
-    setDone({ n, kind, roles });
+    edit((x) => { applySheet(x, preview, { createRoles, update }); });
+    setDone({ n, kind, roles, updated: upd });
     setText("");
     setCreateRoles(false);
-    toast.success(`${n} ${kind === "terms" ? (n === 1 ? "term" : "terms") : (n === 1 ? "critical data element" : "critical data elements")} added${roles ? `, ${roles} ${roles === 1 ? "role" : "roles"} created` : ""}`);
+    setUpdate(false);
+    toast.success(`${n} ${kind === "terms" ? (n === 1 ? "term" : "terms") : (n === 1 ? "critical data element" : "critical data elements")} added${upd ? `, ${upd} updated` : ""}${roles ? `, ${roles} ${roles === 1 ? "role" : "roles"} created` : ""}`);
   };
 
   return (
@@ -105,7 +111,7 @@ function ImportPage() {
       </Card>
       {done && (
         <Card data-testid="import-done"><CardContent className="p-4 text-sm">
-          Added {done.n} {done.kind === "terms" ? "glossary terms as you see them in the Catalogue" : "critical data elements to the Operating model"}.{" "}
+          Added {done.n}{done.updated ? ` and updated ${done.updated}` : ""} {done.kind === "terms" ? "glossary terms as you see them in the Catalogue" : "critical data elements to the Operating model"}.{" "}
           {done.kind === "terms"
             ? <Link to="/catalog" className="font-medium text-primary underline-offset-2 hover:underline">Open the Catalogue →</Link>
             : <Link to="/design" className="font-medium text-primary underline-offset-2 hover:underline">Open the Operating model →</Link>}
@@ -129,7 +135,7 @@ function ImportPage() {
         <Card data-testid="import-preview">
           <CardHeader className="pb-2"><CardTitle className="text-sm">3. Check and add</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{groupNotes(preview.warnings).length}</span> {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
+            <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.updates.length + preview.unchanged > 0 ? <>, <span className="font-semibold">{preview.updates.length}</span> to update{preview.updates.length > 0 ? ` (${fieldCount(preview.updates)} ${fieldCount(preview.updates) === 1 ? "field" : "fields"} changed)` : ""}{update ? "" : " if you turn updating on"}, {preview.unchanged} unchanged</> : null}{otherSkipped ? <>, <span className="font-semibold">{otherSkipped}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{groupNotes(preview.warnings).length}</span> {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
               {Object.keys(preview.columns).length > 0 && <span className="text-muted-foreground"> Columns used: {Object.values(preview.columns).join(", ")}.</span>}</p>
             {preview.items.length > 0 && (
               <div className="overflow-x-auto rounded border">
@@ -165,8 +171,9 @@ function ImportPage() {
                 </span>
               </label>
             )}
-            <Button data-testid="import-apply" disabled={!preview.items.length} onClick={apply}>
-              Add {preview.items.length} {kind === "terms" ? (preview.items.length === 1 ? "term" : "terms") : (preview.items.length === 1 ? "critical data element" : "critical data elements")}
+            <UpdateOptIn testId="import-update" noun={kind === "terms" ? "glossary terms" : "critical data elements"} updates={preview.updates} unchanged={preview.unchanged} on={update} onChange={setUpdate} />
+            <Button data-testid="import-apply" disabled={!preview.items.length && !(update && preview.updates.length)} onClick={apply}>
+              Add {preview.items.length} {kind === "terms" ? (preview.items.length === 1 ? "term" : "terms") : (preview.items.length === 1 ? "critical data element" : "critical data elements")}{update && preview.updates.length > 0 ? ` and update ${preview.updates.length}` : ""}
               {createRoles && preview.newRoles.length > 0 && ` and ${preview.newRoles.length} ${preview.newRoles.length === 1 ? "role" : "roles"}`}
             </Button>
           </CardContent>

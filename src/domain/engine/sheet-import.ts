@@ -5,6 +5,7 @@
 import type { Classification, DataElement, Domain, GlossaryTerm, ModelState, Role, TermStatus } from "../types";
 import { CLASSIFICATIONS, DOMAINS, TERM_STATUSES } from "../types";
 import { newId } from "./ids";
+import { describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
 export type SheetKind = "terms" | "cdes";
 export const MAX_IMPORT_ROWS = 2000;
@@ -98,12 +99,16 @@ export interface SheetPreview<T> {
   newRoles: { key: string; name: string; rows: number[]; domain: Domain }[];
   /** Where each new role would go: item index, field, and the key of the new role. */
   pending: { index: number; field: "ownerRoleId" | "stewardRoleId"; key: string }[];
+  /** Rows that match an existing record by name and would change it. Applied only when the user opts in. */
+  updates: UpdatePlan[];
+  /** Rows that match an existing record and carry nothing new. */
+  unchanged: number;
 }
 export type AnyPreview = SheetPreview<GlossaryTerm> | SheetPreview<DataElement>;
 
-export function previewSheet(m: ModelState, kind: SheetKind, text: string, defaultDomain: Domain, now = new Date()): AnyPreview {
+export function previewSheet(m: ModelState, kind: SheetKind, text: string, defaultDomain: Domain, now = new Date(), opts: { update?: boolean } = {}): AnyPreview {
   const rows = parseTable(text);
-  const empty = { kind, items: [], skipped: [], warnings: [], columns: {}, newRoles: [], pending: [] };
+  const empty = { kind, items: [], skipped: [], warnings: [], columns: {}, newRoles: [], pending: [], updates: [], unchanged: 0 };
   if (!rows.length) return { ...empty, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] } as AnyPreview;
   const header = rows[0]!;
   const col = mapHeaders(header);
@@ -112,7 +117,11 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
     return { ...empty, columns, skipped: [{ row: 1, reason: `No name column. Name the first column "Name" (or "${kind === "terms" ? "Term" : "Data element"}").` }] } as AnyPreview;
   }
   const at = (r: string[], f: Field) => (col[f] === undefined ? "" : (r[col[f]!] ?? "").trim());
-  const seen = new Set((kind === "terms" ? m.terms : m.cdes).map((x) => norm(x.name)));
+  const existingByName = new Map<string, GlossaryTerm | DataElement>();
+  for (const x of (kind === "terms" ? m.terms : m.cdes)) if (!existingByName.has(norm(x.name))) existingByName.set(norm(x.name), x);
+  const seen = new Set<string>();
+  const updates: UpdatePlan[] = [];
+  let unchanged = 0;
   const skipped: SheetPreview<unknown>["skipped"] = [];
   const warnings: SheetPreview<unknown>["warnings"] = [];
   const today = now.toISOString().slice(0, 10);
@@ -125,8 +134,16 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
     const rowNo = i + 2;
     const name = at(r, "name");
     if (!name) { skipped.push({ row: rowNo, reason: "No name." }); return; }
-    if (seen.has(norm(name))) { skipped.push({ row: rowNo, reason: `"${name}" is already in the model or earlier in the sheet.` }); return; }
-    seen.add(norm(name));
+    const key = norm(name);
+    const ex = existingByName.get(key);
+    if (seen.has(key)) { skipped.push({ row: rowNo, reason: `"${name}" appears more than once in the sheet.` }); return; }
+    seen.add(key);
+    if (ex) {
+      const plan = planUpdate(m, kind, ex, (f) => at(r, f), rowNo, opts.update ? (message) => warnings.push({ row: rowNo, message }) : () => {}, now);
+      if (plan.changes.length) updates.push(plan); else unchanged++;
+      if (!opts.update) skipped.push({ row: rowNo, reason: EXISTING_REASON });
+      return;
+    }
     const rawDomain = at(r, "domain");
     let domain = toDomain(rawDomain);
     if (!domain) {
@@ -178,7 +195,68 @@ export function previewSheet(m: ModelState, kind: SheetKind, text: string, defau
   const newRoles = [...unmatched.entries()]
     .map(([key, v]) => ({ key, name: v.name, rows: [...new Set(v.rows)], domain: mostCommon(v.domains) }))
     .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name));
-  return { kind, items, skipped, warnings, columns, newRoles, pending } as AnyPreview;
+  return { kind, items, skipped, warnings, columns, newRoles, pending, updates, unchanged } as AnyPreview;
+}
+
+const isoOnly = (raw: string): string | null => {
+  const v = raw.trim();
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : (/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(v)?.slice(1).reverse().map((x) => x.padStart(2, "0")).join("-") ?? "");
+  return iso && !Number.isNaN(Date.parse(iso)) ? iso : null;
+};
+
+/**
+ * What a row would change on the record with the same name. Only columns the sheet has, with a value in the cell, count:
+ * an empty cell never clears a field, and a value that cannot be read (unknown owner, status, data element) keeps the old one.
+ */
+function planUpdate(m: ModelState, kind: SheetKind, ex: GlossaryTerm | DataElement, get: (f: Field) => string, rowNo: number, warn: (msg: string) => void, now: Date): UpdatePlan {
+  const patch: Record<string, unknown> = {};
+  const changes: FieldChange[] = [];
+  const cur = ex as unknown as Record<string, unknown>;
+  const set = (column: string, key: string, value: unknown) => {
+    if (sameValue(cur[key], value)) return;
+    patch[key] = value;
+    changes.push({ column, from: describeValue(m, cur[key]), to: describeValue(m, value) });
+  };
+  const kept = (what: string, v: string) => warn(`${what} "${v}" was not recognised, so the existing value is kept.`);
+  const domain = get("domain");
+  if (domain) { const d = toDomain(domain); if (d) set("Domain", "domain", d); else kept("Domain", domain); }
+  for (const [f, key, label] of [["owner", "ownerRoleId", "Owner"], ["steward", "stewardRoleId", "Steward"]] as const) {
+    const v = get(f);
+    if (!v) continue;
+    const id = matchRole(m, v);
+    if (id) set(label, key, id); else kept(label, v);
+  }
+  if (kind === "terms") {
+    const t = ex as GlossaryTerm;
+    const def = get("definition");
+    if (def) set("Definition", "definition", def);
+    const st = get("status");
+    if (st) {
+      const hit = TERM_STATUSES.find((x) => x.toLowerCase() === st.toLowerCase());
+      if (!hit) kept("Status", st);
+      else if (hit === "Approved" && !(def || t.definition)) warn(`"${t.name}" cannot be Approved without a definition, so the existing status is kept.`);
+      else if (hit !== t.status) { set("Status", "status", hit); patch["updated"] = now.toISOString().slice(0, 10); }
+    }
+    const cls = get("classification");
+    if (cls) { const c = CLASSIFICATIONS.find((x) => x.toLowerCase() === cls.toLowerCase()); if (c) set("Classification", "classification", c); else kept("Classification", cls); }
+    const syn = list(get("synonyms"));
+    if (syn.length) set("Synonyms", "synonyms", syn);
+    const due = get("reviewDue");
+    if (due) { const iso = isoOnly(due); if (iso) set("Review due", "reviewDue", iso); else kept("Review date", due); }
+    const els = list(get("elements"));
+    if (els.length) {
+      const ids: string[] = []; let bad = false;
+      for (const el of els) { const c = m.cdes.find((x) => norm(x.name) === norm(el)); if (!c) { bad = true; kept("Data element", el); } else if (!ids.includes(c.id)) ids.push(c.id); }
+      if (!bad) set("Data elements", "cdeIds", ids);
+    }
+    if (patch["status"] !== undefined || (changes.length && patch["updated"] === undefined)) patch["updated"] = now.toISOString().slice(0, 10);
+  } else {
+    const cert = get("certified");
+    if (cert) set("Certified", "certified", yes(cert));
+    const reps = list(get("reports"));
+    if (reps.length) set("Reports", "regulatoryReports", reps);
+  }
+  return { id: ex.id, name: ex.name, row: rowNo, changes, patch };
 }
 
 function mostCommon<T>(xs: T[]): T {
@@ -221,7 +299,7 @@ export function reviewDueFor(raw: string, status: TermStatus, now: Date, warn: (
 }
 
 /** Add the previewed items to the model (call inside the store's edit). */
-export function applySheet(m: ModelState, p: AnyPreview, opts: { createRoles?: boolean } = {}): { added: number; roles: number } {
+export function applySheet(m: ModelState, p: AnyPreview, opts: { createRoles?: boolean; update?: boolean } = {}): { added: number; roles: number; updated: number } {
   const items = structuredClone(p.items) as (GlossaryTerm | DataElement)[];
   let roles = 0;
   if (opts.createRoles && p.newRoles.length) {
@@ -236,7 +314,17 @@ export function applySheet(m: ModelState, p: AnyPreview, opts: { createRoles?: b
   }
   if (p.kind === "terms") m.terms.push(...(items as GlossaryTerm[]));
   else m.cdes.push(...(items as DataElement[]));
-  return { added: items.length, roles };
+  let updated = 0;
+  if (opts.update) {
+    for (const u of p.updates) {
+      const rec = (p.kind === "terms" ? m.terms : m.cdes).find((x) => x.id === u.id) as (GlossaryTerm | DataElement) | undefined;
+      if (!rec || !u.changes.length) continue;
+      Object.assign(rec, structuredClone(u.patch));
+      if (p.kind === "terms" && u.patch["status"]) (rec as GlossaryTerm).history.push({ at: new Date().toISOString(), status: (rec as GlossaryTerm).status, note: "Updated from a spreadsheet" });
+      updated++;
+    }
+  }
+  return { added: items.length, roles, updated };
 }
 
 export const TEMPLATES: Record<SheetKind, string> = {
