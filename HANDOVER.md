@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 15:55 CET: search on the Operating model lists, Quick search opens the exact record, lazy search dialog (571 tests)
+1. **Operating model search**: data element ownership gets a search box and a "Without an owner (N)" switch; Roles and RACI processes get search boxes. The boxes show above 6 rows, or whenever the address carries `?q=`.
+2. **Quick search deep links** (`src/lib/url-query.ts`): a data element opens the ownership table filtered to it; a role or process opens its filtered list; an issue opens (`/dq-issues?issue=ID`); an AI rule opens its editor (`/ai-rules?rule=ID`). Closing clears the id from the address.
+3. **Lazy dialog**: the Quick search dialog (cmdk plus the search engine) is a separate chunk loaded the first time it is opened.
+
 ### 4 December, 15:20 CET: backup reminder, Quick search, empty model not scored (560 tests)
 1. **Backup reminder** (`src/lib/backup.ts`, `BackupNudge`): for a person's own model, a header button "Save a copy · N unsaved" appears after 10 changes that exist only in this browser, or one change older than two weeks. It saves the model file and resets. The browser keeps only a version number and a date (`govos-last-file-save`), no model content.
 2. **Quick search** (`src/domain/engine/search.ts`, `QuickSearch`): header button and Ctrl/Cmd+K find pages, glossary terms, data elements, systems, roles and people, processes, issues and AI rules by name. A glossary or system hit opens the filtered list (`/catalog?tab=…&q=…`).
