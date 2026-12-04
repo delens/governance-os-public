@@ -1,4 +1,4 @@
-import type { DocumentRecord, ModelState, Weakness } from "../types";
+import type { AuditEntry, DocumentRecord, ModelState, Weakness } from "../types";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
 
@@ -34,4 +34,17 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function newDocument(): DocumentRecord {
   return { id: newId("doc"), title: "New document", kind: "procedure", version: "0.1", ownerRoleId: null, approverRoleId: null, status: "draft", approvedOn: "", reviewDue: "", location: "", summary: "" };
+}
+
+/** A document's history from the change log, newest first. Follows renames ("title: A → B"). */
+export function documentHistory(m: ModelState, d: DocumentRecord): AuditEntry[] {
+  const names = new Set([d.title]);
+  const out: AuditEntry[] = [];
+  for (const e of [...(m.auditLog ?? [])].reverse()) {
+    if (e.area !== "Documents" || !names.has(e.label)) continue;
+    out.push(e);
+    const rename = /^title: (.+) → (.+)$/.exec(e.detail ?? "");
+    if (rename && names.has(rename[2]!)) names.add(rename[1]!);
+  }
+  return out;
 }

@@ -57,3 +57,48 @@ export function applyCost<T extends CostValue>(t: T, patch: { amount?: string; d
   }
   if (patch.driver !== undefined) t.costDriver = patch.driver;
 }
+
+export interface ExposurePoint { month: string; label: string; exposure: number; current: boolean }
+
+const monthLabel = (iso: string) => new Date(`${iso}-01T00:00:00Z`).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+
+/**
+ * Monthly exposure history from closed periods: the last close of each month that carried an estimate, oldest
+ * first (up to 12), followed by today's figure. Empty when nothing carries an estimate.
+ */
+export function exposureTrend(m: ModelState): ExposurePoint[] {
+  const byMonth = new Map<string, number>();
+  for (const p of [...(m.periods ?? [])].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (typeof p.exposure === "number" && Number.isFinite(p.exposure)) byMonth.set(p.at.slice(0, 7), p.exposure);
+  }
+  const points: ExposurePoint[] = [...byMonth].slice(-12).map(([month, exposure]) => ({ month, label: monthLabel(month), exposure, current: false }));
+  const now = exposureTotal(m);
+  if (now !== undefined) points.push({ month: new Date().toISOString().slice(0, 7), label: "Now", exposure: now, current: true });
+  return points.length > 1 || now !== undefined ? points : [];
+}
+
+export interface OwnerExposure { ownerRoleId: string | null; owner: string; cost: number; count: number }
+
+/**
+ * Exposure per accountable owner: an issue's owner (or its CDE's owner), a rule's owner (or its first CDE's owner).
+ * Items without any owner are grouped as "No owner".
+ */
+export function exposureByOwner(m: ModelState, e: Exposure = dqExposure(m)): OwnerExposure[] {
+  const cdeOwner = (id: string | undefined) => (id ? m.cdes.find((c) => c.id === id)?.ownerRoleId ?? null : null);
+  const owners = new Map<string | null, { cost: number; count: number }>();
+  for (const it of e.items) {
+    let owner: string | null;
+    if (it.kind === "issue") {
+      const i = m.dqIssues.find((x) => x.id === it.id);
+      owner = i?.ownerRoleId ?? cdeOwner(i?.cdeId);
+    } else {
+      const r = m.dqRules.find((x) => x.id === it.id);
+      owner = r?.ownerRoleId ?? cdeOwner(r?.links[0]?.cdeId);
+    }
+    const o = owners.get(owner) ?? { cost: 0, count: 0 };
+    owners.set(owner, { cost: o.cost + it.cost, count: o.count + 1 });
+  }
+  return [...owners]
+    .map(([ownerRoleId, v]) => ({ ownerRoleId, owner: ownerRoleId ? m.roles.find((r) => r.id === ownerRoleId)?.name ?? ownerRoleId : "No owner", ...v }))
+    .sort((a, b) => b.cost - a.cost);
+}
