@@ -1,0 +1,137 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useRef, useState } from "react";
+import { FileDown, Upload } from "lucide-react";
+import { PageHeader } from "@/components/gov/ui";
+import { download } from "@/lib/gov-utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { useGov, useModel } from "@/store/model";
+import { applySheet, previewSheet, TEMPLATES, type SheetKind } from "@/domain/engine/sheet-import";
+import { DOMAINS, type DataElement, type Domain, type GlossaryTerm } from "@/domain/types";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/import")({
+  head: () => ({ meta: [
+    { title: "Import from a spreadsheet · Governance OS" },
+    { name: "description", content: "Bring your existing glossary terms and critical data elements in from Excel or a CSV file." },
+    { property: "og:title", content: "Import from a spreadsheet · Governance OS" },
+    { property: "og:description", content: "Bring your existing glossary terms and critical data elements in from Excel or a CSV file." },
+  ] }),
+  component: ImportPage,
+});
+
+const KINDS: { id: SheetKind; label: string; columns: string; where: string }[] = [
+  { id: "terms", label: "Glossary terms", columns: "Name, Definition, Domain, Owner, Steward, Status, Synonyms, Classification", where: "Catalogue" },
+  { id: "cdes", label: "Critical data elements", columns: "Name, Domain, Owner, Steward, Certified, Reports", where: "Operating model" },
+];
+
+function ImportPage() {
+  const m = useModel();
+  const edit = useGov((s) => s.edit);
+  const [kind, setKind] = useState<SheetKind>("terms");
+  const [text, setText] = useState("");
+  const [domain, setDomain] = useState<Domain>("Operations");
+  const [done, setDone] = useState<{ n: number; kind: SheetKind } | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const k = KINDS.find((x) => x.id === kind)!;
+  const preview = useMemo(() => (text.trim() ? previewSheet(m, kind, text, domain) : null), [m, kind, text, domain]);
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setText(await f.text());
+    setDone(null);
+    if (file.current) file.current.value = "";
+  };
+  const apply = () => {
+    if (!preview || !preview.items.length) return;
+    const n = preview.items.length;
+    edit((x) => { applySheet(x, preview); });
+    setDone({ n, kind });
+    setText("");
+    toast.success(`${n} ${kind === "terms" ? (n === 1 ? "term" : "terms") : (n === 1 ? "critical data element" : "critical data elements")} added`);
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Import from a spreadsheet" desc="Bring the glossary or the list of critical data you already keep in Excel. Paste the table, check the preview, then add it. Nothing is replaced: rows whose name already exists are skipped." />
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">1. What are you importing?</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to import">
+            {KINDS.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={kind === x.id} data-testid={`import-kind-${x.id}`} onClick={() => { setKind(x.id); setDone(null); }}
+                className={cn("rounded-md border px-3 py-1.5 text-sm", kind === x.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{x.label}</button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Columns it understands: {k.columns}. Only Name is required; the header row can be in any order. Owners and stewards are matched to your roles by role name or by the person's name.</p>
+          <Button size="sm" variant="outline" onClick={() => download(`governance-os-${kind}-template.csv`, TEMPLATES[kind], "text/csv")}><FileDown className="h-4 w-4" />Download a template</Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">2. Paste the table, or choose a CSV file</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <Label htmlFor="sheet" className="sr-only">Table to import</Label>
+          <Textarea id="sheet" data-testid="import-text" value={text} onChange={(e) => { setText(e.target.value); setDone(null); }} rows={8} className="font-mono text-xs"
+            placeholder={`Copy the cells in Excel (header row included) and paste here.\n\n${TEMPLATES[kind]}`} />
+          <div className="flex flex-wrap items-center gap-3">
+            <input ref={file} type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
+            <Button size="sm" variant="outline" onClick={() => file.current?.click()}><Upload className="h-4 w-4" />Choose CSV file</Button>
+            <span className="text-xs text-muted-foreground">Domain when a row has none, or one that does not match:</span>
+            <Select value={domain} onValueChange={(v) => setDomain(v as Domain)}>
+              <SelectTrigger className="h-8 w-40 text-xs" aria-label="Default domain"><SelectValue /></SelectTrigger>
+              <SelectContent>{DOMAINS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+      {done && (
+        <Card data-testid="import-done"><CardContent className="p-4 text-sm">
+          Added {done.n} {done.kind === "terms" ? "glossary terms as you see them in the Catalogue" : "critical data elements to the Operating model"}.{" "}
+          {done.kind === "terms"
+            ? <Link to="/catalog" className="font-medium text-primary underline-offset-2 hover:underline">Open the Catalogue →</Link>
+            : <Link to="/design" className="font-medium text-primary underline-offset-2 hover:underline">Open the Operating model →</Link>}
+          <span className="text-muted-foreground"> Review shows what still needs an owner or a definition.</span>
+        </CardContent></Card>
+      )}
+      {preview && (
+        <Card data-testid="import-preview">
+          <CardHeader className="pb-2"><CardTitle className="text-sm">3. Check and add</CardTitle></CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p data-testid="import-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.skipped.length ? <>, <span className="font-semibold">{preview.skipped.length}</span> skipped</> : null}{preview.warnings.length ? <>, <span className="font-semibold">{preview.warnings.length}</span> {preview.warnings.length === 1 ? "note" : "notes"}</> : null}.
+              {Object.keys(preview.columns).length > 0 && <span className="text-muted-foreground"> Columns used: {Object.values(preview.columns).join(", ")}.</span>}</p>
+            {preview.items.length > 0 && (
+              <div className="overflow-x-auto rounded border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50 text-left"><tr><th className="p-2">Name</th>{kind === "terms" && <th className="p-2">Definition</th>}<th className="p-2">Domain</th><th className="p-2">Owner</th>{kind === "terms" ? <th className="p-2">Status</th> : <th className="p-2">Certified</th>}</tr></thead>
+                  <tbody>{preview.items.slice(0, 12).map((it) => (
+                    <tr key={it.id} className="border-t align-top">
+                      <td className="p-2 font-medium">{it.name}</td>
+                      {kind === "terms" && <td className="max-w-md p-2 text-muted-foreground">{(it as GlossaryTerm).definition || "—"}</td>}
+                      <td className="p-2">{it.domain}</td>
+                      <td className={cn("p-2", !it.ownerRoleId && "text-destructive")}>{it.ownerRoleId ? m.roles.find((r) => r.id === it.ownerRoleId)?.name : "No owner"}</td>
+                      <td className="p-2">{kind === "terms" ? (it as GlossaryTerm).status : (it as DataElement).certified ? "Yes" : "No"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {preview.items.length > 12 && <p className="border-t p-2 text-xs text-muted-foreground">and {preview.items.length - 12} more.</p>}
+              </div>
+            )}
+            {(preview.skipped.length > 0 || preview.warnings.length > 0) && (
+              <ul className="max-h-48 space-y-0.5 overflow-auto text-xs" data-testid="import-notes">
+                {preview.skipped.map((s, i) => <li key={`s${i}`} className="text-destructive">Row {s.row}: skipped. {s.reason}</li>)}
+                {preview.warnings.map((w, i) => <li key={`w${i}`} className="text-muted-foreground">Row {w.row}: {w.message}</li>)}
+              </ul>
+            )}
+            <Button data-testid="import-apply" disabled={!preview.items.length} onClick={apply}>
+              Add {preview.items.length} {kind === "terms" ? (preview.items.length === 1 ? "term" : "terms") : (preview.items.length === 1 ? "critical data element" : "critical data elements")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -22,6 +22,7 @@ import { Route as DqIssuesRouteImport } from './routes/dq-issues'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as ImplementRouteImport } from './routes/implement'
+import { Route as ImportRouteImport } from './routes/import'
 import { Route as KnowledgeAreasRouteImport } from './routes/knowledge-areas'
 import { Route as MissionsRouteImport } from './routes/missions'
 import { Route as OverviewRouteImport } from './routes/overview'
@@ -101,6 +102,11 @@ const GlossaryRoute = GlossaryRouteImport.update({
 const ImplementRoute = ImplementRouteImport.update({
   id: '/implement',
   path: '/implement',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImportRoute = ImportRouteImport.update({
+  id: '/import',
+  path: '/import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KnowledgeAreasRoute = KnowledgeAreasRouteImport.update({
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/export': typeof ExportRoute
   '/glossary': typeof GlossaryRoute
   '/implement': typeof ImplementRoute
+  '/import': typeof ImportRoute
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
@@ -223,6 +230,7 @@ export interface FileRoutesByTo {
   '/export': typeof ExportRoute
   '/glossary': typeof GlossaryRoute
   '/implement': typeof ImplementRoute
+  '/import': typeof ImportRoute
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
@@ -254,6 +262,7 @@ export interface FileRoutesById {
   '/export': typeof ExportRoute
   '/glossary': typeof GlossaryRoute
   '/implement': typeof ImplementRoute
+  '/import': typeof ImportRoute
   '/knowledge-areas': typeof KnowledgeAreasRoute
   '/missions': typeof MissionsRoute
   '/overview': typeof OverviewRoute
@@ -286,6 +295,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/glossary'
     | '/implement'
+    | '/import'
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
@@ -316,6 +326,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/glossary'
     | '/implement'
+    | '/import'
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '/export'
     | '/glossary'
     | '/implement'
+    | '/import'
     | '/knowledge-areas'
     | '/missions'
     | '/overview'
@@ -377,6 +389,7 @@ export interface RootRouteChildren {
   ExportRoute: typeof ExportRoute
   GlossaryRoute: typeof GlossaryRoute
   ImplementRoute: typeof ImplementRoute
+  ImportRoute: typeof ImportRoute
   KnowledgeAreasRoute: typeof KnowledgeAreasRoute
   MissionsRoute: typeof MissionsRoute
   OverviewRoute: typeof OverviewRoute
@@ -485,6 +498,13 @@ declare module '@tanstack/react-router' {
       path: '/implement'
       fullPath: '/implement'
       preLoaderRoute: typeof ImplementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/import': {
+      id: '/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof ImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/knowledge-areas': {
@@ -609,6 +629,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExportRoute: ExportRoute,
   GlossaryRoute: GlossaryRoute,
   ImplementRoute: ImplementRoute,
+  ImportRoute: ImportRoute,
   KnowledgeAreasRoute: KnowledgeAreasRoute,
   MissionsRoute: MissionsRoute,
   OverviewRoute: OverviewRoute,
