@@ -118,6 +118,18 @@ function ReportPage() {
         <Section n={4} title="Owners and vacancies">
           <p className="text-sm">{r.people.named} of {r.people.roles} roles have a named person{r.people.unnamed ? `; ${r.people.unnamed} starter role${r.people.unnamed > 1 ? "s" : ""} still need${r.people.unnamed > 1 ? "" : "s"} one` : ""}. {r.people.cdesWithoutOwner.length ? `${r.people.cdesWithoutOwner.length} critical data element${r.people.cdesWithoutOwner.length > 1 ? "s have" : " has"} no named owner: ${r.people.cdesWithoutOwner.join(", ")}.` : "Every critical data element has a named owner."}</p>
           <div className="mt-3"><T head={["Vacant role", "Area"]} empty="No vacant roles." rows={r.people.vacant.map((v) => [v.role, v.area || "—"])} /></div>
+          {r.findingsByOwner.length > 0 && (
+            <div className="mt-3" data-testid="report-findings-by-owner">
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Findings by owner</h3>
+              <T head={["Owner", "Findings", "Critical", "High"]} empty="" rows={r.findingsByOwner.map((o) => [
+                <Link key="o" to="/validate" search={{ owner: o.param }} className={cn("underline-offset-2 hover:underline", o.param === "none" && "font-medium text-destructive")}>{o.owner}</Link>,
+                <span key="t" className="font-mono">{o.total}</span>,
+                <span key="c" className={cn("font-mono", o.critical ? "text-destructive" : "text-muted-foreground")}>{o.critical}</span>,
+                <span key="h" className="font-mono">{o.high}</span>,
+              ])} />
+              {r.findingsUnattributed > 0 && <p className="mt-1 text-xs text-muted-foreground">{r.findingsUnattributed} more finding{r.findingsUnattributed > 1 ? "s" : ""} concern the model as a whole rather than one owner.</p>}
+            </div>
+          )}
         </Section>
 
         <Section n={5} title="Data quality" note="Business rule results against the levels agreed with each owner, then open issues, most severe first.">

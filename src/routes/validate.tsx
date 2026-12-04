@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Wand2, X } from "lucide-react";
 import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
@@ -41,7 +41,15 @@ function Validate() {
   const ownerId = ownerP !== undefined ? ownerFromParam(ownerP) : undefined;
   const ownerName = ownerId === undefined ? "" : ownerId === null ? "No owner" : m.roles.find((r) => r.id === ownerId)?.name ?? ownerId;
   const byOwner = ownerId === undefined ? ws : findingsForOwner(m, ownerId, ws);
+  // Arriving from an owner link: show the filtered list, not the model-wide score and chart above it.
+  useEffect(() => {
+    if (ownerP === undefined) return;
+    const t = window.setTimeout(() => document.getElementById("findings")?.scrollIntoView({ block: "start" }), 50);
+    return () => window.clearTimeout(t);
+  }, [ownerP]);
   const shown = cat ? byOwner.filter((w) => w.category === cat) : byOwner;
+  // Filter chips: with an owner filter, only the categories that owner has (plus the one picked).
+  const chipCats = ownerId === undefined ? cats : cats.filter((c) => c === cat || byOwner.some((w) => w.category === c));
   const ownerOf = (w: Weakness) => {
     const o = ownerOfFinding(m, w);
     if (o === undefined) return undefined;
@@ -97,7 +105,7 @@ function Validate() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card>
+        <Card id="findings" className="scroll-mt-20">
           <CardHeader className="flex flex-row flex-wrap items-center gap-1.5 pb-2">
             <CardTitle className="mr-2 text-sm">Weaknesses ({shown.length})</CardTitle>
             {ownerId !== undefined && (
@@ -107,7 +115,7 @@ function Validate() {
               </button>
             )}
             <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
-            {cats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
+            {chipCats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
           </CardHeader>
           <CardContent>
             {shown.length === 0 ? <p className="text-sm text-muted-foreground">{ownerId !== undefined ? `No open findings point at ${ownerName}.` : "No weaknesses. The model passes all checks."}</p>
