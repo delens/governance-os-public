@@ -120,6 +120,15 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Overnight round 12: honest demo health line, "Apply fix to all N" on Review groups (4 December, 07:03 CET)
+1. **Start here health line** (`engine/demo-size.ts`, `atDemoSize`). "Typical for a mid-sized manufacturer a year or two into governance" now shows only while the demo is close to its shipped size: at most 5 more data elements and terms than shipped (30 / 16), and 1–94 findings (47 shipped). After a bulk import, or for the completed example, the line reads just "N open, N critical". A test keeps the constants equal to the seed.
+2. **"Apply fix to all N"** on a Review group whose findings all carry an auto-fix of the same kind (for example, assign the domain's data owner to 300 imported data elements).
+   - A confirmation dialog names the fix, the count and the first names.
+   - The fixes are then applied as one change, with one model version and one change-log entry (`applyFixes` in `engine/review-groups.ts`, store action `applyFixes`).
+   - Mixed groups get no button.
+   - Live: demo plus 300 data elements, 647 findings, one confirmed click, 347 findings.
+3. 507 tests. Note: the existing "Apply all simple fixes (N)" on Review still applies at most 60 fixes per click (`applyAllAutoFixes` in validation.ts, a PR #15 file), so at scale its count overstates what one click does.
+
 ### Overnight round 11: scale test (300 terms + 300 data elements), Review groups repeated findings, import creates missing roles on request and links terms to data elements (4 December, 06:25 CET)
 1. **Scale test.** I imported 300 glossary terms and 300 critical data elements through `/import` into the demo, then checked Start here, Catalogue, Review, Report, Missions, Operating model and Quality on desktop and phone (phone with 4× CPU slowdown).
    - No page errors and no sideways scroll. Each page settles in 0.9–2.1 s, and the report prints at 7 pages.
