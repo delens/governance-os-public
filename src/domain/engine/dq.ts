@@ -312,7 +312,7 @@ export function biasScreen(ds: AiDataset): BiasResult {
 }
 
 export const BIAS_DISCLAIMER =
-  "Heuristic screen only. The disparate-impact ratio and the 0.8 (four-fifths) rule of thumb flag datasets for examination; they do not prove or rule out discrimination and are not on their own sufficient for legal or regulatory compliance (for example under EU AI Act Art. 10).";
+  "Heuristic screen only. The disparate-impact ratio and the 0.8 (four-fifths) rule of thumb flag datasets for examination; they do not prove or rule out discrimination and are not on their own sufficient for legal or regulatory compliance (for example under EU AI Act Art. 10 or Art. 26(4)).";
 
 const PLACEHOLDER = /^(to be (analysed|analyzed|defined|determined|confirmed)|tbd|tbc|n\/?a|none|unknown|pending|todo|-+|—|\?+)\.?$/i;
 

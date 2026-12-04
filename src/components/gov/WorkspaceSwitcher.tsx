@@ -9,7 +9,7 @@ import { createSeed } from "@/domain/seed";
 import { toast } from "sonner";
 
 export function WorkspaceSwitcher() {
-  const { user, workspaces, current, openWorkspace, createAndOpen, saving, saveError } = useAuth();
+  const { user, workspaces, current, openWorkspace, createAndOpen, saving, saveError, saveConflict, resolveConflict } = useAuth();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   if (!user) return null;
@@ -74,7 +74,13 @@ export function WorkspaceSwitcher() {
         </PopoverContent>
       </Popover>
       {saving && <span className="hidden text-xs text-muted-foreground sm:inline">Saving…</span>}
-      {saveError && <span className="hidden text-xs text-destructive sm:inline" title={saveError}>Save failed</span>}
+      {saveConflict ? (
+        <span role="alert" className="flex items-center gap-1 text-xs text-destructive" title={saveError ?? undefined}>
+          <span className="hidden sm:inline">Changed elsewhere:</span>
+          <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => void resolveConflict("reload")}>Reload theirs</Button>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => void resolveConflict("keep")}>Keep mine</Button>
+        </span>
+      ) : saveError && <span className="hidden text-xs text-destructive sm:inline" title={saveError}>Save failed</span>}
     </div>
   );
 }

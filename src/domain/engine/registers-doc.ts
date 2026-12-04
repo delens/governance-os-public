@@ -1,6 +1,7 @@
 import type { ModelState } from "../types";
 import { roleLabel } from "./helpers";
 import { flowLineage } from "./lineage";
+import { documentReviewOverdue } from "./documents";
 import {
   codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, failingCdesOf, masterEntities, processingActivities, recertificationOverdue, registerSummary, reportAssets, retentionRules,
 } from "./registers";
@@ -28,6 +29,8 @@ export function registersMd(m: ModelState, now = Date.now()): string {
     table(["Records", "Kept for", "Clock starts", "Then", "Owner", "Last disposal"], retentionRules(m).map((r) => [r.recordClass, `${r.months} months`, r.trigger || "not set", r.action, roleLabel(m, r.ownerRoleId), r.legalHold ? "legal hold" : r.lastDisposal ? `${r.lastDisposal.slice(0, 10)}${disposalOverdue(r, now) ? " (overdue)" : ""}` : "never"])),
     "### Certified reports",
     table(["Report", "Audience", "Owner", "Certification", "Red data"], reportAssets(m).map((r) => [r.name, r.audience, roleLabel(m, r.ownerRoleId), r.status === "certified" ? `certified ${r.certifiedOn.slice(0, 10)}, due ${r.recertifyDue.slice(0, 10)}${recertificationOverdue(r, now) ? " (expired)" : ""}` : r.status, failingCdesOf(m, r).map(cde).join(", ") || "none"])),
+    "### Documents and records",
+    table(["Document", "Type", "Version", "Owner", "Approver", "Status", "Next review"], (m.documents ?? []).map((d) => [d.title, d.kind, d.version, roleLabel(m, d.ownerRoleId), roleLabel(m, d.approverRoleId), d.status === "approved" ? `approved ${d.approvedOn.slice(0, 10)}` : d.status, d.reviewDue ? `${d.reviewDue.slice(0, 10)}${documentReviewOverdue(d, now) ? " (overdue)" : ""}` : "not set"])),
     "### Data contracts",
     table(["Flow", "Contract", "Producer", "Consumer", "Fresh within", "Gaps"], criticalFlows(m).map((f) => [`${sys(f.from)} → ${sys(f.to)}`, f.contract?.status ?? "none", roleLabel(m, f.contract?.producerRoleId ?? null), roleLabel(m, f.contract?.consumerRoleId ?? null), f.contract?.freshnessHours != null ? `${f.contract.freshnessHours} h` : "—", contractGaps(f.contract).join(", ") || "—"])),
     "### Lineage of critical data, from the documented flows",
