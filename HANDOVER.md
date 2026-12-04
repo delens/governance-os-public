@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 17:40 CET: import processing, retention and contracts; grouped import notes; "Who answers for what" (633 tests)
+1. **Registers import** now also takes processing records, retention rules and data contracts. Processing and retention use the export columns (lawful basis by id or label, DPIA and disposal action values, retention rules linked to processing records by name, so import processing first). A contract is set on an existing flow (From and To systems) that has no contract yet; rows with status none, an unknown flow or a flow that already has a contract are skipped with the reason. The downloaded contract template names a real flow of the current model (`registerTemplate` in `src/domain/engine/register-import.ts`).
+2. **Grouped notes**: a repeated note on both importers becomes one line with its rows ("Owner X matches no role (rows 2, 3 and 7)"; `src/domain/engine/import-notes.ts`). The summary counts distinct notes.
+3. **Who answers for what** (Operating model): every role against each type of thing it owns or looks after, a "No owner" line, the list of items nobody answers for (with links), and a spreadsheet download (`src/domain/engine/team-view.ts`). Closed quality issues and contracts with status none are not counted as unowned.
+4. **Tests**: default test timeout 30 s and async-wait 5 s, so the suite stays stable on a loaded machine.
+
 ### 4 December, 17:05 CET: my items by role, a copyable summary of "What changed", add rows to registers from a spreadsheet (621 tests)
 1. **My items**: the role sheet (Operating model, Roles) lists everything the role is named on (owner, steward, custodian, escalation, issues), grouped by type, each a link to the filtered record, with a list download (`roleItems` in `src/domain/engine/roles.ts`).
 2. **What changed**: "Copy a short summary" puts a plain-text note on the clipboard (headline, health/maturity/findings, one line per changed area) for a committee note or email (`diffDigest`).
