@@ -120,6 +120,14 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 22:51 CET: review round C2, manufacturing quality rules, AI tool terms, deployer duties (710 tests)
+1. **Halvard quality rules on plant data**: five business rules on material number, bill of materials, plant, batch and yield, two of them measured by technical rules in the MDM hub and the MES. The demo stays messy: health 38 (was 40), 50 findings (was 48), 7 critical. Nordvik stays 100 with no findings.
+2. **Measured or typed in**: a business rule with no technical rule says its result is typed in, not measured; the report says how many results are measured and how many typed in.
+3. **AI tools**: each tool records its data processing agreement, whether the vendor trains on your inputs and how long it keeps prompts. Personal or confidential data sent to a tool without a signed agreement is a high finding; a vendor that may train on it is a medium one.
+4. **EU AI Act, deployer side**: a high-risk use where you are the deployer gets the Article 26(1), (2), (4), (5), (6), (7), (11) and Article 27 duties as a checklist, with one finding until all are confirmed. The guide cites Article 10 for providers and Article 26(4) for deployers.
+5. **Currency**: cost estimates in EUR, PLN, SEK, NOK, GBP or CHF (shown, not converted). Demo edition 2026-12-05.1, so returning visitors are offered the refresh.
+6. **Live**: Lighthouse phone 87 / desktop 100 / accessibility 100, 492 KiB. Live e2e 14/14, zero console errors.
+
 ### 4 December, 22:33 CET: review round B2+C1, one importer and the full Article 30 record (697 tests)
 1. **Import**: one page, one choice of sheet: the six catalogue sheets and the register sheets sit in the same list. Every register has a "Try it with the sample" button; owners named in the sheet that do not exist yet can be created as roles in the same step.
 2. **Records of processing**: each record reads first (role, lawful basis, owner, how long it is kept, DPIA, transfers, special categories) with a "To complete" line; Edit opens a side drawer with every field.
