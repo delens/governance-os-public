@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 15:20 CET: backup reminder, Quick search, empty model not scored (560 tests)
+1. **Backup reminder** (`src/lib/backup.ts`, `BackupNudge`): for a person's own model, a header button "Save a copy · N unsaved" appears after 10 changes that exist only in this browser, or one change older than two weeks. It saves the model file and resets. The browser keeps only a version number and a date (`govos-last-file-save`), no model content.
+2. **Quick search** (`src/domain/engine/search.ts`, `QuickSearch`): header button and Ctrl/Cmd+K find pages, glossary terms, data elements, systems, roles and people, processes, issues and AI rules by name. A glossary or system hit opens the filtered list (`/catalog?tab=…&q=…`).
+3. **Empty model is not scored** (`src/domain/engine/health-readiness.ts`): the checks look at what exists, so an empty own model scored about 94. Review, Start here, Blueprint and Report now say "Not scored yet" and what to add (a governance process, a critical data element). Demo and completed example are unaffected.
+
 ### 4 December, 12:10 CET: no cap on "Apply all simple fixes", "Show 50 more" on long lists (537 tests)
 1. **Apply all simple fixes** (`applyAllAutoFixes`): no more 60-fix cap. It applies every fix found, looks again, and stops when no fix is left or a round no longer reduces the findings. Test: a 300-row import.
 2. **Show 50 more.** Long lists show the first 50 rows, then "Show 50 more" or "Show all N" (back to 50 on a new search or filter; hidden in print). Applied to Catalogue terms and systems, Design critical-data-element ownership and Roles, and the RACI "By process" cards. Code: `lib/paging.ts`, `components/gov/paging.tsx`.
