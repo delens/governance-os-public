@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 16:35 CET: spreadsheet export of the glossary, data elements and registers; owner and status filters (607 tests)
+1. **Download spreadsheet** on the glossary, the data elements list, and each Registers list (except the change log, which already had CSV). Files are Excel-friendly (UTF-8 BOM, CRLF). Glossary and data-element columns match the import templates, so a saved file can be imported again.
+2. **Registers** lists have Owner and (where it applies) Status dropdowns next to the search: All owners, No owner, or a role; All statuses or a status.
+
 ### 4 December, 16:08 CET: what to do next after an import; registers find records by owner and status (601 tests)
 1. **After an import**, the confirmation shows up to three next steps read from the model as it is now (`src/domain/engine/after-import.ts`): import the other kind, elements with no owner or little lineage, terms with no owner, elements with no approved term, terms still in draft, then Review. The "Import terms" step switches the page in place.
 2. **Registers** search also matches the owner's role name, the words "no owner" and, for reports and documents, the status.
