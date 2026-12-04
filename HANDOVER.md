@@ -120,6 +120,12 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 00:30 CET: night rounds B7 and B8, master data survivorship and a foldable steering report (732 tests)
+1. **Master data**: each master entity lists its key attributes with a survivorship rule (named system wins, most recent, most complete, most frequent, steward decides), the winning system and whether it is required; plus complete golden records % and the steward queue. Review raises a medium finding when a "named system wins" attribute has no system. The spreadsheet columns Key attributes, Complete % and Steward queue round-trip; update in place compares lists of records in full (`engine/update-plan.ts`).
+2. **Halvard**: customer, supplier and material carry attributes; health unchanged (38, 50 findings, 7 high). Demo edition 2026-12-05.2.
+3. **Steering committee report**: "Report contents" with jump links to all 9 sections; on a phone sections 2 to 9 fold behind a one-line summary and open on tap or from a link; print shows everything.
+4. **Who answers for what**: links underlined (contrast in running text).
+
 ### 4 December, 23:55 CET: night rounds B5 and B6, read-first rules and a readable RACI (722 tests)
 1. **Quality rules, controls, measures**: business and technical rules, controls and KPIs read first (the facts and a "To complete" line) and edit in a side drawer, like the registers. Shared `components/gov/ReadFirst.tsx`; controls and KPIs use a one-line dense card.
 2. **Phones**: every paged list starts at 10 rows (`lib/paging.ts`, `stepFor`). Rules page 9,262 -> 4,662 px, controls 5,529 -> 2,432, KPIs 3,421 -> 2,158, glossary 6,987 -> 4,977, roles 4,694 -> 2,839, RACI 7,943 -> 5,693.
