@@ -1,4 +1,5 @@
 import { registersMd } from "./registers-doc";
+import { changesMd } from "./audit";
 import type { ModelState } from "../types";
 import { overallMaturity, gapList, missionScores } from "./maturity";
 import { findWeaknesses, healthScore } from "./validation";
@@ -131,6 +132,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     })() },
     { id: "registers", title: "16. Registers: master data, records, retention, reports and contracts", md: registersMd(m) },
     { id: "risks", title: "17. Open risks", md: ws.length ? table(["Severity", "Weakness", "Governance impact"], ws.map((w) => [w.severity.toUpperCase(), w.title, w.impact])) : "No open risks." },
+    { id: "changes", title: "18. Changes since the last period", md: changesMd(m, now) },
   ];
   return { title: "Data Governance Operating Model Blueprint", subtitle: `${companyLabel(m)} · ${officeLabel(m)} · model v${m.version} · ${new Date(now).toISOString().slice(0, 10)}`, sections };
 }

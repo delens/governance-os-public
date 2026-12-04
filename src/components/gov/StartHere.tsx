@@ -33,8 +33,9 @@ export function ModeChooser() {
     try {
       if (kind === "example") {
         // Loaded on demand so the example builder stays out of the first bundle.
-        const { buildNordvik, NORDVIK } = await import("@/domain/examples/nordvik");
-        const example = buildNordvik(createBlankModel());
+        const { NORDVIK } = await import("@/domain/examples/nordvik");
+        const { buildNordvikExample } = await import("@/domain/examples/nordvik-trace");
+        const example = buildNordvikExample(createBlankModel());
         if (user) await createAndOpen(`${NORDVIK.orgName} example`, example);
         else importModel(example);
         toast.success("Completed example loaded", { description: `${NORDVIK.orgName}: every section filled, every mission item delivered and reviewed. Edit anything; it is your copy.` });

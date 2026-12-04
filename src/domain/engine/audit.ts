@@ -47,7 +47,9 @@ export function diffModels(before: ModelState, after: ModelState, at = new Date(
         push({ kind: "approval", area, action: "approved", label: labelOf(after, key, x), detail: `version ${String(x["version"])}` });
         continue;
       }
-      const detail = fields.includes("stage") ? `stage: ${short(o["stage"])} → ${short(x["stage"])}`
+      const versionMove = key === "documents" && fields.includes("version") ? `version: ${short(o["version"])} → ${short(x["version"])}` : "";
+      const detail = versionMove ? versionMove + (fields.includes("status") ? `; status: ${short(o["status"])} → ${short(x["status"])}` : "")
+        : fields.includes("stage") ? `stage: ${short(o["stage"])} → ${short(x["stage"])}`
         : fields.includes("status") ? `status: ${short(o["status"])} → ${short(x["status"])}`
         : fields.length === 1 && typeof x[fields[0]!] !== "object" ? `${fields[0]}: ${short(o[fields[0]!])} → ${short(x[fields[0]!])}`
         : fields.slice(0, 3).join(", ") + (fields.length > 3 ? ` +${fields.length - 3}` : "");
@@ -96,4 +98,32 @@ export function summarizeChanges(entries: AuditEntry[]) {
     approvals: entries.filter((e) => e.kind === "approval").length,
     areas: [...areas.entries()].sort((a, b) => b[1] - a[1]),
   };
+}
+
+const CSV_HEAD = ["When (UTC)", "Model version", "Kind", "Area", "Action", "Item", "Detail"];
+/** A CSV cell: quoted when needed, and a leading = + - @ neutralised so spreadsheets do not run it as a formula. */
+export function csvCell(v: string | number): string {
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** The change log as CSV (one row per entry, in the order given). */
+export function changeLogCsv(entries: AuditEntry[]): string {
+  const rows = entries.map((e) => [e.at.slice(0, 19).replace("T", " "), e.version, e.kind, e.area, e.action, e.label, e.detail ?? ""]);
+  return [CSV_HEAD, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** Markdown for the blueprint appendix: what changed since the last period close (or the last 30 days). */
+export function changesMd(m: ModelState, now = Date.now()): string {
+  const last = (m.periods ?? []).at(-1);
+  const since = last?.at ?? new Date(now - 30 * 86400000).toISOString();
+  const entries = changesSince(m, since);
+  const intro = last ? `Since ${last.label} (${since.slice(0, 10)})` : `In the last 30 days (since ${since.slice(0, 10)})`;
+  if (!entries.length) return `${intro}: no change recorded.`;
+  const s = summarizeChanges(entries);
+  const head = `${intro}: ${s.total} change${s.total === 1 ? "" : "s"} (${s.added} added, ${s.changed} changed, ${s.removed} removed, ${s.approvals} approval${s.approvals === 1 ? "" : "s"}). Most active: ${s.areas.slice(0, 3).map(([a, n]) => `${a} (${n})`).join(", ")}.`;
+  const shown = entries.slice(0, 40);
+  const rows = shown.map((e) => `| ${e.at.slice(0, 10)} | ${e.area} | ${e.action} | ${e.label.replace(/\|/g, "/")} | ${(e.detail ?? "").replace(/\|/g, "/")} |`);
+  return [head, "", "| Date | Area | Action | Item | Detail |", "| --- | --- | --- | --- | --- |", ...rows, ...(entries.length > shown.length ? ["", `…and ${entries.length - shown.length} earlier entries in the change log.`] : [])].join("\n");
 }

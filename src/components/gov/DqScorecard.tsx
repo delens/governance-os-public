@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
-import { dqExposure, formatEur, hasCostEstimates, type Exposure } from "@/domain/engine/cost";
+import { dqExposure, exposureTrend, formatEur, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
 
 /** Data quality scorecard: pass rate by dimension against threshold, breaches and issue trend. */
 export function DqScorecard({ m }: { m: ModelState }) {
@@ -14,6 +14,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
   const trend = useMemo(() => issueTrend(m), [m]);
   const bands = useMemo(() => bandSummary(m), [m]);
   const exposure = useMemo(() => (hasCostEstimates(m) ? dqExposure(m) : undefined), [m]);
+  const costTrend = useMemo(() => exposureTrend(m), [m]);
   const overall = dims.length ? Math.round((dims.reduce((a, d) => a + d.passRate * d.rules, 0) / dims.reduce((a, d) => a + d.rules, 0)) * 10) / 10 : 0;
   const below = dims.filter((d) => d.passRate < d.threshold).length;
   return (
@@ -24,7 +25,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
         <Stat label="Rule-CDE results: green · amber · red" value={`${bands.green} · ${bands.amber} · ${bands.red}`} sub={bands.red ? `${bands.red} below minimum` : bands.amber ? `${bands.amber} below acceptable` : `${bands.onTarget} of ${bands.total} on target`} tone={bands.red ? "bad" : bands.amber ? "warn" : "good"} />
         <Stat label="Open issues (this month)" value={trend[trend.length - 1]?.open ?? 0} sub={`${trend[trend.length - 1]?.opened ?? 0} opened · ${trend[trend.length - 1]?.closed ?? 0} closed`} />
       </div>
-      <CostCard e={exposure} />
+      <CostCard e={exposure} trend={costTrend} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="pb-1"><CardTitle className="text-sm">Pass rate by dimension vs threshold</CardTitle></CardHeader>
@@ -83,7 +84,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** Estimated monthly cost of poor data quality: total, top drivers and the largest items. */
-function CostCard({ e }: { e: Exposure | undefined }) {
+function CostCard({ e, trend }: { e: Exposure | undefined; trend: ExposurePoint[] }) {
   if (!e) return (
     <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">No cost estimates yet. Add a monthly cost of failure to a business rule or an open issue (scrap, returns, late deliveries, rework) and the scorecard shows the total exposure and what drives it.</p>
   );
@@ -91,7 +92,7 @@ function CostCard({ e }: { e: Exposure | undefined }) {
   return (
     <Card data-testid="dq-exposure">
       <CardHeader className="pb-1"><CardTitle className="text-sm">Cost of poor data quality</CardTitle></CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <div className="font-mono text-2xl font-semibold">{formatEur(e.total)}</div>
           <div className="text-xs text-muted-foreground">estimated per month: {plural(e.items.filter((i) => i.kind === "issue").length, "open issue")} and {plural(e.items.filter((i) => i.kind === "rule").length, "breached rule")} without an issue. A breached rule with an open issue is counted once, through the issue.</div>
@@ -111,7 +112,35 @@ function CostCard({ e }: { e: Exposure | undefined }) {
             <li key={`${i.kind}-${i.id}`} className="flex justify-between gap-2"><span className="min-w-0 truncate" title={i.label}>{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
           ))}</ol>
         </div>
+        {trend.length > 1 && <CostTrend points={trend} />}
       </CardContent>
     </Card>
+  );
+}
+
+/** Monthly exposure at each period close, then today: bars scaled to the highest month. */
+function CostTrend({ points }: { points: ExposurePoint[] }) {
+  const max = Math.max(...points.map((p) => p.exposure), 1);
+  const first = points[0]!.exposure;
+  const now = points[points.length - 1]!.exposure;
+  const delta = now - first;
+  return (
+    <div className="md:col-span-3" data-testid="dq-exposure-trend">
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Trend at each period close</span>
+        <span className={cn("text-xs", delta < 0 ? "text-[var(--success)]" : delta > 0 ? "text-destructive" : "text-muted-foreground")}>
+          {delta === 0 ? "No change" : `Monthly cost ${delta < 0 ? "down" : "up"} ${formatEur(Math.abs(delta))} since ${points[0]!.label}`}
+        </span>
+      </div>
+      <ol className="flex items-end gap-2" aria-label="Monthly cost of poor data quality">
+        {points.map((p) => (
+          <li key={`${p.month}-${p.current}`} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-[11px]">
+            <span className="font-mono">{formatEur(p.exposure)}</span>
+            <div className={cn("w-full max-w-16 rounded-t", p.current ? "bg-[var(--chart-4)]" : "bg-muted-foreground/30")} style={{ height: `${Math.max(6, (p.exposure / max) * 64)}px` }} />
+            <span className="text-muted-foreground">{p.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
