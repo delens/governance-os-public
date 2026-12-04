@@ -151,7 +151,7 @@ export const KNOWLEDGE_AREAS: KnowledgeArea[] = [
   },
   {
     id: "ai", missionId: "protect", name: "AI Data Governance", short: "AI Data",
-    goal: "Govern the data that trains and feeds AI systems: documentation, bias examination, consent and human oversight (EU AI Act Art. 10).",
+    goal: "Govern the data that trains and feeds AI systems: documentation, bias examination, consent and human oversight (EU AI Act Art. 10 for providers of high-risk systems; Art. 26 for deployers, including input data they control).",
     domains: ["AI Data Governance"],
     capabilities: ["AI system and dataset inventory", "Dataset documentation (datasheets)", "Bias examination and mitigation", "Model data monitoring and human oversight"],
     roles: ["AI Governance Liaison", "Data Owners", "Data Stewards"],

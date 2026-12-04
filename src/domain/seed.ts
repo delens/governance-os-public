@@ -8,6 +8,7 @@ import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
 import { alignKpiHistory } from "./engine/metrics";
+import { applyDemoCosts, seedAuditLog, seedDocuments, seedPeriod } from "./seed-records";
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
@@ -417,6 +418,14 @@ export function withDemoAdditions(old: ModelState): ModelState {
   if (old.retentionRules === undefined && old.reports === undefined) {
     next = { ...next, retentionRules: seed.retentionRules ?? [], reports: seed.reports ?? [], flows: (next.flows ?? []).map((f) => (f.contract ? f : { ...f, ...(seed.flows.find((s) => s.id === f.id && s.from === f.from && s.to === f.to)?.contract ? { contract: seed.flows.find((s) => s.id === f.id)!.contract! } : {}) })) };
   }
+  if (old.documents === undefined && old.auditLog === undefined && old.periods === undefined) {
+    next = { ...next, documents: seed.documents ?? [], auditLog: seed.auditLog ?? [], periods: seed.periods ?? [] };
+  }
+  if (![...(next.dqRules ?? []), ...(next.dqIssues ?? [])].some((x) => x.costPerMonth !== undefined)) {
+    const costed = structuredClone({ dqRules: next.dqRules ?? [], dqIssues: next.dqIssues ?? [] }) as ModelState;
+    applyDemoCosts(costed);
+    next = { ...next, dqRules: costed.dqRules, dqIssues: costed.dqIssues };
+  }
   if ((next.kpis ?? []).some((k) => !k.metric && seed.kpis.some((s) => s.id === k.id && s.metric && s.name === k.name)))
     next = { ...next, kpis: next.kpis.map((k) => (!k.metric ? (seed.kpis.find((s) => s.id === k.id && s.metric && s.name === k.name) ?? k) : k)) };
   return next;
@@ -586,6 +595,10 @@ export function createSeed(): ModelState {
   });
   syncLineage(seed);
   alignKpiHistory(seed);
+  applyDemoCosts(seed);
+  seed.documents = seedDocuments();
+  seed.auditLog = seedAuditLog(seed);
+  seed.periods = [seedPeriod(seed)];
   return seed;
 }
 
@@ -615,6 +628,9 @@ export function createBlankModel(): ModelState {
   m.processingActivities = [];
   m.retentionRules = [];
   m.reports = [];
+  m.documents = [];
+  m.auditLog = [];
+  m.periods = [];
   m.artefacts = {};
   m.activityStatus = {};
   m.delivery = {};

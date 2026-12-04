@@ -14,7 +14,7 @@ export const FRAMEWORKS: Record<string, FrameworkRef> = {
   "ai-act": {
     id: "ai-act",
     name: "EU AI Act",
-    blurb: "Regulation (EU) 2024/1689. Risk-based rules for AI systems (prohibited, high-risk, limited / transparency, minimal). Provider and deployer duties. Prohibitions and AI literacy since 2 February 2025, general-purpose AI rules since 2 August 2025, transparency duties and enforcement since 2 August 2026. High-risk duties apply from 2 December 2027 (Annex III uses) and 2 August 2028 (AI in regulated products), as amended by Regulation (EU) 2026/1744. See the primer on AI data rules.",
+    blurb: "Regulation (EU) 2024/1689. Risk-based rules for AI systems (prohibited, high-risk, limited / transparency, minimal). Provider and deployer duties. Prohibitions and AI literacy since 2 February 2025 (since July 2026 the literacy duty reads: take measures to support the AI literacy of staff), general-purpose AI rules since 2 August 2025, transparency duties (Article 50) and enforcement since 2 August 2026; generative AI already on the market before that date had four more months to add machine-readable marking. High-risk duties apply from 2 December 2027 (Annex III uses) and 2 August 2028 (AI in regulated products), as amended by Regulation (EU) 2026/1744. See the primer on AI data rules.",
     href: "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai",
   },
   gdpr: {
@@ -62,7 +62,7 @@ export const FRAMEWORKS: Record<string, FrameworkRef> = {
   nis2: {
     id: "nis2",
     name: "NIS2",
-    blurb: "Directive (EU) 2022/2555 on cybersecurity of network and information systems. Rules apply from 18 October 2024 through national law. Medium and large organisations in listed sectors are essential or important entities; Annex II covers manufacturers of certain products (for example machinery, electrical equipment, motor vehicles, electronics, medical devices) and the distribution of chemicals and food, usually as important entities. Article 21 sets risk-management measures; under Article 23 significant incidents need an early warning within 24 hours, a notification within 72 hours and a final report within one month. Check your national transposition.",
+    blurb: "Directive (EU) 2022/2555 on cybersecurity of network and information systems. Rules apply from 18 October 2024 through national law. Organisations in listed sectors that are medium-sized or larger under Recommendation 2003/361/EC (Article 2(1); in short, 50 or more staff, or annual turnover and balance sheet both above EUR 10 million) are essential or important entities; Annex II covers manufacturers of certain products (for example machinery, electrical equipment, motor vehicles, electronics, medical devices) and the distribution of chemicals and food, usually as important entities. Article 21 sets risk-management measures; under Article 23 significant incidents need an early warning within 24 hours, a notification within 72 hours and a final report within one month. Check your national transposition.",
     href: "https://digital-strategy.ec.europa.eu/en/policies/nis2-directive",
   },
 };
