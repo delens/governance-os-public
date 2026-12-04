@@ -134,6 +134,12 @@ function ReportPage() {
 
         <Section n={6} title="Registers" note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
           <T head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
+          {r.recallDrills.length > 0 && (
+            <div className="mt-3" data-testid="report-drills">
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recall drills (last {r.recallDrills.length})</h3>
+              <T head={["Date", "Element and lot", "Result"]} empty="" rows={r.recallDrills.map((d) => [<span key="d" className="font-mono text-xs">{d.date}</span>, d.label, <span key="r" className="text-muted-foreground">{d.detail}</span>])} />
+            </div>
+          )}
         </Section>
 
         <Section n={7} title="AI usage rules" note="Which data AI tools may use, the EU AI Act risk band, and whether prompts and outputs are logged.">

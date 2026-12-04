@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { controlsForMission, kpisForMission } from "@/domain/engine/links";
 import { kpiCurrent } from "@/domain/engine/metrics";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Calculator, FileDown, PencilLine, Printer } from "lucide-react";
 import { PageHeader, SevBadge, Stat } from "@/components/gov/ui";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { exposureByOwner, formatEur, hasCostEstimates } from "@/domain/engine/cost";
-import { ownerFocus } from "@/domain/engine/owner-focus";
+import { ownerFocus, ownerFromParam, ownerParam } from "@/domain/engine/owner-focus";
 import { activityPct, metricCurrent, metricRag } from "@/domain/engine/practice";
 import { getRole } from "@/domain/engine/helpers";
 import { areasForMission, MISSIONS, type Mission } from "@/domain/missions";
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/missions")({
     { property: "og:title", content: "Missions · Governance OS" },
     { property: "og:description", content: "Six outcome missions for the Halvard Group operating model." },
   ] }),
+  validateSearch: (s: Record<string, unknown>): { owner?: string } => (typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}),
   component: MissionsPage,
 });
 
@@ -313,9 +314,17 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
 function OwnerCost() {
   const m = useModel();
   const owners = useMemo(() => (hasCostEstimates(m) ? exposureByOwner(m) : []), [m]);
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  if (!owners.length) return null;
-  const max = owners[0]!.cost || 1;
+  const { owner: ownerP } = Route.useSearch();
+  const [picked, setPicked] = useState<string | null | undefined>(ownerP !== undefined ? ownerFromParam(ownerP) : undefined);
+  // Arriving from a finding on Review: open that owner's panel and bring it into view.
+  useEffect(() => {
+    if (ownerP === undefined) return;
+    setPicked(ownerFromParam(ownerP));
+    const t = window.setTimeout(() => document.getElementById("owner-focus")?.scrollIntoView({ block: "start" }), 50);
+    return () => window.clearTimeout(t);
+  }, [ownerP]);
+  if (!owners.length && picked === undefined) return null;
+  const max = owners[0]?.cost || 1;
   const key = (id: string | null) => id ?? "none";
   return (
     <Section title="Cost of poor data quality by owner" desc="Monthly estimates from open issues and failing rules, under the person accountable for the data. Pick an owner to see everything that sits with them." aside={<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to="/dq-issues" search={{ tab: "scorecard" }}>Quality scorecard →</Link></Button>}>
@@ -358,7 +367,7 @@ function OwnerFocusPanel({ ownerRoleId, onClose }: { ownerRoleId: string | null;
         <h3 className="text-sm font-semibold">{none ? "Nobody answers for these" : <>{f.owner}{f.holder ? <span className="font-normal text-muted-foreground"> · {f.holder}</span> : <span className="font-normal text-destructive"> · vacant</span>}</>}</h3>
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Close</Button>
       </div>
-      <p className="mt-0.5 text-xs text-muted-foreground">{none ? "Cost, issues and data with no accountable owner. Naming one owner closes several of these at once." : `${formatEur(f.cost)} a month in open issues and failing rules, plus the data, findings and reviews that sit with this role.`}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{none ? "Cost, issues and data with no accountable owner. Naming one owner closes several of these at once." : (f.cost ? `${formatEur(f.cost)} a month in open issues and failing rules, plus the data, findings and reviews that sit with this role.` : "No monthly cost in open issues or failing rules. The data, findings and reviews that sit with this role are below.")}</p>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         <List title="Cost items" empty="No costed items.">{f.costItems.map((i) => (
           <li key={i.kind + i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0">{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
@@ -369,7 +378,7 @@ function OwnerFocusPanel({ ownerRoleId, onClose }: { ownerRoleId: string | null;
         <List title={none ? "Critical data with no owner" : "Critical data they own"} empty={none ? "Every critical data element has an owner." : "None."} more={<Link to="/catalog" className="text-xs underline-offset-2 hover:underline">Catalogue →</Link>}>{f.cdes.map((c) => (
           <li key={c.id} className={cn("inline-block rounded border px-1.5 py-0.5 mr-1", none && "border-destructive/40 text-destructive")}>{c.name}</li>
         ))}</List>
-        <List title="Findings" empty="No open findings point here." more={<Link to="/validate" className="text-xs underline-offset-2 hover:underline">Review →</Link>}>{f.findings.map((w, i) => (
+        <List title="Findings" empty="No open findings point here." more={<Link to="/validate" search={{ owner: ownerParam(ownerRoleId) }} className="text-xs underline-offset-2 hover:underline" data-testid="owner-review-link">See these on Review →</Link>}>{f.findings.map((w, i) => (
           <li key={i} className="flex items-start gap-2"><SevBadge s={w.severity} /><span className="min-w-0">{w.title}</span></li>
         ))}</List>
         {!none && <List title="Their work awaiting review" empty="Nothing of theirs is waiting for a reviewer.">{f.reviews.map((r) => (

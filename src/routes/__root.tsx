@@ -1,8 +1,7 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
-  createRootRouteWithContext,
+  createRootRoute,
   useRouter,
   useRouterState,
   HeadContent,
@@ -80,7 +79,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+// No query-cache library: nothing used it, and it cost ~12 KB on every first load.
+export const Route = createRootRoute({
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
@@ -130,7 +130,6 @@ function RootShell({ children }: { children: ReactNode }) {
 const spaStatic = import.meta.env["GOVOS_STATIC"] === "1";
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
   useEffect(() => { noteDemoBaseline(); void useGov.persist.rehydrate(); }, []);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const publicPage = isPublicPath(path);
@@ -141,11 +140,9 @@ function RootComponent() {
   const useAppShell = ready && !publicPage;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        {useAppShell ? <AppShell><Outlet /></AppShell> : <Outlet />}
-        <Toaster richColors />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AuthProvider>
+      {useAppShell ? <AppShell><Outlet /></AppShell> : <Outlet />}
+      <Toaster richColors />
+    </AuthProvider>
   );
 }
