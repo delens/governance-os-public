@@ -2,7 +2,8 @@
  * Review at scale: after a bulk import, hundreds of findings share one pattern ("CDE "X" has no accountable owner").
  * Group findings of the same severity and pattern so the list stays readable; one-offs stay as they are.
  */
-import type { Weakness } from "../types";
+import type { AutoFix, ModelState, Weakness } from "../types";
+import { applyAutoFix } from "./validation";
 
 /** Groups start at this many findings with the same pattern. */
 export const GROUP_MIN = 4;
@@ -46,4 +47,21 @@ export function groupFindings(list: Weakness[], min = GROUP_MIN): ReviewItem[] {
 export function namesLine(names: string[], show = 3): string {
   if (names.length <= show) return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `${names.slice(0, show).join(", ")} and ${names.length - show} more`;
+}
+
+/** The fixes a group can apply in one go: only when every finding has an auto-fix of the same kind. */
+export function groupFixes(items: Weakness[]): AutoFix[] | null {
+  const fixes = items.map((w) => w.autoFix);
+  if (fixes.length < 2 || fixes.some((f) => !f)) return null;
+  const kind = fixes[0]!.kind;
+  return fixes.every((f) => f!.kind === kind) ? (fixes as AutoFix[]) : null;
+}
+
+/** Apply several auto-fixes as one change: one new model version, not one per fix. Pure. */
+export function applyFixes(m: ModelState, fixes: AutoFix[]): ModelState {
+  if (!fixes.length) return m;
+  let cur = m;
+  for (const f of fixes) cur = applyAutoFix(cur, f);
+  if (cur !== m) cur.version = m.version + 1;
+  return cur;
 }

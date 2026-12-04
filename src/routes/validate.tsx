@@ -11,7 +11,8 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { findWeaknesses, healthScore, SEV_ORDER } from "@/domain/engine/validation";
 import { findingsForOwner, ownerFromParam, ownerOfFinding, ownerParam } from "@/domain/engine/owner-focus";
-import { groupFindings, namesLine, type ReviewItem } from "@/domain/engine/review-groups";
+import { groupFindings, groupFixes, namesLine, type ReviewItem } from "@/domain/engine/review-groups";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SCENARIOS } from "@/domain/scenarios";
 import type { Severity } from "@/domain/types";
 import { toast } from "sonner";
@@ -172,6 +173,9 @@ const GROUP_PAGE = 20;
 /** Many findings with the same pattern, shown as one row that opens into the individual findings. */
 function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }>; ownerOf: (w: Weakness) => { param: string; name: string } | undefined }) {
   const [shown, setShown] = useState(0);
+  const [confirm, setConfirm] = useState(false);
+  const applyFixesAction = useGov((s) => s.applyFixes);
+  const fixes = useMemo(() => groupFixes(g.items), [g.items]);
   const first = g.items[0]!;
   return (
     <div className="border-b py-2.5 last:border-0" data-testid="finding-group">
@@ -186,8 +190,25 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
         <div className="flex gap-1.5 print:hidden">
           <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" aria-expanded={shown > 0} data-testid="finding-group-toggle"
             onClick={() => setShown((n) => (n > 0 ? 0 : GROUP_PAGE))}>{shown > 0 ? "Hide" : `Show the ${g.items.length}`}</Button>
+          {fixes && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" data-testid="finding-group-fix-all" onClick={() => setConfirm(true)}>Apply fix to all {g.items.length}</Button>}
         </div>
       </div>
+      {fixes && (
+        <AlertDialog open={confirm} onOpenChange={setConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Apply this fix to all {g.items.length}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {first.fix} This applies the suggested fix to each of the {g.items.length} findings ({namesLine(g.names)}) as one change. Check the result on the page it links to; the version history keeps the model as it was.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction data-testid="finding-group-fix-confirm" onClick={() => { applyFixesAction(fixes); toast.success(`Fix applied to ${g.items.length} findings`); }}>Apply to all {g.items.length}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       {shown > 0 && (
         <div className="ml-3 mt-1 border-l pl-3">
           {g.items.slice(0, shown).map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} />)}

@@ -8,6 +8,7 @@ import { createSeed, upgradeModel } from "@/domain/seed";
 import { markDemoCurrent } from "@/lib/demo-freshness";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { applyAllAutoFixes, applyAutoFix } from "@/domain/engine/validation";
+import { applyFixes } from "@/domain/engine/review-groups";
 import type { AutoFix, DQIssue, DQStage, ModelState, RaciValue, SimulationRun } from "@/domain/types";
 import { DQ_STAGES } from "@/domain/types";
 import { closeBlocker } from "@/domain/engine/dq";
@@ -30,6 +31,8 @@ interface Store {
   addIssue: (i: DQIssue) => void;
   applyFix: (f: AutoFix) => void;
   applyAllFixes: () => void;
+  /** Apply a group of auto-fixes from Review as one change (one version, one log entry). */
+  applyFixes: (fs: AutoFix[]) => void;
   resetDemo: () => void;
   /** Replace the working model with an empty one for the person's own company. */
   startOwn: () => void;
@@ -93,6 +96,7 @@ export const useGov = create<Store>()(
         }),
         addIssue: (i) => edit((m) => { m.dqIssues.unshift(i); }),
         applyFix: (f) => { const before = get().model; const m = applyAutoFix(before, f); set({ model: m === before ? m : logged(before, { ...m }) }); },
+        applyFixes: (fs) => { const before = get().model; const m = applyFixes(before, fs); if (m === before) return; set({ model: logged(before, m) }); },
         applyAllFixes: () => { const before = get().model; const m = applyAllAutoFixes(before); if (m === before) return; m.version = before.version + 1; set({ model: logged(before, m) }); },
         closePeriod: (label) => {
           const m = structuredClone(get().model);
