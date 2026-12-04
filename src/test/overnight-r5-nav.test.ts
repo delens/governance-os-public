@@ -7,8 +7,8 @@ const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 describe("registers navigation", () => {
   const s = src("src/routes/registers.tsx");
-  it("groups the nine registers under four plain headings", () => {
-    for (const g of ['"Shared data"', '"Privacy and records"', '"Delivery"', '"History"']) expect(s).toContain(`label: ${g}`);
+  it("groups the nine registers under three plain headings", () => {
+    for (const g of ['"Shared data"', '"Privacy and records"', '"Proof"']) expect(s).toContain(`label: ${g}`);
     expect(s.match(/\{ id: "[a-z]+", name: "/g)).toHaveLength(9);
   });
   it("uses one picker on a phone instead of four rows of tabs", () => {
@@ -17,6 +17,6 @@ describe("registers navigation", () => {
   });
   it("the intro names every group", () => {
     const p = PAGE_GUIDE["/registers"]!.purpose;
-    for (const w of ["shared data", "privacy and records", "delivery", "traceability", "change log"]) expect(p.toLowerCase()).toContain(w);
+    for (const w of ["shared data", "privacy and records", "proof", "traceability", "change log"]) expect(p.toLowerCase()).toContain(w);
   });
 });

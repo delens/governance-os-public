@@ -190,7 +190,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset className="min-w-0">
         {plan === "demo" && (
           <div className="print:hidden border-b bg-muted/60 px-3 py-1.5 text-center text-xs text-muted-foreground">
-            {own ? <>This is your own model, saved in this browser only.<span className="hidden sm:inline"> Keep a copy with ⋯ then Save to file.</span></> : <>You are looking at the Halvard Group demo<span className="hidden sm:inline"> — a made-up manufacturer, already filled in</span>.</>} <Link to="/signin" className="inline-block py-2 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">Sign in</Link> to keep work safe, or <Link to="/try" className="inline-block py-2 font-medium text-foreground underline underline-offset-2 hover:no-underline sm:py-0">assess your own company</Link><span className="hidden sm:inline"> (three short questions) when you are ready</span>.
+            {/* One short line: what this model is. Sign in sits in the header and the check on Start here, so they are not repeated. */}
+            {own ? <>Your own model, saved in this browser only.<span className="hidden sm:inline"> Keep a copy with ⋯ then Save to file.</span></> : <>Halvard Group demo: a made-up manufacturer, already filled in. Edit anything.</>}
           </div>
         )}
         {staleDemo && (
@@ -208,9 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="shrink-0 whitespace-nowrap text-sm font-semibold">Governance OS</span>
             <span className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">{subtitle}</span>
           </div>
-          {plan === "demo"
-            ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{own ? "Local" : "Demo"}</span>
-            : showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
+          {plan !== "demo" && showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
           <QuickSearch />
           {own && !user && canExport && <BackupNudge model={model} />}
           <WorkspaceSwitcher />

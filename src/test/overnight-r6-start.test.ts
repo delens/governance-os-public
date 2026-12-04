@@ -12,7 +12,7 @@ describe("Start here after the buyer pass", () => {
   });
   it("has one primary action for the demo and names the empty model plainly", () => {
     expect(overview).toContain('actions={!own && <Button asChild><Link to="/try">Assess your own company</Link></Button>}');
-    expect(start).toContain('"Start an empty model"');
+    expect(start).toContain("Start an empty model");
     expect(start).not.toContain('"Start my own"');
   });
   it("frames the demo's health as a typical starting point", () => {

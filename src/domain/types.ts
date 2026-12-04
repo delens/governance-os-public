@@ -788,6 +788,8 @@ export interface ModelState {
   ethicsReviews: EthicsReview[];
   /** The person declined the starter role pack for an own model. */
   starterRolesDeclined?: boolean;
+  /** The person declined (or already added) the starter processes and critical data for their weakest area. */
+  starterPackDone?: boolean;
   /** Delivery checks (ticked criteria and linked evidence) per checklist item or output id. */
   delivery?: Record<string, ItemDelivery>;
 }

@@ -10,6 +10,7 @@ import { BookOpen } from "lucide-react";
 import { PageHeader, RagDot, SevBadge, Stat } from "@/components/gov/ui";
 import { Term } from "@/components/gov/help";
 import { StartHereBottom, StartHereTop } from "@/components/gov/StartHere";
+import { StarterPackOffer } from "@/components/gov/StarterPackOffer";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { ProBadge } from "@/components/gov/ProBadge";
 import { aiRuleGaps, aiRulesCoverage } from "@/domain/engine/ai-rules";
@@ -82,6 +83,7 @@ function Overview() {
         actions={!own && <Button asChild><Link to="/try">Assess your own company</Link></Button>} />
 
       <StarterRolesOffer />
+      <StarterPackOffer />
       <StartHereTop gap={own && answered === 0 ? null : next} fresh={own && answered === 0} />
 
       {own && answered === 0 ? (

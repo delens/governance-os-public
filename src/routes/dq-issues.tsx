@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { CostField } from "@/components/gov/CostField";
@@ -26,6 +26,7 @@ import { issueOwnerOf, ownerFromParam } from "@/domain/engine/owner-focus";
 import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAUSES, type IssueRootCause } from "@/domain/types";
 import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
+import { StackTable } from "@/components/gov/StackTable";
 
 export const Route = createFileRoute("/dq-issues")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true; issue?: string } => ({
@@ -119,7 +120,7 @@ function DqIssues() {
               hint={m.cdes.length > 0 ? "Pick the critical data element it affects." : "Issues are linked to a critical data element, so add one before logging."} />
           ) : (
           <Card><CardContent className="overflow-x-auto p-0">
-            <Table>
+            <StackTable>
               <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Issue</TableHead><TableHead>CDE</TableHead><TableHead>Report</TableHead><TableHead>Severity</TableHead><TableHead>Stage</TableHead><TableHead>Owner</TableHead><TableHead>SLA</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
                 {issues.map((i) => {
@@ -140,7 +141,7 @@ function DqIssues() {
                   );
                 })}
               </TableBody>
-            </Table>
+            </StackTable>
           </CardContent></Card>
           )}
         </TabsContent>

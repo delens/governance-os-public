@@ -41,6 +41,17 @@ describe("Start here, simplified", () => {
     expect(screen.getByRole("button", { name: "Load the demo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Load a fully completed example" })).toBeTruthy();
   });
+  it("the demo offers three equal ways in, with the open one marked", () => {
+    useGov.getState().resetDemo();
+    show();
+    const tiles = screen.getByTestId("start-choices").querySelectorAll("li");
+    expect(tiles.length).toBe(3);
+    expect(tiles[0]!.textContent).toContain("Open now");
+    expect(screen.getByRole("button", { name: "Load a fully completed example" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start an empty model" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Take the 3-minute check" }).getAttribute("href")).toBe("/try");
+    expect(screen.queryByRole("button", { name: "Switch model" })).toBeNull();
+  });
   it("the demo shows three numbers and keeps the checklist behind a toggle", () => {
     useGov.getState().resetDemo();
     show();

@@ -60,7 +60,8 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
   const [switching, setSwitching] = useState(false);
   const m = useModel();
   const showNames = editingNames || (own && !m.orgName);
-  const target = own ? "demo" : "own";
+  // The finished example is loaded as your own copy, so it counts as "your company" once open.
+  const current: Choice = own ? "own" : "demo";
 
   return (
     <>
@@ -71,24 +72,13 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
             Working on <span className="font-semibold">{companyLabel(m)}</span>
             <span className="text-muted-foreground"> · {own ? "your own model" : "demo company, made up and pre-filled with typical gaps"} · {officeLabel(m)}</span>
           </span>
-          {compact ? (
-            <span className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:shrink-0">
-              <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" aria-expanded={switching} onClick={() => setSwitching((v) => !v)}>Switch model</Button>
-              {switching && (
-                <>
-                  <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
-                  <Button size="sm" variant="ghost" className="h-10 text-xs sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
-                </>
-              )}
-            </span>
-          ) : (
-            <span className="col-span-2 grid grid-cols-2 items-center gap-2 border-t pt-2 sm:col-span-1 sm:flex sm:shrink-0 sm:border-0 sm:pt-0">
-              <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>
-              <Button size="sm" variant="outline" className="h-10 text-xs sm:h-8" onClick={() => setPending(target)}>{own ? "Load the demo" : "Start an empty model"}</Button>
-              <Button size="sm" variant="ghost" className="col-span-2 h-10 text-xs sm:col-span-1 sm:h-8" title="Nordvik Components: a model with every section filled in, to see what finished looks like" onClick={() => setPending("example")}>Load a fully completed example</Button>
-            </span>
-          )}
+          <span className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:shrink-0">
+            {compact
+              ? <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" aria-expanded={switching} onClick={() => setSwitching((v) => !v)}>Switch model</Button>
+              : <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => setEditingNames((v) => !v)}>{showNames && !(own && !m.orgName) ? "Done" : "Edit names"}</Button>}
+          </span>
         </div>
+        {(!compact || switching) && <StartChoices current={current} onPick={setPending} />}
         {showNames && <CompanyDetails />}
       </div>
       <AlertDialog open={pending !== null} onOpenChange={(v) => { if (!v) setPending(null); }}>
@@ -113,6 +103,39 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+type Choice = "demo" | "example" | "own";
+
+/**
+ * The three ways in, side by side and equal: the messy demo, the finished example, and your own company
+ * (the 3-minute check, or an empty model). The one open now is marked instead of offered again.
+ */
+export function StartChoices({ current, onPick }: { current: Choice; onPick: (c: Choice) => void }) {
+  const tile = "flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm sm:flex-col sm:flex-nowrap sm:items-stretch sm:justify-start sm:p-3";
+  const here = <span className="inline-flex h-8 items-center gap-1 text-xs font-medium text-success"><Check className="h-3.5 w-3.5" />Open now</span>;
+  return (
+    <ul aria-label="Three ways to start" data-testid="start-choices" className="grid gap-2 sm:grid-cols-3">
+      <li className={cn(tile, current === "demo" && "border-primary/40")}>
+        <span className="flex items-center gap-2 font-semibold"><FlaskConical className="h-4 w-4 text-primary" />Messy demo</span>
+        <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Halvard Group, a made-up manufacturer with the gaps most companies have. Find and fix them.</span>
+        {current === "demo" ? here : <Button size="sm" variant="outline" className="h-10 self-start text-xs sm:h-8" onClick={() => onPick("demo")}>Load the demo</Button>}
+      </li>
+      <li className={cn(tile, current === "example" && "border-primary/40")}>
+        <span className="flex items-center gap-2 font-semibold"><Check className="h-4 w-4 text-primary" />Finished example</span>
+        <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Nordvik Components with every section filled in, to see what done looks like.</span>
+        {current === "example" ? here : <Button size="sm" variant="outline" className="h-10 self-start text-xs sm:h-8" onClick={() => onPick("example")}>Load a fully completed example</Button>}
+      </li>
+      <li className={cn(tile, current === "own" && "border-primary/40")}>
+        <span className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" />Your company</span>
+        <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Answer the 3-minute check for a starting plan, or start from an empty model.</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline" className="h-10 text-xs sm:h-8"><Link to="/try">Take the 3-minute check</Link></Button>
+          {current === "own" ? here : <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" onClick={() => onPick("own")}>Start an empty model</Button>}
+        </span>
+      </li>
+    </ul>
   );
 }
 

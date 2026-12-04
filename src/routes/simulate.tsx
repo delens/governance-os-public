@@ -7,13 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useGov, useIsOwn, useModel } from "@/store/model";
 import { SCENARIOS } from "@/domain/scenarios";
 import { comparisonBaseline, defaultChoices, outcomeLabel, outcomeVariant, simulate } from "@/domain/engine/simulation";
 import type { RiskLevel, SimEventKind, SimulationRun } from "@/domain/types";
 import { toast } from "sonner";
+import { StackTable } from "@/components/gov/StackTable";
 
 export const Route = createFileRoute("/simulate")({
   head: () => ({ meta: [
@@ -206,7 +207,7 @@ function Simulate() {
         <CardContent className="overflow-x-auto">
           {m.runs.length === 0 ? <EmptyState title="See where your model breaks" body="Pick a scenario and run it. Your results will appear here."
             action={<Button variant="outline" onClick={() => { scenariosRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); scenariosRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }); }}><PlayCircle className="h-4 w-4" />Pick a scenario</Button>} /> : (
-            <Table>
+            <StackTable>
               <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Scenario</TableHead><TableHead>Model</TableHead><TableHead>Decisions</TableHead><TableHead>Time</TableHead><TableHead>Risk</TableHead><TableHead>Outcome</TableHead><TableHead className="text-right">Score</TableHead></TableRow></TableHeader>
               <TableBody>
                 {[...m.runs].reverse().slice(0, 25).map((r) => {
@@ -226,7 +227,7 @@ function Simulate() {
                   );
                 })}
               </TableBody>
-            </Table>
+            </StackTable>
           )}
         </CardContent>
       </Card>

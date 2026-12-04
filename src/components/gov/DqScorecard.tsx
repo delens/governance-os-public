@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
 import { dqExposure, exposureTrend, formatEur, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
+import { StackTable } from "@/components/gov/StackTable";
 
 /** Data quality scorecard: pass rate by dimension against threshold, breaches and issue trend. */
 export function DqScorecard({ m }: { m: ModelState }) {
@@ -65,7 +66,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
       <Card>
         <CardHeader className="pb-1"><CardTitle>Scorecard by dimension</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          <Table><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">CDEs below minimum</TableHead></TableRow></TableHeader>
+          <StackTable><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">CDEs below minimum</TableHead></TableRow></TableHeader>
             <TableBody>{dims.map((d) => (
               <TableRow key={d.dimension}>
                 <TableCell className="font-medium">{d.dimension}</TableCell>
@@ -74,7 +75,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
                 <TableCell className="text-right font-mono text-muted-foreground">{d.threshold}%</TableCell>
                 <TableCell className={cn("text-right font-mono", d.breaches > 0 && "text-destructive")}>{d.breaches}</TableCell>
               </TableRow>
-            ))}</TableBody></Table>
+            ))}</TableBody></StackTable>
         </CardContent>
       </Card>
     </div>

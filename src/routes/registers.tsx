@@ -671,24 +671,24 @@ function DocumentHistory({ m, d }: { m: ModelState; d: DocumentRecord }) {
 
 type RegisterTab = (typeof TABS)[number];
 
-/** The registers in three plain groups, so nine tabs read as a short choice rather than a wall of labels. */
+/** The registers in three groups of three: the data you share, privacy and records, and the proof you can show. */
 function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab; name: string; n?: number }[] }[] {
   return [
     { label: "Shared data", tabs: [
       { id: "master", name: "Master data", n: masterEntities(m).length },
       { id: "reference", name: "Code lists", n: codeLists(m).length },
+      { id: "contracts", name: "Data contracts", n: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length },
     ] },
     { label: "Privacy and records", tabs: [
       { id: "processing", name: "Processing records", n: processingActivities(m).length },
       { id: "retention", name: "Retention", n: retentionRules(m).length },
       { id: "documents", name: "Documents", n: documents(m).length },
     ] },
-    { label: "Delivery", tabs: [
-      { id: "reports", name: "Reports", n: reportAssets(m).length },
-      { id: "contracts", name: "Data contracts", n: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length },
+    { label: "Proof", tabs: [
+      { id: "reports", name: "Certified reports", n: reportAssets(m).length },
       { id: "traceability", name: "Traceability", n: traceChains(m).length },
+      { id: "changes", name: "Change log" },
     ] },
-    { label: "History", tabs: [{ id: "changes", name: "Change log" }] },
   ];
 }
 

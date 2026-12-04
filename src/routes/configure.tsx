@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
@@ -30,6 +30,7 @@ import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types
 import { CONTROL_FREQUENCIES } from "@/domain/types";
 import { ownershipFindings } from "@/domain/engine/dq";
 import { newId } from "@/domain/engine/ids";
+import { StackTable } from "@/components/gov/StackTable";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
@@ -231,7 +232,7 @@ function ControlsTab({ q }: { q?: string | undefined }) {
         ) : (
         <>
         <ListSearch f={f} noun="controls" />
-        <Table className="min-w-[900px]">
+        <StackTable className="sm:min-w-[900px]">
           <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {f.paged.shown.map((c) => (
@@ -259,7 +260,7 @@ function ControlsTab({ q }: { q?: string | undefined }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </StackTable>
         <ListMore f={f} noun="controls" />
         </>
         )}
@@ -309,7 +310,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle>KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
         <ListSearch f={f} noun="measures" />
-        <Table className="min-w-[900px]">
+        <StackTable className="sm:min-w-[900px]">
           <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {f.paged.shown.map((k) => (
@@ -328,7 +329,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </StackTable>
         <ListMore f={f} noun="measures" />
         {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <h3 className="text-sm font-medium">Measures without a mission</h3>

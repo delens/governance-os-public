@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
@@ -20,6 +20,7 @@ import {
   BAND_LABEL, RULE_SPLIT_TEXT, bandLabel, deleteDqRule, newBusinessRule, newTechnicalRule, bandStatus, bandSummary, bandsInOrder, businessRules, cdesWithoutRule, linkBands, rollup, ruleBands,
   ruleCoveragePct, ruleSplitFindings, technicalRules, toleranceFindings, type BandStatus,
 } from "@/domain/engine/dq";
+import { StackTable } from "@/components/gov/StackTable";
 
 const clampPct = (v: string) => Math.min(100, Math.max(0, Number(v) || 0));
 const worst = (xs: BandStatus[]): BandStatus => (xs.includes("red") ? "red" : xs.includes("amber") ? "amber" : "green");
@@ -154,7 +155,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
               <EmptyState title="No quality rules yet" body="A business rule says what good data means, such as 'every customer has a country'. Link it to critical data elements and agree a target, an acceptable level and a minimum."
                 action={<Button onClick={() => edit((x) => { x.dqRules.push(newBusinessRule(x)); })}><Plus className="h-4 w-4" />Add a business rule</Button>} />
             ) : (
-              <Table className="min-w-[980px]">
+              <StackTable className="sm:min-w-[980px]">
                 <TableHeader><TableRow>
                   <TableHead /><TableHead className="w-[30%] min-w-64">Business rule · dimension · business owner</TableHead>
                   <TableHead><span className="whitespace-nowrap">Target · Acceptable · Minimum %</span></TableHead><TableHead>Result</TableHead><TableHead className="min-w-80">Linked CDEs · their levels %</TableHead><TableHead />
@@ -227,13 +228,13 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                     );
                   })}
                 </TableBody>
-              </Table>
+              </StackTable>
             )
           ) : tech.length === 0 ? (
             <EmptyState title="No technical rules yet" body="A technical rule is the check that runs in a system, for example 'sales_order.currency_code IN the currency list'. Add one for each place a business rule is enforced; its result rolls up into the business rule."
               action={biz.length ? <Button onClick={() => edit((x) => { x.dqRules.push(newTechnicalRule(x)); })}><Plus className="h-4 w-4" />Add a technical rule</Button> : undefined} />
           ) : (
-            <Table className="min-w-[980px]">
+            <StackTable className="sm:min-w-[980px]">
               <TableHeader><TableRow>
                 <TableHead /><TableHead className="min-w-56">Technical rule · implements</TableHead><TableHead className="min-w-48">System · technical owner</TableHead>
                 <TableHead className="w-[38%] min-w-72">Field · expression</TableHead><TableHead>Pass %</TableHead><TableHead />
@@ -277,7 +278,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                   );
                 })}
               </TableBody>
-            </Table>
+            </StackTable>
           )}
           <p className="mt-3 text-[11px] text-muted-foreground">
             Bands default to a 99% target, 97.5% acceptable and 95% minimum; change them per rule or per CDE. Following ISO 8000-8, each measure states its scale and how it is calculated, and the levels are agreed with the business owner.

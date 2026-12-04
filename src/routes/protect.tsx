@@ -1,24 +1,25 @@
 import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
-import { Plus, Scale, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Plus, Scale } from "lucide-react";
 import { PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { BiasPanel } from "@/components/gov/BiasPanel";
 import { ETHICS_STATUSES, type EthicsReview, type EthicsStatus, ETHICS_HARMS, type EthicsHarm } from "@/domain/practice";
 import { defaultRoleIds, roleLabel } from "@/domain/engine/helpers";
 import { biasScreen } from "@/domain/engine/dq";
 import { newId } from "@/domain/engine/ids";
+import { StackTable } from "@/components/gov/StackTable";
+import { SectionHeader, StatusBadge } from "@/components/gov/section";
+import { EmptyState } from "@/components/gov/help";
 
 export const Route = createFileRoute("/protect")({
   head: () => ({ meta: [
@@ -30,35 +31,6 @@ export const Route = createFileRoute("/protect")({
   component: ProtectPage,
 });
 
-function SectionHeader({ icon: Icon, title, desc, action }: { icon: LucideIcon; title: string; desc: string; action?: ReactNode }) {
-  return (
-    <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 border-b pb-3">
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-md bg-accent p-1.5 text-accent-foreground"><Icon className="h-4 w-4" /></div>
-        <div><CardTitle className="text-base">{title}</CardTitle><CardDescription className="mt-0.5 text-xs">{desc}</CardDescription></div>
-      </div>
-      {action && <div className="shrink-0 print:hidden">{action}</div>}
-    </CardHeader>
-  );
-}
-
-function EmptyState({ icon: Icon, title, hint, action }: { icon: LucideIcon; title: string; hint: string; action: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center rounded-lg border border-dashed px-6 py-10 text-center">
-      <Icon className="h-6 w-6 text-muted-foreground" />
-      <p className="mt-2 text-sm font-medium">{title}</p>
-      <p className="mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p>
-      <div className="mt-4 print:hidden">{action}</div>
-    </div>
-  );
-}
-
-const STATUS_TONE: Record<string, string> = {
-  Draft: "bg-muted text-muted-foreground",
-  "In review": "bg-warning/25 text-warning-foreground border-warning/40",
-  Approved: "bg-success/15 text-success border-success/30",
-  Rejected: "bg-destructive/15 text-destructive border-destructive/30",
-};
 
 function ProtectPage() {
   const m = useModel();
@@ -88,8 +60,8 @@ function EthicsRegister() {
       <SectionHeader icon={Scale} title="Ethics review register" desc="Significant uses of data, the risks to people or partners, and the decision taken."
         action={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />New review</Button>} />
       <CardContent className="pt-4">
-        {(m.ethicsReviews ?? []).length === 0 ? <EmptyState icon={Scale} title="No ethics reviews yet" hint="Log a significant data use, for example supplier performance scoring or customer churn models, so it is examined before rollout." action={<Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Log the first review</Button>} /> : (
-          <Table><TableHeader><TableRow><TableHead>Use</TableHead><TableHead>Purpose</TableHead><TableHead>Risks</TableHead><TableHead>Owner</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+        {(m.ethicsReviews ?? []).length === 0 ? <EmptyState icon={Scale} title="No ethics reviews yet" body="Log a significant data use, for example supplier performance scoring or customer churn models, so it is examined before rollout." action={<Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Log the first review</Button>} /> : (
+          <StackTable><TableHeader><TableRow><TableHead>Use</TableHead><TableHead>Purpose</TableHead><TableHead>Risks</TableHead><TableHead>Owner</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>{m.ethicsReviews.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.title}</TableCell>
@@ -97,14 +69,14 @@ function EthicsRegister() {
                 <TableCell className="max-w-xs text-xs text-muted-foreground">{r.risks}</TableCell>
                 <TableCell className="text-xs">{roleLabel(m, r.ownerRoleId)}</TableCell>
                 <TableCell>
-                  <Badge variant="outline" className={cn("hidden text-[10px] print:inline-flex", STATUS_TONE[r.status])}>{r.status}</Badge>
+                  <StatusBadge s={r.status} />
                   <Select value={r.status} onValueChange={(v) => edit((x) => { const y = x.ethicsReviews.find((z) => z.id === r.id)!; y.status = v as EthicsStatus; y.updated = new Date().toISOString().slice(0, 10); })}>
                     <SelectTrigger className="h-8 w-28 text-xs print:hidden" aria-label={`Status of ${r.title}`}><SelectValue /></SelectTrigger>
                     <SelectContent>{ETHICS_STATUSES.map((st) => <SelectItem key={st} value={st}>{st}</SelectItem>)}</SelectContent>
                   </Select>
                 </TableCell>
               </TableRow>
-            ))}</TableBody></Table>
+            ))}</TableBody></StackTable>
         )}
       </CardContent>
       <NewEthics open={open} onClose={() => setOpen(false)} />
