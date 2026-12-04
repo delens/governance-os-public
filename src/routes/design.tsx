@@ -124,7 +124,12 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const unownedCount = m.cdes.filter(isUnowned).length;
   const cdeRows = m.cdes.filter((c) => matchesQuery(cdeQ, c.name, c.domain, c.regulatoryReports.join(" ")) && (!noOwnerOnly || isUnowned(c)));
   const cdePaged = usePaged(cdeRows, `${cdeQ}|${noOwnerOnly}`);
-  useEffect(() => { if (qUrl) document.getElementById("cde-ownership")?.scrollIntoView({ block: "start" }); }, [qUrl]);
+  // Arriving from Quick search: wait for the router to finish its own scroll reset, then show the filtered table.
+  useEffect(() => {
+    if (!qUrl) return;
+    const t = window.setTimeout(() => document.getElementById("cde-ownership")?.scrollIntoView({ block: "start" }), 120);
+    return () => window.clearTimeout(t);
+  }, [qUrl]);
   const edit = useGov((s) => s.edit);
   const roots = m.bodies.filter((b) => !b.parentId || !m.bodies.some((x) => x.id === b.parentId));
   const vacant = m.roles.filter((r) => isVacant(r)).length;

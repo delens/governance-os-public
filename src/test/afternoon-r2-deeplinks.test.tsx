@@ -73,12 +73,12 @@ describe("Design search boxes", () => {
     fireEvent.click(within(screen.getByTestId("cde-no-match")).getByText("Clear the search"));
     await waitFor(() => expect((box as HTMLInputElement).value).toBe(""));
   });
-  it("starts filtered when the address carries ?q= and scrolls to the table", () => {
+  it("starts filtered when the address carries ?q= and scrolls to the table", async () => {
     const c = useGov.getState().model.cdes[0]!;
     page.search = { tab: "model", q: c.name };
     show(DesignRoute);
     expect((screen.getByLabelText("Search data elements") as HTMLInputElement).value).toBe(c.name);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
   });
   it("the without-an-owner switch keeps only unowned elements", async () => {
     useGov.getState().edit((m) => { m.cdes[0]!.ownerRoleId = null; });
