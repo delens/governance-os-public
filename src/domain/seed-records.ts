@@ -14,9 +14,9 @@ export function seedDocuments(): DocumentRecord[] {
     D("doc-dq-std", "Data quality standard", "standard", "1.3", "r-dq-lead", "r-hodg", "approved", day(-445), day(-80), "Dimensions, target and acceptable levels, issue severities and closure times."),
     D("doc-class-std", "Data classification and handling standard", "standard", "1.0", "r-hodg", "r-cdo", "in-review", "", "", "Public, internal, confidential and personal data, and how each may be stored and shared."),
     D("doc-retention-std", "Retention and disposal standard", "standard", "1.1", "r-records", "r-cdo", "approved", day(-275), day(90), "How long each class of record is kept, the clock that starts it, and how disposal is evidenced."),
-    D("doc-mdm-proc", "Master data change procedure", "procedure", "1.2", "r-sc-owner", "r-hodg", "approved", day(-200), day(165), "How a new supplier or material is requested, checked for duplicates and approved."),
-    D("doc-issue-proc", "Data issue management procedure", "procedure", "2.0", "r-dq-lead", "r-dq-lead", "approved", day(-150), day(215), "Logging, triage, root cause, fix and closure of data issues."),
-    D("doc-ai-guide", "AI acceptable use guideline", "guideline", "1.0", "r-ai-lead", "r-cdo", "approved", day(-185), "", "Which company data may go into which AI tools, and when a human must check the output."),
+    D("doc-mdm-proc", "Master data change procedure", "procedure", "1.2", "r-ops-owner", "r-hodg", "approved", day(-200), day(165), "How a new supplier or material is requested, checked for duplicates and approved."),
+    D("doc-issue-proc", "Data issue management procedure", "procedure", "2.0", "r-dq-lead", "r-hodg", "approved", day(-150), day(215), "Logging, triage, root cause, fix and closure of data issues."),
+    D("doc-ai-guide", "AI acceptable use guideline", "guideline", "1.0", "r-ai-lead", "r-cdo", "approved", day(-185), day(180), "Which company data may go into which AI tools, and when a human must check the output."),
     D("doc-ropa", "Records of processing (GDPR Art. 30) export", "record", "2026-Q3", "r-records", "r-cdo", "approved", day(-9), day(170), "The register of processing activities as signed off for the period."),
   ];
 }

@@ -232,5 +232,5 @@ export const FIRST_RUN_SLIDES: { title: string; body: string }[] = [
   { title: "What this app is for", body: VALUE_LINE },
   { title: "Find your way", body: "Each page has one or two lines on what it is for. Learn more is optional. Dotted words show a definition on hover." },
   { title: "Using AI with company data", body: "AI data rules lists each source people might feed into an AI tool, with a checked decision, an owner and a short EU AI Act primer." },
-  { title: "Your own company, later", body: "Assess your own company is optional and takes three short situations. Start my own gives you an empty model. You can switch from Start here." },
+  { title: "Your own company, later", body: "Assess your own company is optional and takes three short situations. “Start an empty model” gives you a blank one. You can switch from Start here." },
 ];

@@ -79,3 +79,55 @@ export function traceabilityWeaknesses(m: ModelState): Omit<Weakness, "id">[] {
   }
   return out;
 }
+
+export interface RecallCall {
+  step: number;
+  systemId: string;
+  system: string;
+  layer: string;
+  /** Who runs the system (custodian role and person). */
+  custodian: string;
+  /** Who answers for the data (the element's owner). */
+  owner: string;
+  question: string;
+  /** Why this call is harder than it should be, if it is. */
+  risk: string;
+}
+
+const who = (m: ModelState, roleId: string | null | undefined): string => {
+  if (!roleId) return "Nobody named";
+  const r = m.roles.find((x) => x.id === roleId);
+  if (!r) return roleId;
+  return r.holder ? `${r.name} (${r.holder})` : `${r.name} (vacant)`;
+};
+
+/**
+ * A recall drill: for one lot and a date, the systems to query in chain order, who to call for each and what to
+ * ask. Manual, unchecked hops and the point where the chain stops are flagged, because that is where a real recall
+ * loses lots.
+ */
+export function recallCallList(m: ModelState, cdeId: string, lot: string, since: string): RecallCall[] {
+  const chain = traceChain(m, cdeId);
+  const cde = m.cdes.find((c) => c.id === cdeId);
+  const order: string[] = [];
+  for (const p of chain.paths) for (const id of [p[0]!.flow.from, ...p.map((h) => h.flow.to)]) if (!order.includes(id)) order.push(id);
+  const lotText = lot.trim() || "the affected lot";
+  const sinceText = since ? ` since ${since}` : "";
+  const brokenAt = new Set(chain.breaks.map((b) => b.systemId));
+  return order.map((id, i) => {
+    const s = (m.systems ?? []).find((x) => x.id === id);
+    const into = chain.manualHops.filter((h) => h.flow.to === id);
+    const risks = [
+      ...into.map((h) => `arrives by hand from ${h.from?.name ?? h.flow.from} and nobody reconciles it: check the paper or spreadsheet trail`),
+      ...(brokenAt.has(id) ? [chain.breaks.find((b) => b.systemId === id)!.kind === "end" ? "the documented chain stops here: shipments and customers must be found another way" : "not a source system: ask where the number comes from"] : []),
+      ...(s && !s.custodianRoleId ? ["no custodian named for this system"] : []),
+    ];
+    const layer = s?.layer ?? "";
+    const question = i === 0
+      ? `Which ${cde?.name ?? "records"} for ${lotText}${sinceText} came in, and from which supplier or line?`
+      : layer === "Consumption"
+        ? `Where did ${lotText}${sinceText} go: which shipments, customers or reports?`
+        : `Which records for ${lotText}${sinceText} passed through, and what did they become (split, merged, relabelled)?`;
+    return { step: i + 1, systemId: id, system: s?.name ?? id, layer, custodian: who(m, s?.custodianRoleId), owner: who(m, cde?.ownerRoleId), question, risk: risks.join("; ") };
+  });
+}
