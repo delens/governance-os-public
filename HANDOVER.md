@@ -120,7 +120,7 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-### 4 December, 19:50 CET: second UX pass and a simpler Start here (671 tests)
+### 4 December, 19:40 CET: second UX pass and a simpler Start here (671 tests)
 1. **Start here**: three headline numbers (model health, critical data with an owner, open data issues) instead of five; maturity and last stress-test sit in the full dashboard. The three phases are one strip; the six-step checklist is behind "Show the checklist (n of 6 done)"; "Take the tour" stays beside it. A brand-new own model shows only its names, one next step, the three-step strip and the spreadsheet link; "Switch model" holds "Load the demo" and the completed example.
 2. **Menu**: the Plan group is folded by default, like Use & adoption and Help. The group holding the current page opens by itself.
 3. **Phone**: Roles, data element ownership, decision rights and the glossary list become one card per row; on the Operating model page and Review, long sections start folded behind one line (they open by themselves when you arrive through a filter or a link to them); Review shows three findings per severity first and its category chips scroll in one line; finding rows keep their buttons on a line of their own.
