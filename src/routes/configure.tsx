@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { CommitInput, MissionSelect, OverflowMenu, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
@@ -18,6 +18,9 @@ import { EmptyState } from "@/components/gov/help";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
 import { DqRulesTab } from "@/components/gov/DqRules";
 import { urlQuery } from "@/lib/url-query";
+import { useFilteredList } from "@/lib/filtered-list";
+import { ListMore, ListSearch } from "@/components/gov/ListControls";
+import { matchesQuery } from "@/domain/engine/search";
 import { NewKpiDialog, NewWorkflowDialog } from "@/components/gov/Creators";
 import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
@@ -57,10 +60,10 @@ function Configure() {
           <TabsTrigger value="controls">Controls</TabsTrigger>
           <TabsTrigger value="kpis">KPIs</TabsTrigger>
         </TabsList>
-        <TabsContent value="workflows"><WorkflowsTab /></TabsContent>
+        <TabsContent value="workflows"><WorkflowsTab q={q} /></TabsContent>
         <TabsContent value="rules"><DqRulesTab q={q} /></TabsContent>
-        <TabsContent value="controls"><ControlsTab /></TabsContent>
-        <TabsContent value="kpis"><KpisTab /></TabsContent>
+        <TabsContent value="controls"><ControlsTab q={q} /></TabsContent>
+        <TabsContent value="kpis"><KpisTab q={q} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -68,10 +71,13 @@ function Configure() {
 
 /* ---------- Workflows ---------- */
 
-function WorkflowsTab() {
+function WorkflowsTab({ q }: { q?: string | undefined }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
-  const [sel, setSel] = useState(m.workflows[0]?.id ?? "");
+  const fromQuery = () => (q ? m.workflows.find((w) => matchesQuery(q, w.name))?.id : undefined);
+  const [sel, setSel] = useState(fromQuery() ?? m.workflows[0]?.id ?? "");
+  // Arriving from Quick search with a workflow's name: select that workflow.
+  useEffect(() => { const id = fromQuery(); if (id) setSel(id); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const wf = m.workflows.find((w) => w.id === sel) ?? m.workflows[0];
   const [creating, setCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -204,9 +210,10 @@ function newControl(x: ModelState) {
   x.controls.push({ id: `c-${Date.now()}`, name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: proc, ...(proc ? {} : { missionId: "decide" }) });
 }
 
-function ControlsTab() {
+function ControlsTab({ q }: { q?: string | undefined }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
+  const f = useFilteredList(m.controls, (c) => [c.name, c.type], q, 50);
   const upd = (id: string, fn: (c: Control) => void) => edit((x) => { const t = x.controls.find((c) => c.id === id); if (t) fn(t); });
   const unlinked = m.controls.filter((c) => !missionForControl(c));
   return (
@@ -221,10 +228,12 @@ function ControlsTab() {
           <EmptyState title="No controls yet" body="A control is a routine check that stops or catches a problem, such as a monthly review that every critical data element still has an owner."
             action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add a control</Button>} />
         ) : (
+        <>
+        <ListSearch f={f} noun="controls" />
         <Table className="min-w-[900px]">
           <TableHeader><TableRow><TableHead>Control</TableHead><TableHead>Type</TableHead><TableHead>Frequency</TableHead><TableHead className="w-56">Owner</TableHead><TableHead>Process</TableHead><TableHead>Mission</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
-            {m.controls.map((c) => (
+            {f.paged.shown.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="min-w-52"><CommitInput value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></TableCell>
                 <TableCell>
@@ -250,6 +259,8 @@ function ControlsTab() {
             ))}
           </TableBody>
         </Table>
+        <ListMore f={f} noun="controls" />
+        </>
         )}
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
           <Badge variant="outline">{m.controls.filter((c) => c.type === "preventive").length} preventive</Badge>
@@ -279,10 +290,11 @@ function ControlsTab() {
 
 /* ---------- KPIs ---------- */
 
-function KpisTab() {
+function KpisTab({ q }: { q?: string | undefined }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [adding, setAdding] = useState(false);
+  const f = useFilteredList(m.kpis, (k) => [k.name], q, 50);
   const unlinked = m.kpis.filter((k) => !missionForKpi(k));
   if (m.kpis.length === 0) return (
     <>
@@ -295,10 +307,11 @@ function KpisTab() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle className="text-sm">KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
+        <ListSearch f={f} noun="measures" />
         <Table className="min-w-[900px]">
           <TableHeader><TableRow><TableHead /><TableHead>KPI</TableHead><TableHead>Mission</TableHead><TableHead>Formula</TableHead><TableHead>Current</TableHead><TableHead>Target</TableHead><TableHead>Trend</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
-            {m.kpis.map((k) => (
+            {f.paged.shown.map((k) => (
               <TableRow key={k.id}>
                 <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
                 <TableCell><CommitInput className="min-w-40 font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></TableCell>
@@ -315,6 +328,7 @@ function KpisTab() {
             ))}
           </TableBody>
         </Table>
+        <ListMore f={f} noun="measures" />
         {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <h3 className="text-sm font-medium">Measures without a mission</h3>
           <p className="text-xs text-muted-foreground">Pick a mission for each measure so it appears in Mission coverage.</p>

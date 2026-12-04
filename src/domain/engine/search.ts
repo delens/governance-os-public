@@ -68,6 +68,13 @@ export function searchModel(m: ModelState, query: string, perGroup = 6): SearchG
   reg("Certified reports", "reports", m.reports ?? [], (x: { name: string }) => x.name);
   reg("Documents", "documents", m.documents ?? [], (x: { title: string }) => x.title);
   add("Data quality rules", m.dqRules.filter((r) => all(r.name)).map((r) => ({ id: r.id, title: r.name, where: `Controls & KPIs, quality rules · ${r.kind === "technical" ? "technical" : "business"}`, to: "/configure", search: { tab: "rules", q: r.name } })));
+  const cfg = (label: string, tab: string, rows: readonly { id: string; name: string }[]) =>
+    add(label, rows.filter((x) => all(x.name)).map((x) => ({ id: x.id, title: x.name, where: `Controls & KPIs, ${label.toLowerCase()}`, to: "/configure", search: { tab, q: x.name } })));
+  cfg("Workflows", "workflows", m.workflows);
+  cfg("Controls", "controls", m.controls);
+  cfg("KPIs", "kpis", m.kpis);
+  const sysName = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  add("Data flows and contracts", m.flows.filter((f) => all(sysName(f.from), sysName(f.to))).map((f) => ({ id: f.id, title: `${sysName(f.from)} → ${sysName(f.to)}`, where: `Registers, data contracts${f.contract && f.contract.status !== "none" ? "" : " (no contract yet)"}`, to: "/registers", search: { tab: "contracts", q: `${sysName(f.from)} ${sysName(f.to)}` } })));
   add("AI data rules", m.aiRules.filter((r) => all(r.source)).map((r) => ({ id: r.id, title: r.source, where: "AI data rules", to: "/ai-rules", search: { rule: r.id } })));
   return groups;
 }

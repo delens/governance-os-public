@@ -13,6 +13,7 @@ import { fileSlug } from "@/domain/engine/helpers";
 import type { ModelState } from "@/domain/types";
 import { toast } from "sonner";
 import { recordBackup } from "@/lib/backup";
+import { CompareCard } from "@/components/gov/CompareCard";
 
 export const Route = createFileRoute("/export")({
   head: () => ({ meta: [
@@ -100,6 +101,7 @@ function ExportPage() {
           <CardContent><pre className="h-40 overflow-auto rounded bg-muted p-2 font-mono text-[10px] leading-tight">{json.slice(0, 3000)}{json.length > 3000 && "\n…"}</pre></CardContent>
         </Card>
       </div>
+      <CompareCard />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm">Platform mapping</CardTitle>

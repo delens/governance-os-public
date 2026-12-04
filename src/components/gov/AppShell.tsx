@@ -152,6 +152,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
           {canExport && <DropdownMenuItem onClick={() => saveModelFile(model)}>Save to file</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem onClick={() => setOpenFile(true)}>Open from file…</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem asChild><Link to="/import">Import from a spreadsheet…</Link></DropdownMenuItem>}
+          <DropdownMenuItem asChild><Link to="/export" hash="compare">What changed since a saved file…</Link></DropdownMenuItem>
           {plan === "demo" && !own && <DropdownMenuItem onClick={() => setResetOpen(true)}>Reset demo</DropdownMenuItem>}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild><Link to="/about">About Governance OS</Link></DropdownMenuItem>
