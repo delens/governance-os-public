@@ -120,6 +120,18 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Overnight round 3: retention, certified reports, data contracts, lineage from flows (4 December, 01:44 CET)
+1. **Registers page** (`routes/registers.tsx`, nav "Registers") gains three tabs:
+   - **Retention schedule** (`RetentionRule`): record class, basis, months, trigger, action (delete / anonymise / archive / review), systems, processing records, owner, legal hold, last evidenced disposal.
+   - **Certified reports** (`ReportAsset`): system, owner, audience (board / regulator / external / management / operational), CDEs, status and certification dates.
+   - **Data contracts** on flows (`DataFlow.contract`): status, producer and consumer owners, schema, freshness, quality rules, version, change notice.
+2. **Lineage from flows** (`engine/lineage.ts`): a CDE carried by documented flows gets 60 points when its hops reach from a Source system to a Consumption system (30 when the chain breaks) plus 40 x the share of reconciled hops. Synced on every edit and on load (`lineageSource: "flows" | "estimate"`), so every page shows the same number.
+3. **Checks** (`lifecycleWeaknesses` in `engine/registers.ts`): retention without owner, system or evidenced disposal (older than 13 months; legal hold and review rules excused), personal-data systems outside the schedule; high-stakes reports not certified, expired certificates, certified reports built on red data; one aggregate finding for critical flows without an agreed contract, and agreed contracts with missing parts.
+4. **Steering report** section 5 "Registers" and **blueprint** section 16 (open risks moved to 17) summarise all six registers (`registerSummary`, `engine/registers-doc.ts`). Export mapping adds retention, certified reports and data contracts.
+5. **AI data rules**: a hint under Owner reads the domain from the source name (e.g. "Employee records" is HR data) and suggests that domain's business owner, or says to add one under Roles (`engine/ai-owner-hint.ts`). The AI-rule to CDE link is untouched.
+6. **Speed**: the radar chart loads the charting library lazily (`components/gov/radar-chart.tsx`).
+7. Demo: six retention rules and nine reports with deliberate gaps; Nordvik example stays clean. Saved demos receive them on load; own models do not. 353 tests.
+
 ### Overnight round 2: master and reference data, processing records, live KPIs (4 December, 00:53 CET)
 1. **New page "Master & reference"** (`routes/registers.tsx`, nav group Data): three tabs. Master data entities have a system of record, an optional matching hub, consumers, owner, steward, CDEs, a match rule, a survivorship rule, and duplicates against the owner's tolerance. Code lists have a standard (ISO 4217, ISO 3166-1, UN/ECE Rec 20, Incoterms 2020 or Internal), owner, system, change process and review dates. Processing records follow GDPR Art. 30(1) and add the lawful basis (Art. 6) and the DPIA decision (Art. 35). Types: `MasterEntity`, `CodeList` and `ProcessingActivity` (optional on `ModelState`). Engine: `engine/registers.ts`. Demo data: `seed-registers.ts`.
 2. **Halvard manufacturing data**: new role "Operations Data Owner" (Lukas Weber) and five CDEs: material/SKU, BOM version, plant and work centre, batch/lot, and yield/scrap. The Head of Data Governance no longer owns business CDEs; the Operations Data Owner covers purchase order value, safety stock and contract end date while the Supply Chain owner post is vacant. Deliberate gaps:
