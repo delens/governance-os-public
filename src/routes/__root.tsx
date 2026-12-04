@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/gov/AppShell";
 import { Toaster } from "@/components/ui/sonner";
+import { noteDemoBaseline } from "@/lib/demo-freshness";
 import { useGov } from "@/store/model";
 import { AuthProvider } from "@/lib/cloud/session";
 import { isPublicPath } from "@/lib/cloud/paths";
@@ -130,7 +131,7 @@ const spaStatic = import.meta.env["GOVOS_STATIC"] === "1";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useEffect(() => { void useGov.persist.rehydrate(); }, []);
+  useEffect(() => { noteDemoBaseline(); void useGov.persist.rehydrate(); }, []);
   const path = useRouterState({ select: (r) => r.location.pathname });
   const publicPage = isPublicPath(path);
   // The prerendered shell is the public layout (mask path /). Delay AppShell until

@@ -4,7 +4,7 @@ import { kpiCurrent } from "@/domain/engine/metrics";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Calculator, FileDown, PencilLine, Printer } from "lucide-react";
-import { PageHeader, Stat } from "@/components/gov/ui";
+import { PageHeader, SevBadge, Stat } from "@/components/gov/ui";
 import { EvidenceBadge, GuideBody, GuideDisclosure, GuideMore, GuideToggle } from "@/components/gov/ItemGuide";
 import { ReviewBox, ReviewNote } from "@/components/gov/ReviewPanel";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionCoverage } from "@/domain/engine/knowledge";
 import { exposureByOwner, formatEur, hasCostEstimates } from "@/domain/engine/cost";
+import { ownerFocus } from "@/domain/engine/owner-focus";
 import { activityPct, metricCurrent, metricRag } from "@/domain/engine/practice";
 import { getRole } from "@/domain/engine/helpers";
 import { areasForMission, MISSIONS, type Mission } from "@/domain/missions";
@@ -312,22 +313,69 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
 function OwnerCost() {
   const m = useModel();
   const owners = useMemo(() => (hasCostEstimates(m) ? exposureByOwner(m) : []), [m]);
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
   if (!owners.length) return null;
   const max = owners[0]!.cost || 1;
+  const key = (id: string | null) => id ?? "none";
   return (
-    <Section title="Cost of poor data quality by owner" desc="Monthly estimates from open issues and failing rules, under the person accountable for the data." aside={<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to="/dq-issues" search={{ tab: "scorecard" }}>Quality scorecard →</Link></Button>}>
+    <Section title="Cost of poor data quality by owner" desc="Monthly estimates from open issues and failing rules, under the person accountable for the data. Pick an owner to see everything that sits with them." aside={<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to="/dq-issues" search={{ tab: "scorecard" }}>Quality scorecard →</Link></Button>}>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="owner-cost">
-        {owners.map((o) => (
-          <li key={o.ownerRoleId ?? "none"} className="rounded-md border p-3 text-xs">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
-              <span className="shrink-0 font-mono text-sm font-semibold">{formatEur(o.cost)}</span>
-            </div>
-            <div className="mt-1.5 h-1.5 rounded bg-muted"><div className={cn("h-1.5 rounded", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
-            <div className="mt-1 text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""}</div>
-          </li>
-        ))}
+        {owners.map((o) => {
+          const on = picked !== undefined && key(picked) === key(o.ownerRoleId);
+          return (
+            <li key={key(o.ownerRoleId)}>
+              <button type="button" aria-expanded={on} aria-controls="owner-focus" onClick={() => setPicked(on ? undefined : o.ownerRoleId)}
+                className={cn("w-full rounded-md border p-3 text-left text-xs transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5")}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
+                  <span className="shrink-0 font-mono text-sm font-semibold">{formatEur(o.cost)}</span>
+                </div>
+                <div className="mt-1.5 h-1.5 rounded bg-muted"><div className={cn("h-1.5 rounded", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
+                <div className="mt-1 text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""} · <span className="text-foreground underline-offset-2 hover:underline">{on ? "Hide" : "Show"} details</span></div>
+              </button>
+            </li>
+          );
+        })}
       </ul>
+      {picked !== undefined && <OwnerFocusPanel ownerRoleId={picked} onClose={() => setPicked(undefined)} />}
     </Section>
+  );
+}
+
+function OwnerFocusPanel({ ownerRoleId, onClose }: { ownerRoleId: string | null; onClose: () => void }) {
+  const m = useModel();
+  const f = useMemo(() => ownerFocus(m, ownerRoleId), [m, ownerRoleId]);
+  const none = !ownerRoleId;
+  const List = ({ title, empty, children, more }: { title: string; empty: string; children: ReactNode[]; more?: ReactNode }) => (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-baseline justify-between gap-2"><h3 className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{title} ({children.length})</h3>{more}</div>
+      {children.length ? <ul className="space-y-1 text-xs">{children}</ul> : <p className="text-xs text-muted-foreground">{empty}</p>}
+    </div>
+  );
+  return (
+    <div id="owner-focus" data-testid="owner-focus" className="mt-3 rounded-md border border-primary/30 bg-card p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold">{none ? "Nobody answers for these" : <>{f.owner}{f.holder ? <span className="font-normal text-muted-foreground"> · {f.holder}</span> : <span className="font-normal text-destructive"> · vacant</span>}</>}</h3>
+        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={onClose}>Close</Button>
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground">{none ? "Cost, issues and data with no accountable owner. Naming one owner closes several of these at once." : `${formatEur(f.cost)} a month in open issues and failing rules, plus the data, findings and reviews that sit with this role.`}</p>
+      <div className="mt-3 grid gap-4 md:grid-cols-2">
+        <List title="Cost items" empty="No costed items.">{f.costItems.map((i) => (
+          <li key={i.kind + i.id} className="flex items-baseline justify-between gap-2"><span className="min-w-0">{i.label}</span><span className="shrink-0 font-mono">{formatEur(i.cost)}</span></li>
+        ))}</List>
+        <List title="Open issues" empty="No open issues." more={<Link to="/dq-issues" className="text-xs underline-offset-2 hover:underline">Issues →</Link>}>{f.issues.map((i) => (
+          <li key={i.id}><span className="font-mono text-muted-foreground">{i.id}</span> {i.title} <span className="text-muted-foreground">· {i.stage}</span></li>
+        ))}</List>
+        <List title={none ? "Critical data with no owner" : "Critical data they own"} empty={none ? "Every critical data element has an owner." : "None."} more={<Link to="/catalog" className="text-xs underline-offset-2 hover:underline">Catalogue →</Link>}>{f.cdes.map((c) => (
+          <li key={c.id} className={cn("inline-block rounded border px-1.5 py-0.5 mr-1", none && "border-destructive/40 text-destructive")}>{c.name}</li>
+        ))}</List>
+        <List title="Findings" empty="No open findings point here." more={<Link to="/validate" className="text-xs underline-offset-2 hover:underline">Review →</Link>}>{f.findings.map((w, i) => (
+          <li key={i} className="flex items-start gap-2"><SevBadge s={w.severity} /><span className="min-w-0">{w.title}</span></li>
+        ))}</List>
+        {!none && <List title="Their work awaiting review" empty="Nothing of theirs is waiting for a reviewer.">{f.reviews.map((r) => (
+          <li key={r.id}>{r.name} <span className="text-muted-foreground">· {r.type === "practice" ? "Practice" : "Output"}</span></li>
+        ))}</List>}
+      </div>
+    </div>
   );
 }
