@@ -132,7 +132,7 @@ describe("saved models", () => {
     const up = upgradeModel(strip(createSeed()));
     expect(up.documents).toHaveLength(8);
     expect(up.auditLog!.length).toBeGreaterThan(0);
-    expect(up.periods).toHaveLength(1);
+    expect(up.periods).toHaveLength(3);
     const own = upgradeModel({ ...strip(createSeed()), kind: "own" } as ModelState);
     expect(own.documents).toBeUndefined();
   });
