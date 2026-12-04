@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 4 December, 17:05 CET: my items by role, a copyable summary of "What changed", add rows to registers from a spreadsheet (621 tests)
+1. **My items**: the role sheet (Operating model, Roles) lists everything the role is named on (owner, steward, custodian, escalation, issues), grouped by type, each a link to the filtered record, with a list download (`roleItems` in `src/domain/engine/roles.ts`).
+2. **What changed**: "Copy a short summary" puts a plain-text note on the clipboard (headline, health/maturity/findings, one line per changed area) for a committee note or email (`diffDigest`).
+3. **Registers import** (Import page, last card): add rows to master data, code lists, reports and documents from a CSV or pasted table. The columns are those the register exports write, so an exported file imports into another model (tested field by field). Existing names are skipped; unknown owners, systems and data elements become notes (`src/domain/engine/register-import.ts`).
+
 ### 4 December, 16:35 CET: spreadsheet export of the glossary, data elements and registers; owner and status filters (607 tests)
 1. **Download spreadsheet** on the glossary, the data elements list, and each Registers list (except the change log, which already had CSV). Files are Excel-friendly (UTF-8 BOM, CRLF). Glossary and data-element columns match the import templates, so a saved file can be imported again.
 2. **Registers** lists have Owner and (where it applies) Status dropdowns next to the search: All owners, No owner, or a role; All statuses or a status.
