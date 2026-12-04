@@ -116,6 +116,8 @@ export interface DataElement {
   stewardRoleId: string | null;
   regulatoryReports: string[];
   lineageCoverage: number;
+  /** "flows" when the coverage is worked out from documented flows; otherwise a typed estimate. */
+  lineageSource?: "flows" | "estimate";
   certified: boolean;
 }
 
@@ -489,6 +491,26 @@ export interface DataFlow {
   mode: "Automated" | "Manual";
   /** A reconciliation or validation control runs on the flow. */
   controlled: boolean;
+  /** Data contract agreed between the sending and receiving side, if any. */
+  contract?: DataContract;
+}
+
+/** What the producer of a flow promises its consumer. */
+export interface DataContract {
+  status: "none" | "draft" | "agreed";
+  /** Accountable on the producing side. */
+  producerRoleId: string | null;
+  /** Accountable on the consuming side. */
+  consumerRoleId: string | null;
+  /** Where the schema is described, or a short description. */
+  schema: string;
+  /** Data is delivered within this many hours of the business event. */
+  freshnessHours: number | null;
+  /** DQ rules checked on delivery. */
+  ruleIds: string[];
+  version: string;
+  /** How a breaking change is announced, e.g. "30 days notice to the consumer owner". */
+  changeNotice: string;
 }
 
 export type ArtefactStatus = "Missing" | "Draft" | "Approved";
@@ -570,6 +592,39 @@ export interface CodeList {
   reviewDue: string;
 }
 
+/** One line of the retention schedule: how long a class of records is kept and what happens after. */
+export interface RetentionRule {
+  id: string;
+  recordClass: string;
+  /** Legal or business reason for the period, e.g. "Accounting law: 10 years". */
+  basis: string;
+  /** Kept for this many months after the trigger. */
+  months: number;
+  /** Event that starts the clock, e.g. "end of financial year". */
+  trigger: string;
+  action: "delete" | "anonymise" | "archive" | "review";
+  systemIds: string[];
+  processingActivityIds: string[];
+  ownerRoleId: string | null;
+  legalHold: boolean;
+  /** Date of the last evidenced disposal run (ISO), empty when never run. */
+  lastDisposal: string;
+}
+
+/** A report or dashboard in the certified reports register. */
+export interface ReportAsset {
+  id: string;
+  name: string;
+  systemId: string | null;
+  ownerRoleId: string | null;
+  audience: "board" | "regulator" | "external" | "management" | "operational";
+  cdeIds: string[];
+  status: "certified" | "in-review" | "not-certified";
+  /** ISO dates; empty when never certified. */
+  certifiedOn: string;
+  recertifyDue: string;
+}
+
 export type LawfulBasis = "consent" | "contract" | "legal-obligation" | "vital-interests" | "public-task" | "legitimate-interests" | "not-set";
 export const LAWFUL_BASES: { id: LawfulBasis; label: string }[] = [
   { id: "contract", label: "Contract (Art. 6(1)(b))" },
@@ -641,6 +696,10 @@ export interface ModelState {
   codeLists?: CodeList[];
   /** GDPR Article 30 records of processing activities, linked to systems. */
   processingActivities?: ProcessingActivity[];
+  /** Retention schedule: one row per class of records. */
+  retentionRules?: RetentionRule[];
+  /** Certified reports register. */
+  reports?: ReportAsset[];
   terms: GlossaryTerm[];
   systems: DataSystem[];
   flows: DataFlow[];

@@ -1,4 +1,5 @@
-import type { CodeList, DataSystem, MasterEntity, ModelState, ProcessingActivity, Weakness } from "../types";
+import type { CodeList, DataContract, DataFlow, DataSystem, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness } from "../types";
+import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
 
@@ -7,6 +8,9 @@ const DAY = 86400000;
 export const masterEntities = (m: ModelState): MasterEntity[] => m.masterEntities ?? [];
 export const codeLists = (m: ModelState): CodeList[] => m.codeLists ?? [];
 export const processingActivities = (m: ModelState): ProcessingActivity[] => m.processingActivities ?? [];
+
+export const retentionRules = (m: ModelState): RetentionRule[] => m.retentionRules ?? [];
+export const reportAssets = (m: ModelState): ReportAsset[] => m.reports ?? [];
 
 export const codeListOverdue = (c: CodeList, now = Date.now()): boolean => !!c.reviewDue && Date.parse(c.reviewDue) < now;
 export const duplicatesOverTolerance = (e: MasterEntity): boolean => e.duplicatePct > e.duplicateTolerancePct;
@@ -77,6 +81,90 @@ export function newProcessingActivity(): ProcessingActivity {
   return { id: newId("pa"), name: "New processing activity", purpose: "", lawfulBasis: "not-set", dataSubjects: "", dataCategories: "", recipients: "", transfers: "None", retention: "", security: "", systemIds: [], ownerRoleId: null, dpia: "not-assessed" };
 }
 
+const MONTH = 30.44 * DAY;
+
+/** Disposal is due at least yearly; a rule never run, or last run over 13 months ago, has no evidence. */
+export function disposalOverdue(r: RetentionRule, now = Date.now()): boolean {
+  if (r.action === "review" || r.legalHold) return false;
+  return !r.lastDisposal || now - Date.parse(r.lastDisposal) > 13 * MONTH;
+}
+
+/** Report audiences where an uncertified figure is a real exposure. */
+export const HIGH_STAKES: ReportAsset["audience"][] = ["board", "regulator", "external"];
+export const recertificationOverdue = (r: ReportAsset, now = Date.now()) => r.status === "certified" && !!r.recertifyDue && Date.parse(r.recertifyDue) < now;
+
+/** CDEs of a report whose business rule is below its minimum (red). */
+export function failingCdesOf(m: ModelState, r: ReportAsset): string[] {
+  const red = new Set(ruleBreaches(m).map((b) => b.cde.id));
+  return r.cdeIds.filter((id) => red.has(id));
+}
+
+/** Flows carrying at least one CDE that feeds a report: the ones that need a data contract. */
+export function criticalFlows(m: ModelState): DataFlow[] {
+  const crit = new Set(m.cdes.filter((c) => c.regulatoryReports.length).map((c) => c.id));
+  return (m.flows ?? []).filter((f) => f.cdeIds.some((id) => crit.has(id)));
+}
+
+export function contractGaps(c: DataContract | undefined): string[] {
+  if (!c || c.status !== "agreed") return [];
+  return [
+    !c.producerRoleId && "producer owner", !c.consumerRoleId && "consumer owner", !c.schema.trim() && "schema",
+    c.freshnessHours == null && "freshness", !c.ruleIds.length && "quality rules", !c.changeNotice.trim() && "change notice",
+  ].filter(Boolean) as string[];
+}
+
+export const emptyContract = (): DataContract => ({ status: "draft", producerRoleId: null, consumerRoleId: null, schema: "", freshnessHours: null, ruleIds: [], version: "0.1", changeNotice: "" });
+
+/** Checks on the retention schedule, the certified reports register and data contracts. */
+export function lifecycleWeaknesses(m: ModelState, now = Date.now()): Omit<Weakness, "id">[] {
+  const out: Omit<Weakness, "id">[] = [];
+  const roleName = (id: string | null) => (id ? getRole(m, id)?.name ?? id : "");
+  for (const r of retentionRules(m)) {
+    if (!owned(m, r.ownerRoleId))
+      out.push({ category: "Retention", severity: "medium", title: `Retention rule "${r.recordClass}" has no named owner`, evidence: r.ownerRoleId ? `${roleName(r.ownerRoleId)} is vacant.` : "No owner role is set.", impact: "Nobody approves disposal or a legal hold, so data is kept forever or deleted without authority.", fix: "Name the business owner of this class of records.", link: { to: "/registers", tab: "retention" } });
+    if (disposalOverdue(r, now))
+      out.push({ category: "Retention", severity: "medium", title: `No evidenced disposal for "${r.recordClass}"`, evidence: r.lastDisposal ? `Last disposal run ${r.lastDisposal.slice(0, 10)}.` : "No disposal run has been recorded.", impact: "Records past their period are still held; for personal data that breaches the storage-limitation principle (GDPR Art. 5(1)(e)).", fix: "Run the disposal, keep the evidence and record the date.", link: { to: "/registers", tab: "retention" } });
+    if (!r.systemIds.length)
+      out.push({ category: "Retention", severity: "low", title: `Retention rule "${r.recordClass}" names no system`, evidence: "The rule is not linked to where the records live.", impact: "Disposal cannot be checked or automated.", fix: "Link the systems that hold these records.", link: { to: "/registers", tab: "retention" } });
+  }
+  if (retentionRules(m).length) {
+    const covered = new Set(retentionRules(m).flatMap((r) => r.systemIds));
+    for (const s of (m.systems ?? []).filter((x) => x.personalData && !covered.has(x.id)))
+      out.push({ category: "Retention", severity: "medium", title: `"${s.name}" holds personal data but no retention rule covers it`, evidence: "No line of the retention schedule names this system.", impact: "Personal data is kept with no time limit.", fix: "Add the system to the retention rule for its records, or create one.", link: { to: "/registers", tab: "retention" } });
+  }
+  for (const r of reportAssets(m)) {
+    const stakes = HIGH_STAKES.includes(r.audience);
+    if (stakes && r.status !== "certified")
+      out.push({ category: "Certified reports", severity: r.status === "in-review" ? "medium" : "high", title: `"${r.name}" goes to a ${r.audience === "board" ? "board" : r.audience === "regulator" ? "regulator" : "external audience"} without certification`, evidence: r.status === "in-review" ? "Certification is in review." : "The report has never been certified.", impact: "Figures leave the company without anyone attesting the data behind them.", fix: "Certify the report: owner sign-off on definitions, quality results and lineage of its CDEs.", link: { to: "/registers", tab: "reports" } });
+    if (recertificationOverdue(r, now))
+      out.push({ category: "Certified reports", severity: "medium", title: `Certification of "${r.name}" has expired`, evidence: `Recertification was due ${r.recertifyDue.slice(0, 10)}.`, impact: "The certificate no longer reflects the current data and logic.", fix: "Recertify the report.", link: { to: "/registers", tab: "reports" } });
+    const failing = r.status === "certified" ? failingCdesOf(m, r) : [];
+    if (failing.length)
+      out.push({ category: "Certified reports", severity: "high", title: `Certified report "${r.name}" uses data below its quality minimum`, evidence: `${failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")} ${failing.length === 1 ? "is" : "are"} red.`, impact: "A certified figure is built on data the owner says is not fit for use.", fix: "Fix the data or flag the figure until the rule is back above its minimum.", link: { to: "/dq-issues" } });
+    if (!owned(m, r.ownerRoleId))
+      out.push({ category: "Certified reports", severity: "medium", title: `Report "${r.name}" has no named owner`, evidence: r.ownerRoleId ? `${roleName(r.ownerRoleId)} is vacant.` : "No owner role is set.", impact: "Nobody can certify the report or answer for its figures.", fix: "Name the business owner of the report.", link: { to: "/registers", tab: "reports" } });
+  }
+  const crit = criticalFlows(m);
+  const without = crit.filter((f) => f.contract?.status !== "agreed");
+  if (crit.length && without.length)
+    out.push({ category: "Data contracts", severity: without.length / crit.length > 0.5 ? "medium" : "low", title: `${without.length} of ${crit.length} flows carrying critical data have no agreed data contract`, evidence: "No written promise on schema, freshness and quality between the sending and receiving side.", impact: "A change upstream breaks reports downstream without warning.", fix: "Agree a contract for each flow, starting with those feeding external reports.", link: { to: "/registers", tab: "contracts" } });
+  const sys = (id: string) => (m.systems ?? []).find((s) => s.id === id)?.name ?? id;
+  for (const f of m.flows ?? []) {
+    const gaps = contractGaps(f.contract);
+    if (gaps.length)
+      out.push({ category: "Data contracts", severity: "medium", title: `Contract ${sys(f.from)} → ${sys(f.to)} is agreed but incomplete`, evidence: `Missing: ${gaps.join(", ")}.`, impact: "An agreed contract without these parts cannot be checked.", fix: "Complete the contract with both owners.", link: { to: "/registers", tab: "contracts" } });
+  }
+  return out;
+}
+
+export function newRetentionRule(): RetentionRule {
+  return { id: newId("rr"), recordClass: "New class of records", basis: "", months: 12, trigger: "", action: "delete", systemIds: [], processingActivityIds: [], ownerRoleId: null, legalHold: false, lastDisposal: "" };
+}
+
+export function newReportAsset(): ReportAsset {
+  return { id: newId("rp"), name: "New report", systemId: null, ownerRoleId: null, audience: "management", cdeIds: [], status: "not-certified", certifiedOn: "", recertifyDue: "" };
+}
+
 /** Removes references to a deleted system or CDE from every register. */
 export function dropFromRegisters(m: ModelState, ref: { systemId?: string; cdeId?: string }): void {
   for (const e of m.masterEntities ?? []) {
@@ -92,4 +180,31 @@ export function dropFromRegisters(m: ModelState, ref: { systemId?: string; cdeId
     if (ref.cdeId) c.cdeIds = c.cdeIds.filter((x) => x !== ref.cdeId);
   }
   for (const a of m.processingActivities ?? []) if (ref.systemId) a.systemIds = a.systemIds.filter((x) => x !== ref.systemId);
+  for (const r of m.retentionRules ?? []) if (ref.systemId) r.systemIds = r.systemIds.filter((x) => x !== ref.systemId);
+  for (const r of m.reports ?? []) {
+    if (ref.systemId && r.systemId === ref.systemId) r.systemId = null;
+    if (ref.cdeId) r.cdeIds = r.cdeIds.filter((x) => x !== ref.cdeId);
+  }
+}
+
+export interface RegisterSummaryRow { register: string; entries: number; openGaps: number; headline: string }
+
+/** One line per register for the steering report and the blueprint. */
+export function registerSummary(m: ModelState, now = Date.now()): RegisterSummaryRow[] {
+  const ws = [...registerWeaknesses(m, now), ...lifecycleWeaknesses(m, now)];
+  const count = (cats: string[], pred: (t: string) => boolean = () => true) => ws.filter((w) => cats.includes(w.category) && pred(w.title)).length;
+  const crit = criticalFlows(m);
+  const agreed = crit.filter((f) => f.contract?.status === "agreed").length;
+  const reports = reportAssets(m);
+  const certified = reports.filter((r) => r.status === "certified" && !recertificationOverdue(r, now)).length;
+  const pd = (m.systems ?? []).filter((s) => s.personalData);
+  const listed = pd.length - personalDataSystemsWithoutRecord(m).length;
+  return [
+    { register: "Master data", entries: masterEntities(m).length, openGaps: count(["Master data"]), headline: `${masterEntities(m).filter((e) => owned(m, e.ownerRoleId) && e.matchRule.trim() && e.survivorship.trim()).length} of ${masterEntities(m).length} entities with a named owner, match and survivorship rules` },
+    { register: "Reference code lists", entries: codeLists(m).length, openGaps: count(["Reference data"]), headline: `${codeLists(m).filter((c) => !codeListOverdue(c, now)).length} of ${codeLists(m).length} reviewed on time` },
+    { register: "Processing records (GDPR Art. 30)", entries: processingActivities(m).length, openGaps: count(["Personal data"]), headline: `${listed} of ${pd.length} systems with personal data listed in a record` },
+    { register: "Retention schedule", entries: retentionRules(m).length, openGaps: count(["Retention"]), headline: `${retentionRules(m).filter((r) => !disposalOverdue(r, now)).length} of ${retentionRules(m).length} rules with evidenced disposal or on hold` },
+    { register: "Certified reports", entries: reports.length, openGaps: count(["Certified reports"]), headline: `${certified} of ${reports.length} reports with a valid certificate; ${reports.filter((r) => r.status === "certified" && failingCdesOf(m, r).length).length} certified report(s) use red data` },
+    { register: "Data contracts", entries: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length, openGaps: count(["Data contracts"]), headline: `${agreed} of ${crit.length} flows carrying critical data under an agreed contract` },
+  ];
 }
