@@ -161,6 +161,7 @@ export function StartHereTop({ gap }: { gap?: Gap | null }) {
               <div className="text-xs font-semibold text-primary">Your next step</div>
               <div className="mt-2 text-lg font-semibold leading-snug">{next.title}</div>
               <div className="mt-1 text-sm leading-relaxed text-muted-foreground">You get: {next.makes}. {next.status}.</div>
+              {next.id === "data" && <div className="mt-2 text-sm">Already keep them in Excel? <Link to="/import" data-testid="start-import-link" className="font-medium text-primary underline-offset-2 hover:underline">Import from a spreadsheet →</Link></div>}
             </div>
             <Button asChild size="lg" className="h-auto min-h-11 whitespace-normal px-4"><Link to={next.to}>{next.cta} <ArrowRight className="h-4 w-4" /></Link></Button>
           </CardContent>
@@ -226,14 +227,15 @@ export function StartHereBottom() {
           <Progress value={j.percent} className="h-2" aria-label="Checklist progress" />
           <ol className="grid gap-1.5 md:grid-cols-2">
             {j.steps.map((s, idx) => (
-              <li key={s.id}>
-                <Link to={s.to} className={cn("flex h-full items-start gap-2.5 rounded-md border p-3 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", s.id === next?.id && "border-primary/50 bg-primary/5")}>
+              <li key={s.id} className="flex flex-col">
+                <Link to={s.to} className={cn("flex flex-1 items-start gap-2.5 rounded-md border p-3 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", s.id === next?.id && "border-primary/50 bg-primary/5")}>
                   {s.done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
                   <span className="min-w-0">
                     <span className="flex items-center gap-1 text-sm font-medium">{idx + 1}. {s.title}{!allowed(s.to) && <span className="ml-1 flex items-center gap-0.5 rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground"><Lock className="h-2.5 w-2.5" />Pro</span>}</span>
                     <span className="block text-xs text-muted-foreground">{s.status}</span>
                   </span>
                 </Link>
+                {s.id === "data" && !s.done && <Link to="/import" data-testid="checklist-import-link" className="mt-1 block px-3 text-xs font-medium text-primary underline-offset-2 hover:underline">Already in Excel? Import them from a spreadsheet →</Link>}
               </li>
             ))}
           </ol>

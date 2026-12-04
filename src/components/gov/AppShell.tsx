@@ -150,6 +150,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
           <DropdownMenuItem asChild><Link to="/report">Steering committee report</Link></DropdownMenuItem>
           {canExport && <DropdownMenuItem onClick={() => { download(modelFileName(model), modelFileText(model)); toast.success("Model saved to a file", { description: "Keep a copy or move it to another computer, no account needed." }); }}>Save to file</DropdownMenuItem>}
           {!readOnly && <DropdownMenuItem onClick={() => setOpenFile(true)}>Open from file…</DropdownMenuItem>}
+          {!readOnly && <DropdownMenuItem asChild><Link to="/import">Import from a spreadsheet…</Link></DropdownMenuItem>}
           {plan === "demo" && !own && <DropdownMenuItem onClick={() => setResetOpen(true)}>Reset demo</DropdownMenuItem>}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild><Link to="/about">About Governance OS</Link></DropdownMenuItem>
