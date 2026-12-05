@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET midday: day round D7 (+ D7b), figures agree across pages (831 tests)
+1. **Quality cost reconciles with Missions**: "Cost while open" (open issues, €82,000 a month for Halvard) now says what failing rules add (€7,500) and links the total (€89,500), which is the figure Missions shows by owner. The link is underlined so it does not rely on colour (D7b; Lighthouse accessibility back to 100).
+2. **Start here**: the roles tile says "1 vacant, with no backup cover" instead of "1 without a backup", which read as if it contradicted the Operating model's "Roles without a backup: 4" (all roles, held or not).
+3. **Export**: "1 stress-test run" instead of "1 runs". A scan of the rendered text on every route found nothing else of this kind.
+
 ### 5 December, CET late morning: day rounds D5 and D6, a credible roadmap and register gaps at a glance (830 tests)
 1. **Roadmap** (D5): the twelve-month roadmap is ranked by urgency (vacant accountable roles, serious practice gaps, outputs waiting for review or sign-off, then outputs to create, weakest missions first) and each phase is capped, so the first quarter fits one data office. Drafts are signed off per mission ("Approve 5 drafted outputs", with the list in the line below) instead of one card each. Halvard goes from 18 / 1 / 22 items to 10 / 9 / 6, and signing off an existing draft no longer waits until months 6 to 12. Acronyms keep their case ("DQ scorecard").
 2. **Registers** (D6): each register tab carries a red count of entries that still have something to complete, and one line under the tabs gives the total (17 entries across 6 registers for Halvard). The cards and the counts use one shared set of checks. Data contracts read as contracts out of flows (5/16).
