@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 09:45 CET: Lovable committee pack (817 tests)
+1. **Committee pack**: a board-ready pack with a cover, figure strip, executive summary of the decisions needed, page breaks and an A4 owner matrix at 12 px. On a phone the top findings skip the five already-shown decisions and sit tighter; there is one heading and no sector line. Desktop 2150 -> 3312 px, phone 3318 -> 4373. The vite/tanstack-config dependency bump was left out.
+
 ### 5 December, 05:59 CET: night round B39, who does what leads with the problems (814 tests)
 1. **RACI by process**: processes that need attention come first and stay open; healthy ones fold to one line (who answers, who does the work, how many consulted and told) with "Change" and "Done"; print still shows every process in full. Desktop 3990 -> about 2150 px, phone 5727 -> about 3490.
 
