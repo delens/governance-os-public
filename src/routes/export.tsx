@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { FileDown, FileJson, Upload } from "lucide-react";
 import { PageHeader } from "@/components/gov/ui";
-import { download } from "@/lib/gov-utils";
+import { download, downloadRegistersWorkbook } from "@/lib/gov-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -94,6 +94,7 @@ function ExportPage() {
               <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{(m.aiRules ?? []).length} AI rules</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} stress-test run{m.runs.length === 1 ? "" : "s"}</Badge>
             </div>
             <Button className="w-full" onClick={() => { download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json); recordBackup(m); window.dispatchEvent(new Event("govos-backup")); }}><FileJson className="h-4 w-4" />Download JSON</Button>
+            <Button variant="outline" className="w-full" data-testid="export-all-xlsx" onClick={() => void downloadRegistersWorkbook(m)}><FileDown className="h-4 w-4" />All lists and registers (Excel, one sheet each)</Button>
           </CardContent>
         </Card>
         <Card>

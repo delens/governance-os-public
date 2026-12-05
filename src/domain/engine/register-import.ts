@@ -5,16 +5,16 @@
  * and data elements become notes, never new records.
  */
 import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
-import type { Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
+import type { Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
-import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule, parseAttributes, processingActivities, reportAssets, retentionRules } from "./registers";
+import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newPolicyException, newProcessingActivity, newReportAsset, newRetentionRule, parseAttributes, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
 import { newId } from "./ids";
 import { newSystem } from "./estate";
 import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
-export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "systems" | "flows" | "contracts";
+export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "exceptions" | "systems" | "flows" | "contracts";
 type Rec = { id: string };
 type Ctx = { m: ModelState; warn: (msg: string) => void; missingRole?: (name: string, assign: (r: Rec, id: string) => void) => void };
 
@@ -123,7 +123,7 @@ const labelCol = <T, V extends string>(headers: string[], label: string, options
   },
 });
 
-const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule>; systems: Spec<DataSystem> } = {
+const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule>; exceptions: Spec<PolicyException>; systems: Spec<DataSystem> } = {
   master: {
     label: "Master data", tab: "master", nameHeaders: ["name", "master entity", "entity"],
     existing: (m) => masterEntities(m).map((x) => x.name), make: newMasterEntity, setName: (r, v) => { r.name = v; },
@@ -253,6 +253,21 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
     ],
     template: "Record class,Basis,Months,Trigger,Action,Systems,Processing records,Owner,Legal hold,Last disposal\nSupplier invoices,Accounting law: 10 years,120,end of financial year,delete,,,Finance Data Owner,no,\n",
   },
+  exceptions: {
+    label: "Policy exceptions", tab: "exceptions", nameHeaders: ["exception", "title", "name", "what is allowed"],
+    existing: (m) => policyExceptions(m).map((x) => x.title), make: () => newPolicyException(), setName: (r, v) => { r.title = v; },
+    cols: [
+      textCol(["policy", "standard"], "Policy", (r, v) => { r.policy = v; }),
+      roleCol(["requester", "requested by"], "Requester", (r, id) => { r.requesterRoleId = id; }),
+      textCol(["reason", "why"], "Reason", (r, v) => { r.reason = v; }),
+      dateCol(["requested on", "requested"], "Requested on", (r, v) => { r.requestedOn = v; }),
+      dateCol(["expires on", "expiry", "end date", "expires"], "Expires on", (r, v) => { r.expiresOn = v; }),
+      enumCol(["residual risk", "risk"], "Residual risk", ["low", "medium", "high"] as const, (r, v) => { r.residualRisk = v; }),
+      roleCol(["approver", "approved by"], "Approver", (r, id) => { r.approverRoleId = id; }),
+      enumCol(["status"], "Status", ["requested", "approved", "rejected", "closed"] as const, (r, v) => { r.status = v; }),
+    ],
+    template: "Exception,Policy,Requester,Reason,Requested on,Expires on,Residual risk,Approver,Status\nLab results kept in a shared folder during the system upgrade,Data classification and handling standard,Quality Lead,The new system goes live in six weeks,2026-12-01,2027-01-31,medium,Chief Data Officer,requested\n",
+  },
   systems: {
     label: "Systems", tab: "systems", nameHeaders: ["name", "system", "application"],
     existing: (m) => m.systems.map((x) => x.name), make: newSystem, setName: (r, v) => { r.name = v; },
@@ -279,7 +294,7 @@ export const REGISTER_KINDS: { id: RegisterKind; label: string; tab: string }[] 
 ];
 export const REGISTER_TEMPLATES: Record<RegisterKind, string> = {
   master: SPECS.master.template, reference: SPECS.reference.template, reports: SPECS.reports.template, documents: SPECS.documents.template,
-  processing: SPECS.processing.template, retention: SPECS.retention.template, systems: SPECS.systems.template, flows: FLOW_TEMPLATE, contracts: CONTRACT_TEMPLATE,
+  processing: SPECS.processing.template, retention: SPECS.retention.template, exceptions: SPECS.exceptions.template, systems: SPECS.systems.template, flows: FLOW_TEMPLATE, contracts: CONTRACT_TEMPLATE,
 };
 
 /** The template to download; for contracts the example row names a real flow of this model that has no contract yet. */
@@ -423,6 +438,7 @@ function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
     case "documents": return documents(m);
     case "processing": return processingActivities(m);
     case "retention": return retentionRules(m);
+    case "exceptions": return policyExceptions(m);
     case "systems": return m.systems;
     case "flows": return m.flows as unknown as Rec[];
     default: return [];
@@ -533,6 +549,7 @@ export function applyRegister(m: ModelState, p: RegisterPreview, opts: { createR
   else if (p.kind === "documents") m.documents = [...documents(m), ...(items as DocumentRecord[])];
   else if (p.kind === "processing") m.processingActivities = [...processingActivities(m), ...(items as ProcessingActivity[])];
   else if (p.kind === "systems") m.systems = [...m.systems, ...(items as DataSystem[])];
+  else if (p.kind === "exceptions") m.policyExceptions = [...policyExceptions(m), ...(items as PolicyException[])];
   else if (p.kind === "flows") m.flows = [...m.flows, ...(items as unknown as DataFlow[])];
   else m.retentionRules = [...retentionRules(m), ...(items as RetentionRule[])];
   return items.length;

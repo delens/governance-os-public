@@ -102,7 +102,10 @@ function Overview() {
       <StartHereTop gap={own && answered === 0 ? null : next} fresh={own && answered === 0} />
 
       {own && answered === 0 ? (
+        <>
+        <StartingNumbers />
         <StartHereBottom fresh />
+        </>
       ) : (
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
@@ -383,5 +386,32 @@ function NeedsAttention() {
         </ul>
       </CardContent>
     </Card>
+  );
+}
+
+/** A new own model with no answers yet: the few counts that already mean something, each with where to add more. */
+function StartingNumbers() {
+  const m = useModel();
+  const owned = pctOwned(m);
+  const named = m.roles.filter((r) => r.holder).length;
+  const items: { label: string; value: string; to: "/design" | "/catalog" | "/configure"; tab?: string; hint: string }[] = [
+    { label: "Roles with a named person", value: m.roles.length ? `${named} / ${m.roles.length}` : "0", to: "/design", hint: m.roles.length ? "Name the people behind the seats" : "Add the first roles" },
+    { label: "Critical data elements", value: `${m.cdes.length}`, to: "/catalog", hint: m.cdes.length ? `${owned}% have an owner` : "List the data that matters most" },
+    { label: "Systems", value: `${m.systems.length}`, to: "/catalog", tab: "systems", hint: m.systems.length ? "Where the critical data lives" : "Add the systems that hold it" },
+    { label: "Quality rules", value: `${m.dqRules.length}`, to: "/configure", tab: "rules", hint: m.dqRules.length ? "Rules with targets" : "Agree what good data means" },
+  ];
+  return (
+    <section aria-label="Your starting numbers" data-testid="overview-starting">
+      <h2 className="pb-2 pt-2 text-base font-semibold text-foreground">Your starting numbers</h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        {items.map((i) => (
+          <Link key={i.label} to={i.to} search={(i.tab ? { tab: i.tab } : {}) as never} className="rounded-lg border bg-card p-3 hover:border-primary/50">
+            <div className="text-xs text-muted-foreground">{i.label}</div>
+            <div className="font-mono text-xl font-semibold">{i.value}</div>
+            <div className="text-xs text-muted-foreground">{i.hint}</div>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

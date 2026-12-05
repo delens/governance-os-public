@@ -1,7 +1,7 @@
-import type { CodeList, DataContract, DocumentRecord, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
+import type { CodeList, DataContract, DocumentRecord, MasterEntity, ModelState, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import {
   attributeSummary, codeListOverdue, codeLists, art9Missing, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, hasTransfer, HIGH_STAKES,
-  masterEntities, processingActivities, reportAssets, retentionRules,
+  masterEntities, policyExceptions, processingActivities, reportAssets, retentionRules,
 } from "./registers";
 import { documentReviewOverdue, documents } from "./documents";
 
@@ -50,7 +50,11 @@ export function flowContractGaps(c: DataContract | undefined, critical: boolean)
   return critical && !(c && c.status !== "none") ? ["a contract for this critical flow"] : [];
 }
 
-export type RegisterId = "master" | "reference" | "contracts" | "processing" | "retention" | "documents" | "reports";
+/** What a policy exception still lacks before anyone can review it. */
+export const exceptionGaps = (e: PolicyException): string[] =>
+  [!e.policy.trim() && "the policy", !e.reason.trim() && "a reason", !e.requesterRoleId && "a requester", !e.expiresOn && "an end date", e.status === "approved" && !e.approverRoleId && "an approver"].filter((x): x is string => !!x);
+
+export type RegisterId = "master" | "reference" | "contracts" | "processing" | "retention" | "exceptions" | "documents" | "reports";
 
 /** How many entries in each register still have something to complete. */
 export function registerGapCounts(m: ModelState): Record<RegisterId, number> {
@@ -62,6 +66,7 @@ export function registerGapCounts(m: ModelState): Record<RegisterId, number> {
     contracts: (m.flows ?? []).filter((f) => flowContractGaps(f.contract, crit.has(f.id)).length > 0).length,
     processing: n(processingActivities(m), recordGaps),
     retention: n(retentionRules(m), retentionGaps),
+    exceptions: n(policyExceptions(m), exceptionGaps),
     documents: n(documents(m), documentGaps),
     reports: n(reportAssets(m), reportGaps),
   };

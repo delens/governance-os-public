@@ -6,12 +6,16 @@ import { tabSearch } from "@/lib/gov-utils";
 import { Sparkline } from "@/components/gov/charts";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { usePhoneWidth } from "@/lib/paging";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { ViewToggle } from "@/components/gov/ViewToggle";
+import { useViewMode } from "@/lib/view-mode";
 import { useGov, useModel } from "@/store/model";
 import { EmptyState } from "@/components/gov/help";
 import { StarterRolesOffer } from "@/components/gov/StarterRolesOffer";
@@ -381,6 +385,8 @@ function KpisTab({ q }: { q?: string | undefined }) {
   };
   const rag: { green: number; amber: number; red: number } = { green: 0, amber: 0, red: 0 };
   for (const k of m.kpis) { const r = kpiRag(m, k); if (r === "green" || r === "amber" || r === "red") rag[r] += 1; }
+  const [view, setView] = useViewMode("kpis");
+  const phone = usePhoneWidth();
   const better = m.kpis.filter((k) => move(k) > 0).length;
   const worse = m.kpis.filter((k) => move(k) < 0).length;
   if (m.kpis.length === 0) return (
@@ -402,7 +408,30 @@ function KpisTab({ q }: { q?: string | undefined }) {
             </div>
           ))}
         </dl>
-        <ListSearch f={f} noun="measures" />
+        <div className="flex flex-wrap items-center justify-between gap-2"><ListSearch f={f} noun="measures" /><ViewToggle mode={view} onChange={setView} testId="kpi-view" /></div>
+        {view === "table" && !phone ? (
+          <Table className="mt-2 text-sm" data-testid="kpi-table">
+            <TableHeader><TableRow><TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Measure and formula</TableHead><TableHead className="text-right">Current</TableHead><TableHead>Target</TableHead><TableHead className="text-right">Previous</TableHead><TableHead className="text-right">Change</TableHead><TableHead>Mission</TableHead></TableRow></TableHeader>
+            <TableBody>{f.paged.shown.map((k) => {
+              const tr = kpiTrend(m, k);
+              const prev = tr.length >= 2 ? tr[tr.length - 2] : undefined;
+              const cur = k.metric ? kpiCurrent(m, k) : k.current;
+              const delta = prev === undefined ? null : Math.round((cur - prev) * 10) / 10;
+              const mission = missionForKpi(k);
+              return (
+                <TableRow key={k.id} data-testid="kpi-table-row">
+                  <TableCell><RagDot rag={kpiRag(m, k)} /></TableCell>
+                  <TableCell className="min-w-56"><div className="font-medium">{k.name}</div><div className="text-xs text-muted-foreground">{k.formula}</div></TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-mono">{k.metric ? <>{cur} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-xs">live</Badge></> : <CommitInput type="number" label={`Current value of ${k.name}`} className="ml-auto w-20 text-right" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}</TableCell>
+                  <TableCell className="whitespace-nowrap"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
+                  <TableCell className="text-right font-mono text-xs">{prev ?? "—"}</TableCell>
+                  <TableCell className={cn("text-right font-mono text-xs", move(k) > 0 && "text-success", move(k) < 0 && "text-destructive")}>{delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta}`}</TableCell>
+                  <TableCell className={cn("text-xs", !mission && "text-warning-foreground")}>{mission?.short ?? "None"}</TableCell>
+                </TableRow>
+              );
+            })}</TableBody>
+          </Table>
+        ) : (
         <div className="mt-2 space-y-1.5">
           {f.paged.shown.map((k) => {
             const mission = missionForKpi(k);
@@ -430,6 +459,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
             );
           })}
         </div>
+        )}
         <ListMore f={f} noun="measures" />
         {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <h3 className="text-sm font-medium">Measures without a mission</h3>

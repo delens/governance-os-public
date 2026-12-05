@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { download, tabSearch } from "@/lib/gov-utils";
+import { download, downloadRegistersWorkbook, tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { ART9_CONDITIONS, ART9_NOT_APPLICABLE, DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, SURVIVORSHIP_RULES, TRANSFER_SAFEGUARDS } from "@/domain/types";
@@ -35,6 +35,10 @@ import { REGISTER_CSV, csvFileName, exportContractsCsv } from "@/domain/engine/s
 import { TraceabilityView } from "@/components/gov/TraceabilityView";
 import { Field, ReadField, ReadFirstCard } from "@/components/gov/ReadFirst";
 import { traceChains } from "@/domain/engine/traceability";
+import { ExceptionsRegister } from "@/components/gov/ExceptionsRegister";
+import { AssetTrend } from "@/components/gov/AssetTrend";
+import { reportHistory } from "@/domain/engine/periods";
+import { policyExceptions } from "@/domain/engine/registers";
 
 export const Route = createFileRoute("/registers")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
@@ -49,23 +53,25 @@ export const Route = createFileRoute("/registers")({
   component: Registers,
 });
 
-const TABS = ["master", "reference", "processing", "retention", "documents", "reports", "contracts", "traceability", "changes"] as const;
+const TABS = ["master", "reference", "processing", "retention", "documents", "exceptions", "reports", "contracts", "traceability", "changes"] as const;
 const NONE = "__none";
 
 function Registers() {
-  const { tab } = Route.useSearch();
+  const { tab, q: qUrl, owner: ownerUrl } = Route.useSearch();
   const navigate = Route.useNavigate();
   const m = useModel();
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "master";
   return (
     <div className="space-y-4">
-      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, certified reports, data contracts, batch and lot traceability, documents and the change log." />
+      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, policy exceptions, certified reports, data contracts, batch and lot traceability, documents and the change log."
+        actions={<Button size="sm" variant="outline" data-testid="export-all-xlsx" onClick={() => void downloadRegistersWorkbook(m)}><Download className="h-4 w-4" />All registers (Excel)</Button>} />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
         <RegisterNav m={m} current={current} onPick={(v) => void navigate({ search: { tab: v }, replace: true })} />
         <TabsContent value="master"><MasterTab /></TabsContent>
         <TabsContent value="reference"><ReferenceTab /></TabsContent>
         <TabsContent value="processing"><ProcessingTab /></TabsContent>
         <TabsContent value="retention"><RetentionTab /></TabsContent>
+        <TabsContent value="exceptions"><ExceptionsRegister q={qUrl} owner={ownerUrl} /></TabsContent>
         <TabsContent value="reports"><ReportsTab /></TabsContent>
         <TabsContent value="contracts"><ContractsTab /></TabsContent>
         <TabsContent value="traceability"><TraceabilityView m={m} /></TabsContent>
@@ -521,6 +527,7 @@ function ReportsTab() {
             facts={[["Audience", AUDIENCES.find((a) => a.id === r.audience)?.label ?? r.audience], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Built in", sysName(r.systemId), !r.systemId], ["Recertify by", r.recertifyDue.slice(0, 10) || "Not set", expired], ["Critical data", r.cdeIds.length ? `${r.cdeIds.length} linked: ${r.cdeIds.slice(0, 3).map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}${r.cdeIds.length > 3 ? ` and ${r.cdeIds.length - 3} more` : ""}` : "None linked", !r.cdeIds.length]]}
             gaps={reportGaps(r)} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of report ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
+              <Field label="History" className="sm:col-span-2"><AssetTrend points={reportHistory(m, r.id)} testId="report-trend" /></Field>
               <Field label="Audience">
                 <Select value={r.audience} onValueChange={(v) => upd(r.id, (t) => { t.audience = v as ReportAsset["audience"]; })}>
                   <SelectTrigger className="h-8 text-xs" aria-label={`Audience of ${r.name}`}><SelectValue /></SelectTrigger>
@@ -789,7 +796,7 @@ function DocumentHistory({ m, d }: { m: ModelState; d: DocumentRecord }) {
 
 type RegisterTab = (typeof TABS)[number];
 
-/** The registers in three groups of three: the data you share, privacy and records, and the proof you can show. */
+/** The registers in three groups: the data you share, privacy and records, and the proof you can show (policy exceptions sit with the proof). */
 function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab; name: string; n?: number; of?: number }[] }[] {
   return [
     { label: "Shared data", tabs: [
@@ -804,6 +811,7 @@ function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab
     ] },
     { label: "Proof", tabs: [
       { id: "reports", name: "Certified reports", n: reportAssets(m).length },
+      { id: "exceptions", name: "Policy exceptions", n: policyExceptions(m).length },
       { id: "traceability", name: "Traceability", n: traceChains(m).length },
       { id: "changes", name: "Change log" },
     ] },

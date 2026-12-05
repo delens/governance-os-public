@@ -4,7 +4,9 @@
  * Glossary and data-element columns match the import templates, so a saved file can be imported again.
  */
 import { csvCell } from "./audit";
-import { codeLists, formatAttributes, masterEntities, processingActivities, reportAssets, retentionRules } from "./registers";
+import { parseTable } from "./sheet-import";
+import type { Sheet } from "@/lib/xlsx-writer";
+import { codeLists, formatAttributes, masterEntities, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
 import { LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS } from "../types";
 import type { DataFlow, ModelState } from "../types";
@@ -100,6 +102,14 @@ export function exportRetentionCsv(m: ModelState): string {
   );
 }
 
+/** Same headers as the policy exceptions import template. */
+export function exportExceptionsCsv(m: ModelState): string {
+  return toCsv(
+    ["Exception", "Policy", "Requester", "Reason", "Requested on", "Expires on", "Residual risk", "Approver", "Status"],
+    policyExceptions(m).map((e) => [e.title, e.policy, role(m, e.requesterRoleId), e.reason, e.requestedOn, e.expiresOn, e.residualRisk, role(m, e.approverRoleId), e.status]),
+  );
+}
+
 export function exportReportsCsv(m: ModelState): string {
   return toCsv(
     ["Name", "System", "Owner", "Audience", "Data elements", "Status", "Certified on", "Recertify due"],
@@ -146,7 +156,32 @@ export const REGISTER_CSV = {
   reference: { kind: "code-lists", build: exportCodeListsCsv },
   processing: { kind: "processing-records", build: exportProcessingCsv },
   retention: { kind: "retention", build: exportRetentionCsv },
+  exceptions: { kind: "policy-exceptions", build: exportExceptionsCsv },
   reports: { kind: "reports", build: exportReportsCsv },
   documents: { kind: "documents", build: exportDocumentsCsv },
   contracts: { kind: "data-flows", build: exportContractsCsv },
 };
+
+/** CSV text back to cells for the workbook: numbers stay numbers, the formula guard is not needed in an Excel cell. */
+function csvRows(csv: string): (string | number)[][] {
+  return parseTable(csv).map((r, i) => r.map((v) => {
+    const t = v.replace(/^'(?=[=+\-@\t\r])/, "");
+    return i > 0 && /^-?\d+(\.\d+)?$/.test(t) && t.length < 15 && !/^0\d/.test(t) ? Number(t) : t;
+  }));
+}
+
+/** Every list and register in one workbook, a sheet each, with the same columns as the single CSV exports (so each sheet can be saved as CSV and imported again). */
+export function allRegistersSheets(m: ModelState): Sheet[] {
+  const parts: [string, string][] = [
+    ["Glossary", exportTermsCsv(m)], ["Data elements", exportCdesCsv(m)], ["Systems", exportSystemsCsv(m)], ["Lineage hops", exportFlowsCsv(m)],
+    ["Data contracts", exportContractsCsv(m)], ["Master data", exportMasterCsv(m)], ["Code lists", exportCodeListsCsv(m)], ["Processing records", exportProcessingCsv(m)],
+    ["Retention", exportRetentionCsv(m)], ["Policy exceptions", exportExceptionsCsv(m)], ["Certified reports", exportReportsCsv(m)], ["Documents", exportDocumentsCsv(m)],
+  ];
+  const sheets = parts.map(([name, csv]) => ({ name, rows: csvRows(csv) }));
+  const contents: Sheet = { name: "Contents", rows: [["Sheet", "Rows"], ...sheets.map((s) => [s.name, Math.max(0, s.rows.length - 1)] as (string | number)[]), [], [`${m.orgName || "Governance OS"} · exported ${new Date().toISOString().slice(0, 10)}`, ""]] };
+  return [contents, ...sheets];
+}
+
+export function xlsxFileName(m: ModelState): string {
+  return csvFileName(m, "registers").replace(/\.csv$/, ".xlsx");
+}

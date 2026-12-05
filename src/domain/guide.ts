@@ -88,7 +88,7 @@ export const PAGE_GUIDE: Record<string, PageGuide> = {
   },
   "/registers": {
     phase: "design",
-    purpose: "The lists a data office is asked to keep, in three groups: shared data (master data, code lists, data contracts), privacy and records (records of processing, retention, policies and standards) and proof (certified reports, batch and lot traceability, and the change log that records every edit).",
+    purpose: "The lists a data office is asked to keep, in three groups: shared data (master data, code lists, data contracts), privacy and records (records of processing, retention, policies and standards) and proof (certified reports, policy exceptions, batch and lot traceability, and the change log that records every edit).",
     todo: "Give every entry an owner, link it to the systems that carry it, and close the gaps the badges show: overdue reviews, disposal without evidence, reports without a valid certificate, flows without an agreed contract.",
     get: "Fewer duplicates, codes that mean the same everywhere, a GDPR Article 30 record and retention schedule tied to real systems, and reports you can stand behind.",
     refs: ['gdpr', 'iso-8000']

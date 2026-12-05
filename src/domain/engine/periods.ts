@@ -4,6 +4,7 @@ import { kpiCurrent } from "./metrics";
 import { findWeaknesses, healthScore } from "./validation";
 import { changesSince, summarizeChanges } from "./audit";
 import { exposureTotal } from "./cost";
+import { businessRules, rollup } from "./dq";
 
 const isOpen = (stage: string) => stage !== "Closed";
 
@@ -17,8 +18,48 @@ export function snapshotNow(m: ModelState, label: string, at = new Date().toISOS
     openIssueIds: m.dqIssues.filter((i) => isOpen(i.stage)).map((i) => i.id),
     findings: ws.map((w) => w.title),
     ...(exposure !== undefined ? { exposure } : {}),
+    cdeQuality: cdeQualityNow(m),
   };
 }
+
+/** The lowest business-rule pass rate per critical data element, for elements that have a rule. */
+export function cdeQualityNow(m: ModelState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of businessRules(m)) {
+    const p = rollup(m, r).passRate;
+    for (const l of r.links) out[l.cdeId] = Math.min(out[l.cdeId] ?? 100, p);
+  }
+  return out;
+}
+
+export interface AssetPoint { label: string; at: string; findings: number; openIssues: number; quality?: number }
+
+/** One point per closed period plus now, from what each close stored: findings that name the asset, its open issues and (from closes that recorded it) its quality. */
+function history(m: ModelState, name: string, cdeIds: string[]): AssetPoint[] {
+  if (!name.trim()) return [];
+  const ids = new Set(cdeIds);
+  const issueCde = new Map(m.dqIssues.map((i) => [i.id, i.cdeId]));
+  const q = (rec: Record<string, number> | undefined) => {
+    const vals = cdeIds.map((id) => rec?.[id]).filter((v): v is number => v !== undefined);
+    return vals.length ? { quality: Math.min(...vals) } : {};
+  };
+  const names = (titles: string[]) => titles.filter((t) => t.includes(`"${name}"`) || t.includes(`“${name}”`)).length;
+  const points = (m.periods ?? []).map((p): AssetPoint => ({
+    label: p.label, at: p.at, findings: names(p.findings), openIssues: p.openIssueIds.filter((id) => ids.has(issueCde.get(id) ?? "")).length, ...q(p.cdeQuality),
+  }));
+  if (!points.length) return [];
+  const now = snapshotNow(m, "Now");
+  return [...points, { label: "Now", at: now.at, findings: names(now.findings), openIssues: now.openIssueIds.filter((id) => ids.has(issueCde.get(id) ?? "")).length, ...q(now.cdeQuality) }];
+}
+
+export const cdeHistory = (m: ModelState, cdeId: string): AssetPoint[] => {
+  const c = m.cdes.find((x) => x.id === cdeId);
+  return c ? history(m, c.name, [c.id]) : [];
+};
+export const reportHistory = (m: ModelState, reportId: string): AssetPoint[] => {
+  const r = (m.reports ?? []).find((x) => x.id === reportId);
+  return r ? history(m, r.name, r.cdeIds) : [];
+};
 
 export const lastPeriod = (m: ModelState): PeriodSnapshot | undefined => (m.periods ?? []).at(-1);
 

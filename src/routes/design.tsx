@@ -815,7 +815,8 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
   const [open, setOpen] = useState(false);
   const canFold = issues.length === 0 && list.length > 0;
   const names = (k: RaciValue) => list.filter((a) => a.value === k).map((a) => a.roleName);
-  const r = names("R"), c = names("C").length, inf = names("I").length;
+  const r = names("R"), cN = names("C"), iN = names("I");
+  const few = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, 2).join(", ")} +${xs.length - 2}` : xs.join(", "));
   const card = (
     <div className={cn("rounded-lg border bg-card p-3 print:break-inside-avoid", issues.length > 0 && "border-destructive/40")} data-testid="raci-card">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
@@ -874,7 +875,7 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
           <div className="min-w-0">
             <div className="text-sm font-medium">{p.name}</div>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">A</span> {names("A")[0]} · <span className="font-medium text-foreground">R</span> {r[0]}{r.length > 1 ? ` +${r.length - 1}` : ""}{c ? ` · ${c} consulted` : ""}{inf ? ` · ${inf} told` : ""}
+              <span className="font-medium text-foreground">A</span> {names("A")[0]} · <span className="font-medium text-foreground">R</span> {r[0]}{r.length > 1 ? ` +${r.length - 1}` : ""}{cN.length > 0 && <> · <span className="font-medium text-foreground">C</span> <span data-testid="raci-summary-c">{few(cN)}</span></>}{iN.length > 0 && <> · <span className="font-medium text-foreground">I</span> <span data-testid="raci-summary-i">{few(iN)}</span></>}
             </p>
           </div>
           <Button size="sm" variant="outline" className="shrink-0" aria-expanded={false} onClick={() => setOpen(true)} aria-label={`Change who does what on ${p.name}`}>Change</Button>

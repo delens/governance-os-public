@@ -1,4 +1,4 @@
-import type { CodeList, DataContract, DataFlow, DataSystem, MasterAttribute, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness } from "../types";
+import type { CodeList, DataContract, DataFlow, DataSystem, MasterAttribute, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness, PolicyException } from "../types";
 import { SURVIVORSHIP_RULES } from "../types";
 import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
@@ -13,6 +13,7 @@ export const codeLists = (m: ModelState): CodeList[] => m.codeLists ?? [];
 export const processingActivities = (m: ModelState): ProcessingActivity[] => m.processingActivities ?? [];
 
 export const retentionRules = (m: ModelState): RetentionRule[] => m.retentionRules ?? [];
+export const policyExceptions = (m: ModelState): PolicyException[] => m.policyExceptions ?? [];
 export const reportAssets = (m: ModelState): ReportAsset[] => m.reports ?? [];
 
 export const codeListOverdue = (c: CodeList, now = Date.now()): boolean => !!c.reviewDue && Date.parse(c.reviewDue) < now;
@@ -227,6 +228,35 @@ export function lifecycleWeaknesses(m: ModelState, now = Date.now()): Omit<Weakn
 export function newRetentionRule(): RetentionRule {
   return { id: newId("rr"), recordClass: "New class of records", basis: "", months: 12, trigger: "", action: "delete", systemIds: [], processingActivityIds: [], ownerRoleId: null, legalHold: false, lastDisposal: "" };
 }
+
+export function newPolicyException(m?: Pick<ModelState, "processes">): PolicyException {
+  const p = m?.processes.find((x) => /policy exception/i.test(x.name));
+  return { id: newId("px"), title: "New policy exception", policy: "", requesterRoleId: null, reason: "", requestedOn: new Date().toISOString().slice(0, 10), expiresOn: "", residualRisk: "medium", approverRoleId: null, status: "requested", processId: p?.id ?? null };
+}
+
+export type ExceptionCheck = "expired" | "awaiting-approval" | "approved-without-approver" | "self-approved" | "no-end-date" | "over-a-year";
+export const EXCEPTION_CHECK_TEXT: Record<ExceptionCheck, string> = {
+  "expired": "Past its end date and still marked approved: close it, renew it through the process, or fix the data.",
+  "awaiting-approval": "Requested and not yet decided. Until it is approved, the policy applies.",
+  "approved-without-approver": "Marked approved with no approver named.",
+  "self-approved": "Approved by the same role that asked for it.",
+  "no-end-date": "No end date: an exception without an end becomes the policy.",
+  "over-a-year": "Runs for more than a year: consider changing the policy instead.",
+};
+const DAY_MS = 86400000;
+/** What a reviewer should look at on one exception. Closed and rejected ones need nothing. */
+export function exceptionChecks(e: PolicyException, now = Date.now()): ExceptionCheck[] {
+  if (e.status === "closed" || e.status === "rejected") return [];
+  const out: ExceptionCheck[] = [];
+  if (e.status === "requested") out.push("awaiting-approval");
+  if (e.status === "approved" && e.expiresOn && Date.parse(e.expiresOn) < now - DAY_MS + 1) out.push("expired");
+  if (e.status === "approved" && !e.approverRoleId) out.push("approved-without-approver");
+  if (e.status === "approved" && e.approverRoleId && e.approverRoleId === e.requesterRoleId) out.push("self-approved");
+  if (!e.expiresOn) out.push("no-end-date");
+  else if (e.requestedOn && Date.parse(e.expiresOn) - Date.parse(e.requestedOn) > 366 * DAY_MS) out.push("over-a-year");
+  return out;
+}
+export const openExceptionsPastExpiry = (m: ModelState, now = Date.now()) => policyExceptions(m).filter((e) => exceptionChecks(e, now).includes("expired"));
 
 export function newReportAsset(): ReportAsset {
   return { id: newId("rp"), name: "New report", systemId: null, ownerRoleId: null, audience: "management", cdeIds: [], status: "not-certified", certifiedOn: "", recertifyDue: "" };

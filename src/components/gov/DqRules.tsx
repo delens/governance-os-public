@@ -21,7 +21,11 @@ import {
 } from "@/domain/engine/dq";
 import { Field, ReadFirstCard } from "@/components/gov/ReadFirst";
 import { ShowMore } from "@/components/gov/paging";
-import { usePaged } from "@/lib/paging";
+import { usePaged, usePhoneWidth } from "@/lib/paging";
+import { ViewToggle } from "@/components/gov/ViewToggle";
+import { useViewMode } from "@/lib/view-mode";
+import { formatMoney } from "@/domain/engine/cost";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const RULE_STEP = 20;
 const clampPct = (v: string) => Math.min(100, Math.max(0, Number(v) || 0));
@@ -55,6 +59,8 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
   const [view, setView] = useState<"business" | "technical">("business");
   const [dim, setDim] = useState<"all" | DQDimension>("all");
   const [q, setQ] = useUrlQuery(qUrl);
+  const [layout, setLayout] = useViewMode("dq-rules");
+  const phone = usePhoneWidth();
   const upd = (id: string, fn: (r: DQRule) => void) => edit((x) => { const t = x.dqRules.find((r) => r.id === id); if (t) fn(t); });
   const biz = businessRules(m);
   const tech = technicalRules(m);
@@ -142,6 +148,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
             <SelectContent><SelectItem value="all">All dimensions</SelectItem>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
           </Select>
           {(biz.length + tech.length > 6 || q) && <FilterBox value={q} onChange={setQ} label="Search rules" placeholder="Search rules" />}
+          {view === "business" && <ViewToggle mode={layout} onChange={setLayout} testId="rules-view" />}
           {view === "business"
             ? <Button size="sm" onClick={() => edit((x) => { x.dqRules.push(newBusinessRule(x)); })}><Plus className="h-4 w-4" />Add business rule</Button>
             : <Button size="sm" disabled={!biz.length} onClick={() => edit((x) => { x.dqRules.push(newTechnicalRule(x)); })}><Plus className="h-4 w-4" />Add technical rule</Button>}
@@ -159,6 +166,42 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
             biz.length === 0 ? (
               <EmptyState title="No quality rules yet" body="A business rule says what good data means, such as 'every customer has a country'. Link it to critical data elements and agree a target, an acceptable level and a minimum."
                 action={<Button onClick={() => edit((x) => { x.dqRules.push(newBusinessRule(x)); })}><Plus className="h-4 w-4" />Add a business rule</Button>} />
+            ) : layout === "table" && !phone ? (
+              <div className="space-y-2">
+                <Table className="text-xs" data-testid="rules-table">
+                  <TableHeader><TableRow>
+                    <TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Business rule</TableHead><TableHead>Dimension</TableHead>
+                    <TableHead>Target · acceptable · minimum %</TableHead><TableHead>Pass %</TableHead><TableHead>Technical rules</TableHead><TableHead>Cost / month ({formatMoney(m, 0).replace(/[\d\s.,]/g, "") || "EUR"})</TableHead><TableHead>Critical data</TableHead>
+                  </TableRow></TableHeader>
+                  <TableBody>
+                    {bizPaged.shown.map((r) => {
+                      const ru = rollup(m, r);
+                      const st = r.links.length ? worst(r.links.map((l) => bandStatus(ru.passRate, linkBands(r, l)))) : bandStatus(ru.passRate, ruleBands(r));
+                      const nTech = tech.filter((t) => t.implementsRuleId === r.id).length;
+                      return (
+                        <TableRow key={r.id} data-testid="rules-table-row" className="align-top">
+                          <TableCell title={BAND_LABEL[st]}><RagDot rag={st} /></TableCell>
+                          <TableCell className="min-w-48"><div className="font-medium">{r.name}</div>{r.check.trim() && <div className="text-muted-foreground">{r.check}</div>}</TableCell>
+                          <TableCell>
+                            <Select value={r.dimension} onValueChange={(v) => upd(r.id, (t) => { t.dimension = v as DQDimension; })}>
+                              <SelectTrigger className="h-8 w-32 text-xs" aria-label={`Dimension of ${r.name} (table)`}><SelectValue /></SelectTrigger>
+                              <SelectContent>{DQ_DIMENSIONS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell><BandInputs label={r.name} bands={ruleBands(r)} onChange={(k, v) => setBand(r, k, v)} /></TableCell>
+                          <TableCell className={cn("font-mono", st === "red" && "text-destructive")}>
+                            {ru.rolledUp ? `${ru.passRate}%` : <CommitInput type="number" step="0.1" min={0} max={100} className="w-20" label={`Measured pass % of ${r.name}`} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />}
+                          </TableCell>
+                          <TableCell className={cn(nTech === 0 && "text-warning-foreground")}>{nTech === 0 ? "None" : nTech}</TableCell>
+                          <TableCell><CommitInput type="number" min={0} step="100" className="w-24" label={`Cost per month of ${r.name}`} value={r.costPerMonth ?? ""} placeholder="None" onCommit={(v) => upd(r.id, (t) => applyCost(t, { amount: v }))} /></TableCell>
+                          <TableCell className="min-w-40">{r.links.length ? r.links.map((l) => cdeName(l.cdeId)).join(", ") : <span className="text-warning-foreground">None</span>}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+                <ShowMore paged={bizPaged} noun="business rules" />
+              </div>
             ) : (
               <div className="space-y-2">
                 {bizPaged.shown.map((r) => {

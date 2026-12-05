@@ -688,6 +688,26 @@ export interface RetentionRule {
   lastDisposal: string;
 }
 
+/** One approved (or requested) deviation from a data policy, with an end date. */
+export interface PolicyException {
+  id: string;
+  /** What is allowed that the policy would not allow, in one line. */
+  title: string;
+  /** The policy or standard it deviates from. */
+  policy: string;
+  requesterRoleId: string | null;
+  reason: string;
+  /** ISO date the exception was requested. */
+  requestedOn: string;
+  /** ISO date it ends; empty when not set. */
+  expiresOn: string;
+  residualRisk: "low" | "medium" | "high";
+  approverRoleId: string | null;
+  status: "requested" | "approved" | "rejected" | "closed";
+  /** The governance process it went through; the demo uses "Policy exception". */
+  processId: string | null;
+}
+
 /** A report or dashboard in the certified reports register. */
 export interface ReportAsset {
   id: string;
@@ -830,6 +850,8 @@ export interface PeriodSnapshot {
   findings: string[];
   /** Monthly cost of failure at the close, in the model currency. */
   exposure?: number;
+  /** Per critical data element: the lowest pass rate of its business rules at the close (only elements with a rule). */
+  cdeQuality?: Record<string, number>;
 }
 
 export interface ModelState {
@@ -878,6 +900,8 @@ export interface ModelState {
   retentionRules?: RetentionRule[];
   /** Certified reports register. */
   reports?: ReportAsset[];
+  /** Policy exceptions register. */
+  policyExceptions?: PolicyException[];
   /** Documents and records register (demo and new models). */
   documents?: DocumentRecord[];
   /** Change log, newest last, capped. */

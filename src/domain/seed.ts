@@ -102,7 +102,7 @@ import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
 import type { AiDataset, AiRule, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, SimulationRun, Workflow } from "./types";
 import { SCENARIOS } from "./scenarios";
 import { defaultChoices, simulate } from "./engine/simulation";
-import { seedCodeLists, seedMasterEntities, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
+import { seedCodeLists, seedMasterEntities, seedPolicyExceptions, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
 import { syncLineage, withSyncedLineage } from "./engine/lineage";
 
 export const SCHEMA_VERSION = "govos/3.0";
@@ -449,6 +449,7 @@ export function withDemoAdditions(old: ModelState): ModelState {
   if (old.retentionRules === undefined && old.reports === undefined) {
     next = { ...next, retentionRules: seed.retentionRules ?? [], reports: seed.reports ?? [], flows: (next.flows ?? []).map((f) => (f.contract ? f : { ...f, ...(seed.flows.find((s) => s.id === f.id && s.from === f.from && s.to === f.to)?.contract ? { contract: seed.flows.find((s) => s.id === f.id)!.contract! } : {}) })) };
   }
+  if (old.policyExceptions === undefined && !old.example) next = { ...next, policyExceptions: seed.policyExceptions ?? [] };
   if (old.documents === undefined && old.auditLog === undefined && old.periods === undefined) {
     next = { ...next, documents: seed.documents ?? [], auditLog: seed.auditLog ?? [], periods: seed.periods ?? [] };
   }
@@ -635,6 +636,7 @@ export function createSeed(): ModelState {
     flows: withSeedContracts(structuredClone(FLOWS)),
     masterEntities: seedMasterEntities(),
     retentionRules: seedRetentionRules(),
+    policyExceptions: seedPolicyExceptions(),
     reports: seedReports(CDES),
     codeLists: seedCodeLists(),
     processingActivities: seedProcessingActivities(),
@@ -696,6 +698,7 @@ export function createBlankModel(): ModelState {
   m.codeLists = [];
   m.processingActivities = [];
   m.retentionRules = [];
+  m.policyExceptions = [];
   m.reports = [];
   m.documents = [];
   m.auditLog = [];

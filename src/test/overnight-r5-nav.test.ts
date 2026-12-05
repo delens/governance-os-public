@@ -7,9 +7,9 @@ const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
 describe("registers navigation", () => {
   const s = src("src/routes/registers.tsx");
-  it("groups the nine registers under three plain headings", () => {
+  it("groups the ten registers (policy exceptions added in review-b R12) under three plain headings", () => {
     for (const g of ['"Shared data"', '"Privacy and records"', '"Proof"']) expect(s).toContain(`label: ${g}`);
-    expect(s.match(/\{ id: "[a-z]+", name: "/g)).toHaveLength(9);
+    expect(s.match(/\{ id: "[a-z]+", name: "/g)).toHaveLength(10);
   });
   it("uses one picker on a phone instead of four rows of tabs", () => {
     expect(s).toContain('aria-label="Choose a register"');

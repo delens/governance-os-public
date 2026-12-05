@@ -1,4 +1,4 @@
-import type { CodeList, DataContract, DataElement, DataFlow, MasterEntity, ProcessingActivity, ReportAsset, RetentionRule } from "./types";
+import type { CodeList, DataContract, DataElement, DataFlow, MasterEntity, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "./types";
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
@@ -95,3 +95,10 @@ export function withSeedContracts(flows: DataFlow[]): DataFlow[] {
   };
   return flows.map((f) => (c[f.id] ? { ...f, contract: c[f.id]! } : f));
 }
+
+/** Halvard policy exceptions: one running inside its dates, one past its end date, one still waiting for a decision. */
+export const seedPolicyExceptions = (): PolicyException[] => [
+  { id: "px-supplier-migration", title: "Supplier records changed without the second check during the plant system migration", policy: "Master data change control standard", requesterRoleId: "r-ops-owner", reason: "The migration loads about 4,000 supplier records in two weekends; the second check would hold the plant cutover by three weeks. Every change is logged and sampled afterwards.", requestedOn: day(-45), expiresOn: day(40), residualRisk: "medium", approverRoleId: "r-cdo", status: "approved", processId: "p-policy" },
+  { id: "px-campaign-emails", title: "Campaign contact list kept 24 months instead of 12", policy: "Retention schedule", requesterRoleId: "r-cust-owner", reason: "Seasonal campaigns reuse last year's list; consent is refreshed at the next campaign.", requestedOn: day(-200), expiresOn: day(-12), residualRisk: "high", approverRoleId: "r-hodg", status: "approved", processId: "p-policy" },
+  { id: "px-pricing-sandbox", title: "Pricing study uses unmasked order lines in the analytics sandbox", policy: "Data classification and handling standard", requesterRoleId: "r-sales-owner", reason: "Masking breaks the joins the study needs; access limited to two analysts for eight weeks.", requestedOn: day(-6), expiresOn: day(50), residualRisk: "high", approverRoleId: null, status: "requested", processId: "p-policy" },
+];

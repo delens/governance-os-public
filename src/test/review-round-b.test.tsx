@@ -57,8 +57,9 @@ describe("phone card tables", () => {
     expect(t.querySelector("td[colspan]")!.hasAttribute("data-label")).toBe(false);
   });
   it("the remaining wide tables use it", () => {
-    // DqRules and configure no longer have wide tables (night round B5: read-first cards with a drawer).
-    for (const f of ["components/gov/DqRules.tsx", "routes/configure.tsx"]) expect(src(f)).not.toMatch(/<Table[ >]/);
+    // DqRules and configure lead with read-first cards (night round B5). Review-b R9 adds an opt-in table that phones never get.
+    expect(src("components/gov/DqRules.tsx")).toMatch(/layout === "table" && !phone/);
+    expect(src("routes/configure.tsx")).toMatch(/view === "table" && !phone/);
     for (const f of ["routes/dq-issues.tsx", "routes/simulate.tsx", "routes/protect.tsx", "routes/change.tsx", "components/gov/DqScorecard.tsx"]) {
       expect(src(f)).toContain("<StackTable");
       expect(src(f)).not.toMatch(/<Table[ >]/);
