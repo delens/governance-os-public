@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: day rounds D10 and D11, the committee view and Start here pick up controls and deadlines (839 tests)
+1. **Steering report** (D10): the summary goes from four figures to eight: roles with a person, controls working (with findings and overdue or untested), measures on target (with off target) and open issues past their deadline join maturity, mission coverage, critical data owned and open issues.
+2. **Start here** (D11): "Needs attention" also lists controls that are not effective or overdue for a test, and issues past their deadline. Each line links to its page (Missions, Controls, Quality) instead of one "Open Missions" button.
+
 ### 5 December, CET: day rounds D8 and D9, controls and measures show whether they work (837 tests)
 1. **Control testing** (D8): each control can record the day it was last performed or tested and what the test found (effective, partly effective, not effective). The control framework opens with a strip: effective, partly effective, not effective, test overdue (past its frequency plus a quarter of grace; event-driven and continuous controls are sampled quarterly) and not tested yet. Each control shows its "Last test", and gaps name a first test, an overdue test or a fix and retest. Halvard: 10 effective, 4 partly, 1 not effective (board reports from certified datasets), 2 overdue (lineage attestation, ownership matrix), 1 not tested (the new AI data rules review), in line with the rest of the demo. The finished example is all effective. Older saved demos get the same dates. Health is unchanged (38).
 2. **Measures** (D9): the KPI tab opens with on target, close to target, off target, improving and getting worse; off-target measures come first, and each one says whether it is better or worse than its previous value. The blueprint's Controls table gains a "Last test" column, and the output register sums up the last tests.
