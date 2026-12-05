@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET morning: day rounds D3 and D4, key figures on the Operating model and Quality pages (825 tests)
+1. **Operating model** (D3): a key-figure strip leads the page: organisation model, governance bodies, roles with a person (vacant in red), roles without a backup and critical data with an owner. On a phone the folded sections show their summary in red when something needs a person (vacant roles, critical data without an owner).
+2. **Quality** (D4): five figures above the issue list: open issues with the critical and high mix, past the deadline (plus how many fall due in the next 36 hours), open with no owner, estimated cost per month while open, and closed with the median days from logged to closed. The duplicate "open" and "SLA breached" chips are gone; the "without owner" filter link stays.
+
 ### 5 December, CET morning: day rounds D1 and D2, at-a-glance figures come back (823 tests)
 1. **Start here** (D1): "How you are doing" now shows six figures without a click: model health, critical data with an owner, open data issues, mission coverage (with weak missions), roles with a person (vacant and without a backup) and AI data rules in good shape. The top three weaknesses sit under it with Details and Fix, so the gaps are visible before "Show the full dashboard". The full dashboard no longer repeats the weakness list.
 2. **Workflows** (D2): a summary strip (workflows and steps, workflows with a critical issue, steps with a vacant owner, steps with no escalation, workflows over the compliance window); each workflow in the list shows steps, end-to-end hours (red when over the window) and issue count; a legend explains the dots; step cards wrap instead of scrolling sideways, and stack full width on a phone.
