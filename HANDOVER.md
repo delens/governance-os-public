@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 02:59 CET: night rounds B19 and B20, report tables and About on a phone (770 tests)
+1. **Steering committee report**: long tables show five rows on screen with "Show all N" (issues, gaps, data quality, AI rules, decisions, cost owners); missions, registers and the 90-day plan stay whole; printing always includes every row. Desktop 6192 -> 5501 px.
+2. **About on a phone**: "What it does" is a divided list instead of six cards; each regulation note shows two lines with "Read more". Phone 4048 -> 3417 px.
+
 ### 5 December, 02:30 CET: night rounds B17 and B18, blueprint on a phone and legible badges (763 tests)
 1. **Blueprint on a phone**: the contents list is hidden below large screens (the section headings already are the contents) and padding is tighter.
 2. **12 px minimum for badges and labels**: severity and gap badges, diagnostic plan tags, report figure labels and footer, ownership labels on Configure, the bias screen note and roadmap tags. Share of sub-12 px text on phones: Configure 19.7% -> 0.9%, Diagnose 16.1% -> 1.6%, Protect, Report and Roadmap to 0%.
