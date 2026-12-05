@@ -142,8 +142,27 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const [openFit, setOpenFit] = useState<string | null>(null);
   const [showAllImpl, setShowAllImpl] = useState(false);
   const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
+  const held = m.roles.length - vacant;
+  const noBackup = m.roles.filter((r) => !r.backupRoleId || !m.roles.some((x) => x.id === r.backupRoleId)).length;
+  const ownedCdes = m.cdes.length - unownedCount;
+  const facts: [string, string, string | null, boolean][] = [
+    ["Organisation model", model.name, null, false],
+    ["Governance bodies", `${m.bodies.length}`, null, false],
+    ["Roles with a person", `${held} / ${m.roles.length}`, vacant ? `${vacant} vacant` : unnamed ? `${unnamed} to name` : "all held", vacant > 0],
+    ["Roles without a backup", `${noBackup}`, noBackup ? `of ${m.roles.length} roles` : "every role covered", noBackup > 0],
+    ["Critical data with an owner", `${ownedCdes} / ${m.cdes.length}`, unownedCount ? `${unownedCount} without an owner` : "all owned", unownedCount > 0],
+  ];
   return (
     <div className="space-y-4">
+      <dl data-testid="design-facts" className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3 sm:grid-cols-3 lg:grid-cols-5">
+        {facts.map(([k, v, sub, bad], i) => (
+          <div key={k} className={cn("min-w-0", i === 0 && "col-span-2 sm:col-span-1")}>
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd className={cn("font-mono text-base font-semibold", bad && "text-destructive")}>{v}</dd>
+            {sub && <dd className={cn("text-xs", bad ? "text-destructive" : "text-muted-foreground")}>{sub}</dd>}
+          </div>
+        ))}
+      </dl>
       <nav aria-label="On this page" data-testid="design-jump" className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-sm md:flex">
         <span className="text-muted-foreground">On this page:</span>
         <a className="text-primary hover:underline" href="#org-model-card">Model <span className="text-muted-foreground">({model.name})</span></a>
@@ -197,7 +216,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
         </CardContent>
       </Card>
       </PhoneCollapse>
-      <PhoneCollapse id="structure" label="Governance structure" summary={`${m.bodies.length} bodies, ${m.roles.length} roles${vacant > 0 ? `, ${vacant} vacant` : ""}`}>
+      <PhoneCollapse id="structure" label="Governance structure" summary={`${m.bodies.length} bodies, ${m.roles.length} roles${vacant > 0 ? `, ${vacant} vacant` : ""}`} alert={vacant > 0}>
       <Card id="structure-card" className="scroll-mt-16">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle>Governance structure</CardTitle>
@@ -217,7 +236,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
       </PhoneCollapse>
       <BodySheet bodyId={editBody} onClose={() => setEditBody(null)} />
       <PhoneCollapse id="who-answers" label="Who answers for what" summary="Every role against what it owns or looks after"><TeamView m={m} onEdit={onEdit} /></PhoneCollapse>
-      <PhoneCollapse id="cde-ownership" label="Critical data element ownership" summary={`${m.cdes.length} elements, ${unownedCount} without an owner`} forceOpen={Boolean(qUrl || ownerUrl)}>
+      <PhoneCollapse id="cde-ownership" label="Critical data element ownership" summary={unownedCount ? `${m.cdes.length} elements, ${unownedCount} without an owner` : `${m.cdes.length} elements, all owned`} alert={unownedCount > 0} forceOpen={Boolean(qUrl || ownerUrl)}>
       <Card id="cde-ownership" className="scroll-mt-16">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
           <CardTitle>Critical data element ownership{m.cdes.length > 0 && <span className="ml-1 font-normal text-muted-foreground">({cdeRows.length === m.cdes.length ? m.cdes.length : `${cdeRows.length} of ${m.cdes.length}`})</span>}</CardTitle>

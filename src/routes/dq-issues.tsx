@@ -2,7 +2,7 @@ import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
-import { PageHeader, RoleSelect, SevBadge } from "@/components/gov/ui";
+import { PageHeader, RoleSelect, SevBadge, Stat } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { EmptyState } from "@/components/gov/help";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { CostField } from "@/components/gov/CostField";
-import { applyCost } from "@/domain/engine/cost";
+import { applyCost, formatMoney } from "@/domain/engine/cost";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { bandStatus, closeBlocker, effectivePassRate, linkBands, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
@@ -58,6 +58,27 @@ function slaStatus(i: DQIssue, now = Date.now()): { label: string; tone: "ok" | 
   if (days < 1.5) return { label: `Due in ${Math.max(0, Math.round(days * 24))}h`, tone: "warn" };
   return { label: `Due in ${Math.round(days)}d`, tone: "ok" };
 }
+/** Key figures for the top of the Quality page: severity mix, deadlines coming up, estimated cost and time to close. */
+function issueFigures(m: ModelState, now = Date.now()) {
+  const open = m.dqIssues.filter((i) => i.stage !== "Closed");
+  const closed = m.dqIssues.filter((i) => i.stage === "Closed");
+  const days = closed.map((i) => {
+    const end = [...i.history].reverse().find((h) => h.stage === "Closed")?.at;
+    const d = end ? (Date.parse(end) - Date.parse(i.opened)) / 86400000 : NaN;
+    return Number.isFinite(d) && d >= 0 ? d : null;
+  }).filter((d): d is number => d !== null).sort((a, b) => a - b);
+  const mid = days.length ? (days.length % 2 ? days[(days.length - 1) / 2]! : (days[days.length / 2 - 1]! + days[days.length / 2]!) / 2) : null;
+  const est = open.filter((i) => typeof i.costPerMonth === "number" && i.costPerMonth > 0);
+  return {
+    critical: open.filter((i) => i.severity === "critical").length,
+    high: open.filter((i) => i.severity === "high").length,
+    dueSoon: open.filter((i) => slaStatus(i, now).tone === "warn").length,
+    cost: est.reduce((a, i) => a + (i.costPerMonth ?? 0), 0),
+    estimated: est.length,
+    closed: closed.length,
+    medianDays: mid === null ? null : Math.max(1, Math.round(mid)),
+  };
+}
 const TONE = { ok: "text-success", warn: "text-warning-foreground font-semibold", bad: "text-destructive font-semibold", done: "text-muted-foreground" };
 /** Effective owner: the issue's owner, otherwise the CDE's accountable owner. */
 const ownerOf = (m: ModelState, i: DQIssue) => issueOwnerOf(m, i);
@@ -85,6 +106,7 @@ function DqIssues() {
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
   const cde = (id: string) => m.cdes.find((c) => c.id === id);
+  const figures = useMemo(() => issueFigures(m), [m]);
   const phone = usePhoneWidth();
   const [allClosed, setAllClosed] = useState(false);
   const doAdvance = (i: DQIssue) => {
@@ -96,9 +118,14 @@ function DqIssues() {
     <div className="space-y-4">
       <PageHeader title="Quality" desc="Single issue log for critical data elements: lifecycle Logged → Triage → Assigned → Remediation → Validation → Closed, with SLAs by severity and owners derived from CDE ownership."
         actions={<Button onClick={() => setLogOpen(true)}><Plus className="h-4 w-4" />Log new issue</Button>} />
+      <div data-testid="quality-figures" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
+        <Stat label="Open issues" value={openCount} sub={`${figures.critical} critical, ${figures.high} high`} tone={figures.critical ? "bad" : openCount ? "warn" : "good"} />
+        <Stat label="Past the deadline" value={breached} sub={figures.dueSoon ? `${figures.dueSoon} more due in the next 36 hours` : "none due in the next 36 hours"} tone={breached ? "bad" : figures.dueSoon ? "warn" : "good"} />
+        <Stat label="Open with no owner" value={unowned} sub={unowned ? "nobody is answerable yet" : "every open issue has an owner"} tone={unowned ? "bad" : "good"} />
+        <Stat label="Cost while open" value={figures.estimated ? `${formatMoney(m, figures.cost)}` : "—"} sub={figures.estimated ? figures.estimated === openCount ? `per month, all ${openCount} open issues estimated` : `per month, ${figures.estimated} of ${openCount} open issues estimated` : "no estimates yet"} />
+        <div className="col-span-2 lg:col-span-1 [&>*]:h-full"><Stat label="Closed" value={figures.closed} sub={figures.medianDays !== null ? `median ${figures.medianDays} day${figures.medianDays === 1 ? "" : "s"} from logged to closed` : "none closed yet"} /></div>
+      </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Badge variant="outline">{openCount} open</Badge>
-        <Badge variant={breached ? "destructive" : "outline"}>{breached} SLA breached</Badge>
         {unowned > 0 && ownerId === undefined
           ? <Link to="/dq-issues" search={{ owner: "none", open: true }} data-testid="unowned-issues-link" className={cn(badgeVariants({ variant: "outline" }), "border-destructive/40 text-destructive hover:bg-destructive/10")}>{unowned} without owner →</Link>
           : <Badge variant="outline">{unowned} without owner</Badge>}
