@@ -636,7 +636,9 @@ function RaciTab() {
   const { q: qUrl } = Route.useSearch();
   const [procQ, setProcQ] = useUrlQuery(qUrl);
   const shown = m.processes.filter((p) => (!onlyProblems || checks[p.id]!.issues.length > 0) && matchesQuery(procQ, p.name, p.description));
-  const procPaged = usePaged(shown, `${onlyProblems}|${procQ}`);
+  // By process: the ones that need attention come first, then the rest in their usual order.
+  const byProcess = [...shown.filter((p) => checks[p.id]!.issues.length > 0), ...shown.filter((p) => checks[p.id]!.issues.length === 0)];
+  const procPaged = usePaged(byProcess, `${onlyProblems}|${procQ}`);
   // The matrix shows the roles that carry a letter somewhere; the others are one tick away.
   const [showUnused, setShowUnused] = useState(false);
   const usedRoleIds = new Set(Object.values(m.raci).flatMap((row) => Object.entries(row ?? {}).filter(([, v]) => v).map(([id]) => id)));
@@ -674,7 +676,7 @@ function RaciTab() {
       <CardContent>
         {view === "process" ? (
           <>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 md:items-start">
             {procPaged.shown.map((p) => <ProcessRaciCard key={p.id} m={m} processId={p.id} issues={checks[p.id]!.issues} onDelete={() => removeProcess(p.id, p.name)} />)}
           </div>
           {m.processes.length > 0 && shown.length === 0 && <p className="py-3 text-sm text-muted-foreground" data-testid="process-no-match">No process matches. <button type="button" className="underline" onClick={() => { setProcQ(""); setOnlyProblems(false); }}>Clear the search</button></p>}
@@ -768,14 +770,21 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
   const list = raciAssignments(m, processId);
   const free = m.roles.filter((r) => !m.raci[processId]?.[r.id]);
   const setValue = (roleId: string, v: RaciValue) => edit((x) => { const row = (x.raci[processId] ??= {}); if (v) row[roleId] = v; else delete row[roleId]; });
-  return (
-    <div className={cn("rounded-lg border bg-card p-3 print:break-inside-avoid", issues.length > 0 && "border-destructive/40")}>
+  const [open, setOpen] = useState(false);
+  const canFold = issues.length === 0 && list.length > 0;
+  const names = (k: RaciValue) => list.filter((a) => a.value === k).map((a) => a.roleName);
+  const r = names("R"), c = names("C").length, inf = names("I").length;
+  const card = (
+    <div className={cn("rounded-lg border bg-card p-3 print:break-inside-avoid", issues.length > 0 && "border-destructive/40")} data-testid="raci-card">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
         <div className="min-w-0">
           <CommitInput className="h-8 w-full font-medium" value={p.name} onCommit={(v) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t && v.trim()) t.name = v.trim(); })} />
           {p.description && <p className="mt-1 text-xs text-muted-foreground">{p.description}</p>}
         </div>
-        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 print:hidden" aria-label={`Delete ${p.name}`} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+        <div className="flex shrink-0 items-center gap-1 print:hidden">
+          {canFold && open && <Button size="sm" variant="ghost" aria-expanded onClick={() => setOpen(false)}>Done</Button>}
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Delete ${p.name}`} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+        </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         {issues.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
@@ -814,6 +823,23 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
         </div>
       )}
     </div>
+  );
+  if (!canFold || open) return card;
+  return (
+    <>
+      <div className="rounded-lg border bg-card p-3 print:hidden" data-testid="raci-card-summary">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-sm font-medium">{p.name}</div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">A</span> {names("A")[0]} · <span className="font-medium text-foreground">R</span> {r[0]}{r.length > 1 ? ` +${r.length - 1}` : ""}{c ? ` · ${c} consulted` : ""}{inf ? ` · ${inf} told` : ""}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" className="shrink-0" aria-expanded={false} onClick={() => setOpen(true)} aria-label={`Change who does what on ${p.name}`}>Change</Button>
+        </div>
+      </div>
+      <div className="hidden print:block">{card}</div>
+    </>
   );
 }
 
