@@ -10,6 +10,7 @@ export interface StartItem {
   missionId: string;
   mission: string;
   title: string;
+  action: string;
   situation: string;
   score: number;
   target: number;
@@ -33,7 +34,7 @@ export function whereToStart(m: ModelState): StartItem[] {
       const quickWin = gap >= 1 && q.effort === "S" && q.impact >= 3;
       return {
         id: q.id, missionId: q.missionId, mission: MISSIONS.find((x) => x.id === q.missionId)?.name ?? q.missionId,
-        title: q.title, situation: q.situation, score, target, gap, impact: q.impact, effort: q.effort,
+        title: q.title, action: q.action, situation: q.situation, score, target, gap, impact: q.impact, effort: q.effort,
         effortN: EFFORT_N[q.effort], severity, quickWin, fix: q.fix,
       };
     })

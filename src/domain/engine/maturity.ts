@@ -35,6 +35,28 @@ export function assessedMissionIds(m: ModelState): string[] {
   return MISSIONS.filter((mission) => qs.some((q) => q.missionId === mission.id)).map((x) => x.id);
 }
 
+/** Missions with at least one answered situation: what "N of 6 missions assessed" counts. */
+export function answeredMissionIds(m: ModelState): string[] {
+  const qs = questionsInPlay(m).filter((q) => m.answers[q.id] != null);
+  return MISSIONS.filter((mission) => qs.some((q) => q.missionId === mission.id)).map((x) => x.id);
+}
+
+/** Label for the maturity figure: "Not assessed yet" before any answer, else the level and how many missions it covers. */
+export function maturityFigure(m: ModelState, maturity: number, name: string): { value: string; sub: string } {
+  const n = answeredMissionIds(m).length;
+  if (n === 0) return { value: "—", sub: "Not assessed yet: answer the diagnostic" };
+  return { value: `${maturity} / 5`, sub: n < 6 ? `${name} · ${n} of 6 missions assessed` : name };
+}
+
+/** Seats with no person: vacant ones (a real gap) and starter seats still to be named. */
+export function seatCounts(m: ModelState): { named: number; vacant: number; toName: number } {
+  const named = m.roles.filter((r) => r.holder).length;
+  const toName = m.roles.filter((r) => !r.holder && r.template === true).length;
+  return { named, vacant: m.roles.length - named - toName, toName };
+}
+export const seatSub = (c: { vacant: number; toName: number }): string =>
+  c.vacant + c.toName === 0 ? "every role held" : [c.vacant && `${c.vacant} vacant`, c.toName && `${c.toName} starter seat${c.toName === 1 ? "" : "s"} to name`].filter(Boolean).join(", ");
+
 export function overallMaturity(m: ModelState): number {
   const assessed = new Set(assessedMissionIds(m));
   const s = missionScores(m).filter((x) => assessed.has(x.missionId));

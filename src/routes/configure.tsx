@@ -64,7 +64,7 @@ function Configure() {
           <TabsTrigger value="workflows">Workflows</TabsTrigger>
           <TabsTrigger value="rules">DQ rules</TabsTrigger>
           <TabsTrigger value="controls">Controls</TabsTrigger>
-          <TabsTrigger value="kpis">KPIs</TabsTrigger>
+          <TabsTrigger value="kpis">Measures (KPIs)</TabsTrigger>
         </TabsList>
         <TabsContent value="workflows"><WorkflowsTab q={q} /></TabsContent>
         <TabsContent value="rules"><DqRulesTab q={q} /></TabsContent>
@@ -387,6 +387,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
   for (const k of m.kpis) { const r = kpiRag(m, k); if (r === "green" || r === "amber" || r === "red") rag[r] += 1; }
   const [view, setView] = useViewMode("kpis");
   const phone = usePhoneWidth();
+  const roleName = (id: string | null | undefined) => (id ? m.roles.find((r) => r.id === id)?.name ?? id : "None");
   const better = m.kpis.filter((k) => move(k) > 0).length;
   const worse = m.kpis.filter((k) => move(k) < 0).length;
   if (m.kpis.length === 0) return (
@@ -411,7 +412,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
         <div className="flex flex-wrap items-center justify-between gap-2"><ListSearch f={f} noun="measures" /><ViewToggle mode={view} onChange={setView} testId="kpi-view" /></div>
         {view === "table" && !phone ? (
           <Table className="mt-2 text-sm" data-testid="kpi-table">
-            <TableHeader><TableRow><TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Measure and formula</TableHead><TableHead className="text-right">Current</TableHead><TableHead>Target</TableHead><TableHead className="text-right">Previous</TableHead><TableHead className="text-right">Change</TableHead><TableHead>Mission</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Measure and formula</TableHead><TableHead className="text-right">Current</TableHead><TableHead>Target</TableHead><TableHead className="text-right">Previous</TableHead><TableHead className="text-right">Change</TableHead><TableHead>Owner</TableHead><TableHead>Mission</TableHead></TableRow></TableHeader>
             <TableBody>{f.paged.shown.map((k) => {
               const tr = kpiTrend(m, k);
               const prev = tr.length >= 2 ? tr[tr.length - 2] : undefined;
@@ -426,6 +427,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
                   <TableCell className="whitespace-nowrap"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></TableCell>
                   <TableCell className="text-right font-mono text-xs">{prev ?? "—"}</TableCell>
                   <TableCell className={cn("text-right font-mono text-xs", move(k) > 0 && "text-success", move(k) < 0 && "text-destructive")}>{delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta}`}</TableCell>
+                  <TableCell className="min-w-40"><RoleSelect m={m} value={k.ownerRoleId ?? null} allowNone label={`Owner of ${k.name}`} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t) t.ownerRoleId = v ?? null; })} /></TableCell>
                   <TableCell className={cn("text-xs", !mission && "text-warning-foreground")}>{mission?.short ?? "None"}</TableCell>
                 </TableRow>
               );
@@ -444,8 +446,8 @@ function KpisTab({ q }: { q?: string | undefined }) {
                 badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-xs">live</Badge>}</span>}
                 sub={<div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={tr} />{prev !== undefined && <span data-testid="kpi-move" className={cn("text-xs", move(k) < 0 ? "text-destructive" : "text-muted-foreground")}>{move(k) > 0 ? "Better" : move(k) < 0 ? "Worse" : "No change"} than before ({prev})</span>}</div>}
                 menu={<OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />}
-                facts={[["Mission", mission?.short ?? "None", !mission]]}
-                gaps={[!mission && "mission"]}
+                facts={[["Owner", roleName(k.ownerRoleId), !k.ownerRoleId], ["Mission", mission?.short ?? "None", !mission]]}
+                gaps={[!mission && "mission", !k.ownerRoleId && "owner"]}
                 description={k.metric ? "Measure computed from the model. Each field saves when you leave it." : "Measure. Each field saves when you leave it."}>
                 <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of measure ${k.id}`} className="font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></Field>
                 <Field label="Current">
@@ -453,6 +455,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
                     : <CommitInput type="number" label={`Current value of ${k.name}`} className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
                 </Field>
                 <Field label="Target"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></Field>
+                <Field label="Owner" className="sm:col-span-2"><RoleSelect m={m} value={k.ownerRoleId ?? null} allowNone label={`Owner of ${k.name}`} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t) t.ownerRoleId = v ?? null; })} /></Field>
                 <Field label="Mission" className="sm:col-span-2"><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!mission ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></Field>
                 <Field label="How it is calculated" className="sm:col-span-2"><p className="text-xs">{k.formula}</p></Field>
               </ReadFirstCard>

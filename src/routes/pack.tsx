@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { maturityFigure, seatCounts } from "@/domain/engine/maturity";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { GitCompare, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const SEV: Record<Severity, string> = { critical: "text-destructive", high: "tex
 const SHOWN_CHANGES = 4;
 const LIGHT: Record<Light, { dot: string; label: string }> = {
   red: { dot: "bg-destructive", label: "Act now" }, amber: { dot: "bg-warning", label: "Gap" }, green: { dot: "bg-success", label: "OK" },
+  none: { dot: "border border-muted-foreground/60 bg-transparent", label: "Nothing to check yet" },
 };
 
 function Section({ n, title, children, note, breakBefore }: { n: number; title: string; children: ReactNode; note?: string; breakBefore?: boolean }) {
@@ -125,17 +127,21 @@ function PackPage() {
 
           <div className="mt-6 grid grid-cols-2 divide-x divide-border border-y bg-muted/30 sm:grid-cols-5 print:mt-4 print:grid-cols-5">
             <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? undefined : "add " + ready.missing.join(" and ")} />
-            <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.maturityName} />
+            <Fig label="Maturity" {...maturityFigure(m, s.maturity, s.maturityName)} />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
             <Fig label="Cost of poor quality" value={r.exposure ? money(r.exposure.total) : "—"} sub={r.exposure ? (sp?.exposure && sp.exposure.before !== sp.exposure.now ? `a month, was ${money(sp.exposure.before)}` : "a month, estimated") : "no estimates yet"} />
           </div>
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="pack-asof">
+            Figures as at {r.date}, read from the model when the pack was opened.{" "}
+            {diff ? <>Changes are measured against the saved file {fileName}.</> : sp ? <>Changes are measured against the last closed period, {sp.since.label} (closed {sp.since.at.slice(0, 10)}).</> : <>No period has been closed yet, so there is nothing to compare with.</>}
+          </p>
 
           <Section n={++section} title="Executive summary">
             <h3 className="text-xs font-medium text-muted-foreground">Health summary</h3>
             <p className="mt-2 text-sm leading-relaxed">
               {ready.scored ? <>Model health is <strong>{s.health}/100</strong>. </> : <>{ready.note} </>}
-              <strong>{r.people.vacant.length}</strong> {r.people.vacant.length === 1 ? "role is" : "roles are"} vacant, with {r.people.named} of {r.people.roles} roles having a named person. Mission coverage averages <strong>{s.coverage}%</strong>.
+              {(() => { const c = seatCounts(m); return <><strong>{c.vacant}</strong> {c.vacant === 1 ? "role is" : "roles are"} vacant{c.toName ? <>, {c.toName} starter seat{c.toName === 1 ? " is" : "s are"} still to name</> : null}, and {c.named} of {m.roles.length} roles have a named person. </>; })()}Mission coverage averages <strong>{s.coverage}%</strong>.
             </p>
             {costLine && <p className="mt-2 text-sm leading-relaxed" data-testid="pack-cost">{costLine}{currencyNote(m) ? ` ${currencyNote(m)}` : ""}</p>}
             <h3 className="mt-5 text-sm font-semibold print:mt-3">Decisions for the committee</h3>
@@ -177,7 +183,7 @@ function PackPage() {
               {risk.map((x) => (
                 <li key={x.area} className="grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] gap-3 py-2 print:py-1 print:text-xs" data-testid="pack-risk-row" data-light={x.light}>
                   <span className="flex items-start gap-2 font-medium"><span aria-hidden className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full print:[print-color-adjust:exact]", LIGHT[x.light].dot)} />{x.area}</span>
-                  <span><span className="sr-only">{LIGHT[x.light].label}: </span><span className={cn("mr-1 text-xs font-semibold uppercase", x.light === "red" ? "text-destructive" : x.light === "amber" ? "text-warning-foreground" : "text-success")}>{LIGHT[x.light].label}</span>{x.what}</span>
+                  <span><span className={cn("mr-1 text-xs font-semibold uppercase", x.light === "red" ? "text-destructive" : x.light === "amber" ? "text-warning-foreground" : x.light === "none" ? "text-muted-foreground" : "text-success")}>{LIGHT[x.light].label}<span className="sr-only">:</span></span> {x.what}</span>
                 </li>
               ))}
             </ul>

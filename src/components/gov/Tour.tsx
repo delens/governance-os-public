@@ -7,12 +7,22 @@ import { OPEN_TOUR_EVENT } from "./tour-events";
 const TOUR_SEEN_KEY = "govos-tour-v1";
 
 /** Short first-run tour. Opens once for a new visitor, can be skipped, and can be reopened from the Help button. */
-export function TourDialog() {
+export function TourDialog({ suppressAuto = false }: { suppressAuto?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    try { if (localStorage.getItem(TOUR_SEEN_KEY) !== "1") setOpen(true); } catch { /* storage blocked: skip the auto tour */ }
+    // Not on a "page not found": the tour waits until the visitor reaches a real page.
+    // The page can settle a moment after the shell mounts, so look once it has rendered.
+    if (suppressAuto) return;
+    const t = window.setTimeout(() => {
+      if (document.querySelector('[data-testid="not-found"]')) return;
+      try { if (localStorage.getItem(TOUR_SEEN_KEY) !== "1") setOpen(true); } catch { /* storage blocked: skip the auto tour */ }
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [suppressAuto]);
+
+  useEffect(() => {
     const on = () => { setI(0); setOpen(true); };
     window.addEventListener(OPEN_TOUR_EVENT, on);
     return () => window.removeEventListener(OPEN_TOUR_EVENT, on);

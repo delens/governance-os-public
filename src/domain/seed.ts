@@ -8,7 +8,10 @@ import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
 import { alignKpiHistory } from "./engine/metrics";
-import { applyDemoControlTests, applyDemoCosts, seedAuditLog, seedDocuments, seedPeriods } from "./seed-records";
+import { applyDemoControlTests, applyDemoCosts, seedAuditLog, seedCdeQuality, seedDocuments, seedPeriods } from "./seed-records";
+import { snapshotNow } from "./engine/periods";
+
+const SEED_BACK: Record<string, number> = { "pd-seed-00": 3, "pd-seed-01": 2, "pd-seed-1": 1 };
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
@@ -371,19 +374,19 @@ const CONTROLS: Control[] = [
 ];
 
 const KPIS: Kpi[] = [
-  { id: "k1", name: "% CDEs with named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_owned", history: [70, 75, 78, 80, 82, 85] },
-  { id: "k2", name: "% CDEs certified", formula: "Certified CDEs / total CDEs", target: 80, current: 0, unit: "%", direction: "higher", metric: "cde_certified", history: [35, 40, 45, 48, 52, 55] },
-  { id: "k3", name: "DQ issues closed within SLA", formula: "Issues closed on time / closed issues", target: 90, current: 72, unit: "%", direction: "higher", metric: "dq_sla_closure", history: [60, 64, 70, 68, 71, 72] },
-  { id: "k4", name: "Lineage coverage of critical CDEs", formula: "Average lineage coverage of all critical data elements", target: 85, current: 0, unit: "%", direction: "higher", metric: "lineage", history: [58, 62, 65, 68, 70, 72] },
-  { id: "k5", name: "Avg issue resolution time", formula: "Mean days from Logged to Closed", target: 10, current: 14.5, unit: "days", direction: "lower", metric: "dq_avg_resolution", history: [21, 19, 18, 16, 15, 14.5] },
-  { id: "k6", name: "Approved glossary terms", formula: "Count of glossary terms in Approved status", target: 20, current: 0, unit: "terms", direction: "higher", metric: "terms_approved", history: [4, 5, 6, 8, 9, 10] },
-  { id: "k7", name: "Open critical DQ issues", formula: "Count of open issues with critical severity", target: 0, current: 0, unit: "issues", direction: "lower", metric: "open_critical_dq", history: [5, 4, 4, 3, 3, 2] },
-  { id: "k8", name: K8.name, formula: K8.formula, target: 100, current: 0, unit: "%", direction: "higher", metric: "steward_util", history: [...K8.history] },
-  { id: "k9", name: "% CDEs covered by a DQ rule", formula: "CDEs linked to at least one DQ rule / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_rule_coverage", history: [12, 16, 20, 24, 28, 30] },
-  { id: "k10", name: "% CDEs linked to an approved term", formula: "CDEs implementing an approved glossary term / total CDEs", target: 90, current: 0, unit: "%", direction: "higher", metric: "cde_term_linked", history: [20, 24, 28, 32, 36, 40] },
-  { id: "k11", name: "% data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 0, unit: "%", direction: "higher", metric: "flows_controlled", history: [25, 30, 33, 38, 42, 42] },
-  { id: "k12", name: "% mission outputs approved", formula: "Approved outputs / outputs in the register", target: 80, current: 0, unit: "%", direction: "higher", metric: "artefacts_approved", history: [18, 22, 26, 29, 32, 34] },
-  structuredClone(AI_KPI),
+  { id: "k1", ownerRoleId: "r-hodg", name: "% CDEs with named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_owned", history: [70, 75, 78, 80, 82, 85] },
+  { id: "k2", ownerRoleId: "r-hodg", name: "% CDEs certified", formula: "Certified CDEs / total CDEs", target: 80, current: 0, unit: "%", direction: "higher", metric: "cde_certified", history: [35, 40, 45, 48, 52, 55] },
+  { id: "k3", ownerRoleId: "r-dq-lead", name: "DQ issues closed within SLA", formula: "Issues closed on time / closed issues", target: 90, current: 72, unit: "%", direction: "higher", metric: "dq_sla_closure", history: [60, 64, 70, 68, 71, 72] },
+  { id: "k4", ownerRoleId: "r-custodian", name: "Lineage coverage of critical CDEs", formula: "Average lineage coverage of all critical data elements", target: 85, current: 0, unit: "%", direction: "higher", metric: "lineage", history: [58, 62, 65, 68, 70, 72] },
+  { id: "k5", ownerRoleId: "r-dq-lead", name: "Avg issue resolution time", formula: "Mean days from Logged to Closed", target: 10, current: 14.5, unit: "days", direction: "lower", metric: "dq_avg_resolution", history: [21, 19, 18, 16, 15, 14.5] },
+  { id: "k6", ownerRoleId: "r-fin-steward", name: "Approved glossary terms", formula: "Count of glossary terms in Approved status", target: 20, current: 0, unit: "terms", direction: "higher", metric: "terms_approved", history: [4, 5, 6, 8, 9, 10] },
+  { id: "k7", ownerRoleId: "r-dq-lead", name: "Open critical DQ issues", formula: "Count of open issues with critical severity", target: 0, current: 0, unit: "issues", direction: "lower", metric: "open_critical_dq", history: [5, 4, 4, 3, 3, 2] },
+  { id: "k8", ownerRoleId: "r-hodg", name: K8.name, formula: K8.formula, target: 100, current: 0, unit: "%", direction: "higher", metric: "steward_util", history: [...K8.history] },
+  { id: "k9", ownerRoleId: "r-dq-lead", name: "% CDEs covered by a DQ rule", formula: "CDEs linked to at least one DQ rule / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_rule_coverage", history: [12, 16, 20, 24, 28, 30] },
+  { id: "k10", ownerRoleId: "r-fin-steward", name: "% CDEs linked to an approved term", formula: "CDEs implementing an approved glossary term / total CDEs", target: 90, current: 0, unit: "%", direction: "higher", metric: "cde_term_linked", history: [20, 24, 28, 32, 36, 40] },
+  { id: "k11", ownerRoleId: "r-custodian", name: "% data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 0, unit: "%", direction: "higher", metric: "flows_controlled", history: [25, 30, 33, 38, 42, 42] },
+  { id: "k12", ownerRoleId: "r-cdo", name: "% mission outputs approved", formula: "Approved outputs / outputs in the register", target: 80, current: 0, unit: "%", direction: "higher", metric: "artefacts_approved", history: [18, 22, 26, 29, 32, 34] },
+  { ...structuredClone(AI_KPI), ownerRoleId: "r-ai-lead" },
 ];
 
 /**
@@ -448,6 +451,16 @@ export function withDemoAdditions(old: ModelState): ModelState {
   }
   if (old.retentionRules === undefined && old.reports === undefined) {
     next = { ...next, retentionRules: seed.retentionRules ?? [], reports: seed.reports ?? [], flows: (next.flows ?? []).map((f) => (f.contract ? f : { ...f, ...(seed.flows.find((s) => s.id === f.id && s.from === f.from && s.to === f.to)?.contract ? { contract: seed.flows.find((s) => s.id === f.id)!.contract! } : {}) })) };
+  }
+  // The seeded closes got varied quality per data element (evening E3): saved demos whose seeded closes are flat or have none pick it up.
+  const seeded = (next.periods ?? []).filter((p) => SEED_BACK[p.id] !== undefined);
+  if (seeded.length && new Set(seeded.map((p) => JSON.stringify(p.cdeQuality ?? null))).size === 1) {
+    const now = snapshotNow(next, "").cdeQuality;
+    next = { ...next, periods: (next.periods ?? []).map((p) => { const b = SEED_BACK[p.id]; const q = b === undefined ? undefined : seedCdeQuality(now, b); return q ? { ...p, cdeQuality: q } : p; }) };
+  }
+  // Measures got an owner (evening E1): a saved demo whose measures have none picks up the seeded owners.
+  if (!old.example && (next.kpis ?? []).length && (next.kpis ?? []).every((k) => k.ownerRoleId === undefined)) {
+    next = { ...next, kpis: next.kpis.map((k) => { const s = seed.kpis.find((x) => x.id === k.id); return s?.ownerRoleId && next.roles.some((r) => r.id === s.ownerRoleId) ? { ...k, ownerRoleId: s.ownerRoleId } : k; }) };
   }
   if (old.policyExceptions === undefined && !old.example) next = { ...next, policyExceptions: seed.policyExceptions ?? [] };
   if (old.documents === undefined && old.auditLog === undefined && old.periods === undefined) {

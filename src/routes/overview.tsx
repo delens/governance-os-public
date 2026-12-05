@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { maturityFigure } from "@/domain/engine/maturity";
 import { atDemoSize } from "@/domain/engine/demo-size";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -19,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsOwn, useModel } from "@/store/model";
-import { assessedMissionIds, missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
+import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
 import { whereToStart } from "@/domain/engine/diagnostic";
 import { companyLabel } from "@/domain/engine/helpers";
 import { useAuth } from "@/lib/cloud/session";
@@ -58,7 +59,6 @@ function Overview() {
   const delta = closed ? health - closed.health : 0;
   const trend = closed && ready.scored ? <span className="mt-0.5 block" data-testid="health-since">{delta === 0 ? "No change" : `${delta > 0 ? "Up" : "Down"} ${Math.abs(delta)}`} since {closed.label} ({closed.health})</span> : null;
   const maturity = overallMaturity(m);
-  const assessedCount = assessedMissionIds(m).length;
   const owned = pctOwned(m);
   const openDq = m.dqIssues.filter((i) => i.stage !== "Closed");
   const critDq = openDq.filter((i) => i.severity === "critical").length;
@@ -69,7 +69,7 @@ function Overview() {
   const start = whereToStart(m);
   const top = start[0];
   const best = top && top.severity === "critical"
-    ? { to: "/assess" as const, label: `Start with: ${top.title}`, why: top.situation }
+    ? { to: "/assess" as const, label: top.action, why: `Why: “${top.title}”. ${top.situation}` }
     : crit > 0
     ? { to: "/validate" as const, label: `Resolve ${crit} critical weakness${crit > 1 ? "es" : ""}`, why: "Critical gaps block a credible quality attestation." }
     : m.runs.length === 0
@@ -110,7 +110,7 @@ function Overview() {
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3" data-testid="overview-stats">
-        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}</>} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} /></div>
+        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}/100` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}</>} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} /></div>
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
         <Stat label={<Term id="mission">Mission coverage</Term>} value={`${avgCoverage}%`} sub={weakMissions ? `${weakMissions} of ${coverage.length} missions weak` : "No weak mission"} tone={avgCoverage >= 70 ? "good" : avgCoverage >= 50 ? "warn" : "bad"} />
@@ -145,7 +145,7 @@ function Overview() {
       {showAll && (
       <div id="full-dashboard" data-testid="full-dashboard" className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
-        <Stat label={<Term id="maturity">Maturity</Term>} value={`${maturity} / 5`} sub={assessedCount < 6 ? `${maturityLevel(maturity).name} · ${assessedCount} of 6 missions assessed` : maturityLevel(maturity).name} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
+        <Stat label={<Term id="maturity">Maturity</Term>} {...maturityFigure(m, maturity, maturityLevel(maturity).name)} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
         <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
       </div>
       {!own && <StarterDiagnostic />}
@@ -160,7 +160,7 @@ function Overview() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-1"><CardTitle>KPIs</CardTitle></CardHeader>
+          <CardHeader className="pb-1"><CardTitle>Measures (KPIs)</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
             {m.kpis.length === 0 && <p className="text-sm text-muted-foreground">No measures added yet. Add one in Controls & KPIs<ProBadge to="/configure" /> to track whether governance is working.</p>}
             {m.kpis.slice(0, 6).map((k) => (

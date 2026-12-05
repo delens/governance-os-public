@@ -32,6 +32,7 @@ export function roleReferences(m: ModelState, id: string): RoleReference[] {
   for (const c of m.codeLists ?? []) if (c.ownerRoleId === id) out.push({ kind: "Code list", label: c.name });
   for (const a of m.processingActivities ?? []) if (a.ownerRoleId === id) out.push({ kind: "Processing record", label: a.name });
   for (const r of m.retentionRules ?? []) if (r.ownerRoleId === id) out.push({ kind: "Retention rule", label: r.recordClass });
+  for (const k of m.kpis) if (k.ownerRoleId === id) out.push({ kind: "Measure", label: k.name });
   for (const r of m.reports ?? []) if (r.ownerRoleId === id) out.push({ kind: "Report", label: r.name });
   for (const f of m.flows ?? []) if (f.contract && (f.contract.producerRoleId === id || f.contract.consumerRoleId === id)) out.push({ kind: "Data contract", label: `${f.from} → ${f.to}` });
   return out;
@@ -48,6 +49,18 @@ export function removeRoleFrom(m: ModelState, id: string): void {
   (m.aiRules ?? []).forEach((a) => { if (a.ownerRoleId === id) a.ownerRoleId = null; });
   m.dqIssues.forEach((i) => { if (i.ownerRoleId === id) i.ownerRoleId = null; });
   m.workflows.forEach((w) => w.steps.forEach((s) => { if (s.escalationRoleId === id) { delete s.escalationRoleId; delete s.escalateAfterHours; } }));
+  // Everything else that names a role through a "...RoleId" field (measures, registers, rules, controls, exceptions): clear it.
+  const sweep = (v: unknown): void => {
+    if (Array.isArray(v)) { v.forEach(sweep); return; }
+    if (!v || typeof v !== "object") return;
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (k.endsWith("RoleId") && x === id) (v as Record<string, unknown>)[k] = null;
+      else if (x && typeof x === "object") sweep(x);
+    }
+  };
+  // Decision rights, controls, AI datasets and reviews require a role, so they keep pointing at it and their checks flag the gap.
+  const SKIP = new Set(["roles", "auditLog", "periods", "decisionRights", "controls", "aiDatasets", "delivery", "raci", "workflows"]);
+  for (const [k, v] of Object.entries(m)) if (!SKIP.has(k)) sweep(v);
 }
 
 /** One thing a role answers for, with where to open it. */

@@ -389,15 +389,17 @@ function Systems() {
           );
         })}</ul>
       ) : (
-      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Data it holds</TableHead><TableHead>NIS2</TableHead><TableHead>Recovery tested</TableHead><TableHead>Custodian</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Product</TableHead><TableHead>Layer</TableHead><TableHead>Classification</TableHead><TableHead>Data it holds</TableHead><TableHead>NIS2</TableHead><TableHead>Recovery tested</TableHead><TableHead>Custodian</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
         <TableBody>{paged.shown.map((s) => {
           const flags = systemFlags(s);
           const isOpen = openRow === s.id;
           return (<Fragment key={s.id}>
           <TableRow>
-            <TableCell><CommitInput className="w-44 font-medium" value={s.name} label={`Name of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} />{s.tech && <div className="mt-0.5 max-w-44 truncate px-1 text-xs text-muted-foreground">{s.tech}</div>}</TableCell>
+            <TableCell><CommitInput className="w-44 font-medium" value={s.name} label={`Name of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
+            <TableCell><CommitInput className="w-36" value={s.tech} placeholder="e.g. SAP S/4HANA" label={`Product of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim(); })} /></TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell className="min-w-40">{holds(s)}</TableCell>
+            <TableCell><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className={cn("h-8 w-32 text-xs", (s.classification === "Restricted" || s.classification === "Confidential") && "border-warning/50")} aria-label={`Classification of ${s.name} (table)`} data-testid="system-classification"><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></TableCell>
+            <TableCell className="min-w-36"><label className="flex items-center gap-2 text-xs"><Switch checked={s.personalData} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name} (table)`} data-testid="system-personal" />Personal data</label><div className="mt-0.5 text-xs text-muted-foreground">{cdesOf(s.id)} critical data element{cdesOf(s.id) === 1 ? "" : "s"}</div></TableCell>
             <TableCell><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className={cn("h-8 w-36 text-xs", (s.nis2Status ?? "not-assessed") === "not-assessed" && "text-muted-foreground")} aria-label={`NIS2 status of ${s.name} (table)`} data-testid="system-nis2"><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell><label className={cn("flex items-center gap-2 text-xs", !s.recoveryTested && (s.personalData || s.nis2Status === "may-be-in-scope") && "font-medium text-destructive")}><Switch checked={s.recoveryTested} onCheckedChange={(v) => upd(s.id, (t) => { t.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name} (table)`} data-testid="system-recovery" />{s.recoveryTested ? "Yes" : "No"}</label></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
@@ -409,7 +411,7 @@ function Systems() {
           </TableRow>
           {isOpen && (
             <TableRow id={`sys-${s.id}`} className="bg-muted/30 hover:bg-muted/30">
-              <TableCell colSpan={8}>
+              <TableCell colSpan={10}>
                 {details(s)}
               </TableCell>
             </TableRow>

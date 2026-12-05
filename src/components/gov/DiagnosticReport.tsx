@@ -72,7 +72,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
                 <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                   <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
-                    <span>{item.title}</span>
+                    <span><span className="font-medium">{item.action}</span><span className="text-muted-foreground"> · {item.title}</span></span>
                     <GapBadge gap={item.gap} />
                   </li>
                 ))}</ul>

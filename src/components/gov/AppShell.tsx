@@ -170,6 +170,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reset = useGov((s) => s.resetDemo);
   const model = useGov((s) => s.model);
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const notFound = useRouterState({ select: (r) => r.matches.some((x) => x.status === "notFound" || (x as { globalNotFound?: boolean }).globalNotFound === true) });
   const { user, profile, plan, current, signOut } = useAuth();
   const feature = featureForPath(path);
   const canExport = canUse(plan, "blueprint-export");
@@ -233,7 +234,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 p-3 outline-none sm:p-5 lg:p-6">{body}</main>
       </SidebarInset>
       <ImportLocalDialog />
-      <TourDialog />
+      <TourDialog suppressAuto={notFound} />
     </SidebarProvider>
   );
 }

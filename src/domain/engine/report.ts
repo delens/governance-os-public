@@ -10,7 +10,8 @@ import { maturityLevel } from "../practice";
 import { findWeaknesses, healthScore } from "./validation";
 import { pctOwned } from "./metrics";
 import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./helpers";
-import { reviewCounts, reviewQueue } from "./delivery";
+import { itemOwnerRoleId, reviewCounts, reviewerOptions, reviewQueue } from "./delivery";
+import { missionForArea } from "../missions";
 import { horizonLabel, ninetyDayPlan } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
 import { registerSummary, type RegisterSummaryRow } from "./registers";
@@ -94,7 +95,16 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
   });
 
   const decisions: { what: string; who: string }[] = [];
-  for (const q of reviewQueue(m)) decisions.push({ what: `Approve or send back: ${q.name}`, who: "A reviewer other than the owner" });
+  for (const q of reviewQueue(m)) {
+    const ownerId = itemOwnerRoleId(q.id);
+    const mission = missionForArea(q.areaId)?.name;
+    const by = ownerId ? `${roleName(ownerId)} marked it done` : "It was marked done";
+    const reviewer = reviewerOptions(m, q.id)[0];
+    decisions.push({
+      what: `Sign off “${q.name}”${mission ? ` (${mission})` : ""}: ${by} with evidence; approve it or send it back`,
+      who: reviewer ? `Any named person other than the owner, for example ${roleName(reviewer.id)}` : "Nobody yet: name a second person so someone other than the owner can sign off",
+    });
+  }
   for (const d of m.decisionRights) if (isVacant(getRole(m, d.ownerRoleId))) decisions.push({ what: `Name an owner for the decision “${d.decision}”`, who: roleName(d.escalationRoleId) });
   for (const r of m.aiRules ?? []) {
     if (!r.permission) decisions.push({ what: `Decide whether AI tools may use “${r.source}”`, who: roleName(r.ownerRoleId) });
@@ -102,7 +112,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
   }
   for (const e of m.ethicsReviews ?? []) if (e.status === "Draft" || e.status === "In review") decisions.push({ what: `Conclude the ethics review “${e.title}”`, who: roleName(e.ownerRoleId) });
 
-  let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: p.item.title, why: p.item.situation }));
+  let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: p.item.action, why: `${p.item.title} (${p.item.mission})` }));
   if (!next90.length) next90 = buildRoadmap(m).filter((i) => i.phase.startsWith("Phase 1")).slice(0, 8).map((i) => ({ when: "Next 90 days", title: i.title, why: i.why }));
 
   const dqBands = bandSummary(m);

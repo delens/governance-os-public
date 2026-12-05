@@ -112,6 +112,8 @@ export interface Kpi {
   metric?: KpiMetric;
   /** Mission this measure reports to. When unset it follows the live metric, if any. */
   missionId?: string;
+  /** Role that answers for the measure: keeps it current and explains a miss. */
+  ownerRoleId?: string | null;
   history: number[];
 }
 

@@ -46,13 +46,33 @@ export function seedAuditLog(m: ModelState): AuditEntry[] {
  * The demo's closed periods: two earlier committees a month apart and last week's, so the cost trend has a history.
  * Earlier closes carry a higher exposure and a lower health score; their details mirror the latest close.
  */
+/** A small stable number per id, so the demo history differs per element but never changes between loads. */
+const seedHash = (s: string) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+const clampPct = (v: number) => Math.max(0, Math.min(100, Math.round(v * 10) / 10));
+/**
+ * Quality per critical data element at a close `back` closes ago: most elements were a little worse earlier,
+ * about one in four was better and slipped since, and a few did not move.
+ */
+export function seedCdeQuality(now: Record<string, number> | undefined, back: number): Record<string, number> | undefined {
+  if (!now) return now;
+  return Object.fromEntries(Object.entries(now).map(([id, q]) => {
+    const h = seedHash(id);
+    const step = 1 + (h % 4);
+    const dir = h % 4 === 0 ? 1 : h % 7 === 0 ? 0 : -1;
+    return [id, clampPct(q + dir * step * back)];
+  }));
+}
+
 export function seedPeriods(m: ModelState): PeriodSnapshot[] {
   const last = seedPeriod(m);
   const earlier = ([[-69, 1.45, 8], [-38, 1.3, 5]] as const).map(([days, f, dh], i): PeriodSnapshot => {
     const when = at(days, 17);
     const label = `Steering committee ${new Date(Date.parse(when)).toLocaleString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}`;
     const exposure = last.exposure !== undefined ? { exposure: Math.round((last.exposure / 1.12 * f) / 500) * 500 } : {};
-    return { ...last, ...exposure, id: `pd-seed-0${i}`, at: when, label, health: Math.max(0, last.health - dh) };
+    const back = 3 - i; // closes before now: 3 and 2
+    const kpis = Object.fromEntries(m.kpis.map((k) => [k.id, k.history.length > back ? k.history[k.history.length - 1 - back]! : last.kpis[k.id]!]));
+    const q = seedCdeQuality(snapshotNow(m, "").cdeQuality, back);
+    return { ...last, ...exposure, id: `pd-seed-0${i}`, at: when, label, health: Math.max(0, last.health - dh), kpis, ...(q ? { cdeQuality: q } : {}) };
   });
   return [...earlier, last];
 }
@@ -75,7 +95,8 @@ export function seedPeriod(m: ModelState): PeriodSnapshot {
   const then = findWeaknesses(m).filter((w) => !fresh.has(w.category)).map((w) => w.title);
   // Exposure: a little higher a week ago, before two issues moved to validation.
   const exposure = now.exposure !== undefined ? { exposure: Math.round((now.exposure * 1.12) / 500) * 500 } : {};
-  return { ...now, ...exposure, id: "pd-seed-1", label, kpis, openIssueIds: openThen, health: Math.max(0, now.health - 3), findings: [...then, ...fixed] };
+  const q = seedCdeQuality(now.cdeQuality, 1);
+  return { ...now, ...exposure, id: "pd-seed-1", label, kpis, openIssueIds: openThen, health: Math.max(0, now.health - 3), findings: [...then, ...fixed], ...(q ? { cdeQuality: q } : {}) };
 }
 
 

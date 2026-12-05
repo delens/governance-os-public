@@ -55,7 +55,8 @@ export function packCostLine(m: ModelState, r: ReportData, money: (n: number) =>
   return s;
 }
 
-export type Light = "red" | "amber" | "green";
+/** "none": nothing in the model to check yet, so neither a gap nor an all-clear. */
+export type Light = "red" | "amber" | "green" | "none";
 export interface RiskRow { area: string; light: Light; what: string }
 
 /**
@@ -69,27 +70,33 @@ export function regulatoryRisk(m: ModelState, now = Date.now()): RiskRow[] {
   const onRed = reps.filter((r) => r.status === "certified" && failingCdesOf(m, r).length > 0);
   const uncert = reps.filter((r) => HIGH_STAKES.includes(r.audience) && r.status !== "certified");
   const overdue = reps.filter((r) => recertificationOverdue(r, now));
-  rows.push(onRed.length
+  if (!reps.length) {
+    rows.push({ area: "Critical reports", light: "none", what: "No reports in the register yet, so there is nothing to check. Add the reports that go to the board, a regulator or outsiders." });
+  } else rows.push(onRed.length
     ? { area: "Critical reports", light: "red", what: `Certified on data below its minimum: ${names(onRed.map((r) => r.name))}.` }
     : { area: "Critical reports", light: "green", what: "No certified report rests on data below its minimum." });
-  if (uncert.length || overdue.length)
+  if (reps.length && (uncert.length || overdue.length))
     rows.push({ area: "Report certification", light: uncert.some((r) => r.audience !== "external") ? "red" : "amber", what: [uncert.length ? `Not certified for the board, a regulator or outsiders: ${names(uncert.map((r) => r.name))}.` : "", overdue.length ? `Recertification overdue: ${names(overdue.map((r) => r.name))}.` : ""].filter(Boolean).join(" ") });
-  else rows.push({ area: "Report certification", light: "green", what: "Every report for the board, a regulator or outsiders is certified and in date." });
+  else if (reps.length) rows.push({ area: "Report certification", light: "green", what: "Every report for the board, a regulator or outsiders is certified and in date." });
   const outside = personalDataSystemsWithoutRecord(m);
   const incomplete = processingActivities(m).filter((a) => recordGaps(a).length > 0);
   const dpia = processingActivities(m).filter((a) => a.dpia === "needed");
-  rows.push(outside.length || dpia.length
+  const holdsPersonal = (m.systems ?? []).some((s) => s.personalData) || processingActivities(m).length > 0;
+  if (!holdsPersonal) rows.push({ area: "Personal data (GDPR)", light: "none", what: "No system is marked as holding personal data yet. Mark the ones that do in the catalogue." });
+  else rows.push(outside.length || dpia.length
     ? { area: "Personal data (GDPR)", light: "red", what: [outside.length ? `Personal data with no Article 30 record: ${names(outside.map((s) => s.name))}.` : "", dpia.length ? `DPIA needed, not done: ${names(dpia.map((a) => a.name))}.` : ""].filter(Boolean).join(" ") }
     : incomplete.length
       ? { area: "Personal data (GDPR)", light: "amber", what: `Article 30 records to complete: ${names(incomplete.map((a) => a.name))}.` }
       : { area: "Personal data (GDPR)", light: "green", what: "Every system with personal data is in a complete Article 30 record." });
   const ai = aiRuleGaps(m, now).filter((g) => g.severity === "high" || g.severity === "critical");
-  rows.push(ai.length
+  if (!(m.aiRules ?? []).length) rows.push({ area: "AI use (EU AI Act, GDPR)", light: "none", what: "No AI data rules yet. Add one for each source that AI tools may use." });
+  else rows.push(ai.length
     ? { area: "AI use (EU AI Act, GDPR)", light: "red", what: `${ai.length} serious gap${ai.length === 1 ? "" : "s"}: ${names([...new Set(ai.map((g) => `${g.source}: ${g.title.charAt(0).toLowerCase()}${g.title.slice(1)}`))], 2)}.` }
     : { area: "AI use (EU AI Act, GDPR)", light: "green", what: "No serious gap in the AI data rules." });
   const nis2 = (m.systems ?? []).filter((s) => s.nis2Status === "may-be-in-scope" && !s.recoveryTested);
   const nis2Open = (m.systems ?? []).filter((s) => (s.nis2Status ?? "not-assessed") === "not-assessed");
-  rows.push(nis2.length
+  if (!(m.systems ?? []).length) rows.push({ area: "Resilience (NIS2)", light: "none", what: "No systems in the catalogue yet, so recovery cannot be checked." });
+  else rows.push(nis2.length
     ? { area: "Resilience (NIS2)", light: "amber", what: `Possibly in NIS2 scope with no tested recovery: ${names(nis2.map((s) => s.name))}.${nis2Open.length ? ` ${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not assessed.` : ""}` }
     : nis2Open.length
       ? { area: "Resilience (NIS2)", light: "amber", what: `${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not yet assessed for NIS2.` }

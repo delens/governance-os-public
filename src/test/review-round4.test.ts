@@ -25,8 +25,9 @@ describe("round 4: first useful output", () => {
   it("the report and Start here say how many missions the maturity is based on", () => {
     const m = modelFromDiagnostic({ answers: Object.fromEntries(quick.map((id) => [id, 3])) });
     expect(buildReport(m).summary.missionsAssessed).toBe(3);
-    expect(src("routes/report.tsx")).toContain("of 6 missions assessed");
-    expect(src("routes/overview.tsx")).toContain("of 6 missions assessed");
+    expect(src("domain/engine/maturity.ts")).toContain("of 6 missions assessed");
+    expect(src("routes/report.tsx")).toContain("maturityFigure(");
+    expect(src("routes/overview.tsx")).toContain("maturityFigure(");
     expect(src("components/gov/DiagnosticReport.tsx")).toContain('data-testid="assessed-note"');
   });
   it("the quick diagnostic offers a Next situation button", () => {

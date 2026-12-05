@@ -1,4 +1,5 @@
 import { controlTestingSummary } from "@/domain/engine/control-testing";
+import { maturityFigure, seatCounts, seatSub } from "@/domain/engine/maturity";
 import { kpiRag } from "@/domain/engine/metrics";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -151,11 +152,11 @@ function ReportPage() {
 
         <Section n={1} title="Summary">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.missionsAssessed < 6 ? `${s.maturityName} · ${s.missionsAssessed} of 6 missions assessed` : s.maturityName} />
+            <Fig label="Maturity" {...maturityFigure(m, s.maturity, s.maturityName)} />
             <Fig label="Mission coverage" value={`${s.coverage}%`} sub="average of six missions" />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
-            <Fig label="Roles with a person" value={`${m.roles.filter((x) => x.holder).length} / ${m.roles.length}`} sub={m.roles.some((x) => !x.holder) ? `${m.roles.filter((x) => !x.holder).length} vacant` : "every role held"} />
+            <Fig label="Roles with a person" value={`${m.roles.filter((x) => x.holder).length} / ${m.roles.length}`} sub={seatSub(seatCounts(m))} />
             <Fig label="Controls working" value={`${ct.effective} / ${m.controls.length}`} sub={m.controls.length ? `${ct.partly + ct.failing} with findings, ${ct.overdue + ct.untested} overdue or untested` : "no controls yet"} />
             <Fig label="Measures on target" value={`${kp.green} / ${m.kpis.length}`} sub={m.kpis.length ? `${kp.red} off target` : "no measures yet"} />
             <Fig label="Past the deadline" value={m.dqIssues.filter((i) => i.stage !== "Closed" && Date.parse(i.slaDue) < Date.now()).length} sub="open issues past their deadline" />

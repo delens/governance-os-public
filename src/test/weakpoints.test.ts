@@ -171,7 +171,7 @@ describe("steering committee report", () => {
     expect(r.issues.length).toBeGreaterThan(0);
     expect(r.aiRules.length).toBeGreaterThan(0);
     expect(r.aiRules.every((a) => typeof a.logged === "boolean" && a.risk.length > 0)).toBe(true);
-    expect(r.decisions.some((d) => d.what.startsWith("Approve or send back"))).toBe(true);
+    expect(r.decisions.some((d) => d.what.startsWith("Sign off"))).toBe(true);
     expect(r.next90.length).toBeGreaterThan(0);
     expect(r.summary.awaitingReview).toBe(DEMO_AWAITING_REVIEW.size);
   });

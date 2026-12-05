@@ -5,6 +5,7 @@
  */
 import { csvCell } from "./audit";
 import { parseTable } from "./sheet-import";
+import { kpiCurrent } from "./metrics";
 import type { Sheet } from "@/lib/xlsx-writer";
 import { codeLists, formatAttributes, masterEntities, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
@@ -102,6 +103,14 @@ export function exportRetentionCsv(m: ModelState): string {
   );
 }
 
+/** Measures with their owner, target and current value (live values as computed now). */
+export function exportKpisCsv(m: ModelState, current: (k: ModelState["kpis"][number]) => number): string {
+  return toCsv(
+    ["Measure", "Formula", "Owner", "Current", "Target", "Direction", "Unit", "Live"],
+    m.kpis.map((k) => [k.name, k.formula, role(m, k.ownerRoleId), current(k), k.target, k.direction, k.unit, yn(!!k.metric)]),
+  );
+}
+
 /** Same headers as the policy exceptions import template. */
 export function exportExceptionsCsv(m: ModelState): string {
   return toCsv(
@@ -173,7 +182,7 @@ function csvRows(csv: string): (string | number)[][] {
 /** Every list and register in one workbook, a sheet each, with the same columns as the single CSV exports (so each sheet can be saved as CSV and imported again). */
 export function allRegistersSheets(m: ModelState): Sheet[] {
   const parts: [string, string][] = [
-    ["Glossary", exportTermsCsv(m)], ["Data elements", exportCdesCsv(m)], ["Systems", exportSystemsCsv(m)], ["Lineage hops", exportFlowsCsv(m)],
+    ["Measures", exportKpisCsv(m, (k) => kpiCurrent(m, k))], ["Glossary", exportTermsCsv(m)], ["Data elements", exportCdesCsv(m)], ["Systems", exportSystemsCsv(m)], ["Lineage hops", exportFlowsCsv(m)],
     ["Data contracts", exportContractsCsv(m)], ["Master data", exportMasterCsv(m)], ["Code lists", exportCodeListsCsv(m)], ["Processing records", exportProcessingCsv(m)],
     ["Retention", exportRetentionCsv(m)], ["Policy exceptions", exportExceptionsCsv(m)], ["Certified reports", exportReportsCsv(m)], ["Documents", exportDocumentsCsv(m)],
   ];

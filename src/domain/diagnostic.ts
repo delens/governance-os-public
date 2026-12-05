@@ -17,6 +17,8 @@ export const CONFIDENCE: { id: Confidence; label: string }[] = [
 export interface DiagnosticDef extends AssessmentQuestion {
   missionId: MissionId;
   title: string;
+  /** What to do next, as an action (shown in the 90-day plan). */
+  action: string;
   situation: string;
   impact: number;
   effort: EffortSize;
@@ -30,7 +32,7 @@ const L = (a: string, b: string, c: string, d: string, e: string): AssessmentQue
 
 export const DIAGNOSTIC: DiagnosticDef[] = [
   {
-    id: "d-dispute", missionId: "decide", title: "A disputed board figure", inQuick: false, impact: 5, effort: "M",
+    id: "d-dispute", missionId: "decide", title: "A disputed board figure", action: "Name an owner for each board figure and agree how a disputed figure is settled against evidence", inQuick: false, impact: 5, effort: "M",
     fix: { to: "/design", tab: "roles" }, legacyIds: ["q1"],
     situation: "A KPI on the board pack is disputed in the Monday leadership meeting. What happens?",
     levels: L(
@@ -42,7 +44,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-owner", missionId: "decide", title: "Who can change a definition", inQuick: true, impact: 5, effort: "S",
+    id: "d-owner", missionId: "decide", title: "Who can change a definition", action: "Write down who may change a business definition, and who they must consult", inQuick: true, impact: 5, effort: "S",
     fix: { to: "/design", tab: "rights" }, legacyIds: ["q1", "q2"],
     situation: "A plant manager wants to change what 'on-time delivery' means for next quarter's targets. Who can decide?",
     levels: L(
@@ -54,7 +56,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-rights", missionId: "decide", title: "A contested policy exception", inQuick: false, impact: 4, effort: "S",
+    id: "d-rights", missionId: "decide", title: "A contested policy exception", action: "Name one role that approves policy exceptions, with a time limit, and log every exception", inQuick: false, impact: 4, effort: "S",
     fix: { to: "/design", tab: "rights" }, legacyIds: ["q3", "q4"],
     situation: "Two functions both claim they can approve a policy exception that lets a report go out below its quality threshold. What happens?",
     levels: L(
@@ -66,7 +68,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-quality", missionId: "trust", title: "Two versions of the same number", inQuick: true, impact: 5, effort: "M",
+    id: "d-quality", missionId: "trust", title: "Two versions of the same number", action: "Put a quality rule and a tolerance on the figures leaders rely on, and open an issue when one is missed", inQuick: true, impact: 5, effort: "M",
     fix: { to: "/dq-issues" }, legacyIds: ["q9", "q10"],
     situation: "This week's sales forecast is 8% away from last week's 'same' number, with no change in the business. What happens next?",
     levels: L(
@@ -78,7 +80,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-issue", missionId: "trust", title: "A quality issue that will not close", inQuick: false, impact: 4, effort: "S",
+    id: "d-issue", missionId: "trust", title: "A quality issue that will not close", action: "Give every quality issue an owner, a severity and a due date, and make overdue ones visible", inQuick: false, impact: 4, effort: "S",
     fix: { to: "/dq-issues" }, legacyIds: ["q11", "q12"],
     situation: "A critical quality issue has been open for three weeks and the next close is on Friday. Who is chasing it, and what happens at the deadline?",
     levels: L(
@@ -90,7 +92,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-certify", missionId: "trust", title: "Is this dataset safe for the close?", inQuick: false, impact: 4, effort: "M",
+    id: "d-certify", missionId: "trust", title: "Is this dataset safe for the close?", action: "Agree a checklist a dataset must pass before it feeds the close, and name who signs it off", inQuick: false, impact: 4, effort: "M",
     fix: { to: "/dq-issues" }, legacyIds: ["q9", "q33"],
     situation: "Finance asks whether a warehouse dataset is safe to use in the monthly close. How do you answer?",
     levels: L(
@@ -102,7 +104,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-glossary", missionId: "know", title: "Two meanings of 'active customer'", inQuick: false, impact: 4, effort: "M",
+    id: "d-glossary", missionId: "know", title: "Two meanings of 'active customer'", action: "Agree one owned definition for each priority business term and publish it in the glossary", inQuick: false, impact: 4, effort: "M",
     fix: { to: "/catalog" }, legacyIds: ["q5"],
     situation: "Two reports both talk about 'active customers' and the totals do not match. How is that resolved?",
     levels: L(
@@ -114,7 +116,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-lineage", missionId: "know", title: "Which reports break if we change a source?", inQuick: false, impact: 5, effort: "L",
+    id: "d-lineage", missionId: "know", title: "Which reports break if we change a source?", action: "Document the source-to-report flow behind each critical figure", inQuick: false, impact: 5, effort: "L",
     fix: { to: "/catalog" }, legacyIds: ["q7", "q8"],
     situation: "A director asks: if we change how supplier lead time is calculated, which reports and decisions are affected? How do you find out?",
     levels: L(
@@ -126,7 +128,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-meta", missionId: "know", title: "A table nobody can explain", inQuick: false, impact: 3, effort: "M",
+    id: "d-meta", missionId: "know", title: "A table nobody can explain", action: "Describe new tables and link them to a business term before they are widely used", inQuick: false, impact: 3, effort: "M",
     fix: { to: "/catalog" }, legacyIds: ["q6"],
     situation: "A new warehouse table appears in production with no documented meaning. What happens?",
     levels: L(
@@ -138,7 +140,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-access", missionId: "protect", title: "Access that should already have been removed", inQuick: false, impact: 5, effort: "M",
+    id: "d-access", missionId: "protect", title: "Access that should already have been removed", action: "Have owners recertify access to sensitive files on a fixed cycle, and remove leavers' access", inQuick: false, impact: 5, effort: "M",
     fix: { to: "/configure", tab: "controls" }, legacyIds: ["q21", "q22"],
     situation: "Someone who left last month can still download the customer file. How would you know, and how is access removed?",
     levels: L(
@@ -150,7 +152,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-ethics", missionId: "protect", title: "A new way of scoring suppliers", inQuick: true, impact: 5, effort: "M",
+    id: "d-ethics", missionId: "protect", title: "A new way of scoring suppliers", action: "Review significant new uses of data before go-live: purpose, data used and risks to those affected", inQuick: true, impact: 5, effort: "M",
     fix: { to: "/protect" }, legacyIds: ["q35", "q36"],
     situation: "A team wants to score suppliers using a blend of internal performance and a purchased risk list, and to use the score in award decisions. What happens before they go live?",
     levels: L(
@@ -162,7 +164,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-ai", missionId: "protect", title: "A model that treats two regions differently", inQuick: false, impact: 4, effort: "M",
+    id: "d-ai", missionId: "protect", title: "A model that treats two regions differently", action: "Document each model's training data and name who can pause a release", inQuick: false, impact: 4, effort: "M",
     fix: { to: "/configure", tab: "ai" }, legacyIds: ["q23", "q24"],
     situation: "A demand-forecasting model starts treating two similar regions very differently. Who looks at the training data, and who can pause the rollout?",
     levels: L(
@@ -174,7 +176,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-master", missionId: "estate", title: "The same supplier, three codes", inQuick: false, impact: 4, effort: "L",
+    id: "d-master", missionId: "estate", title: "The same supplier, three codes", action: "Nominate a system of record for each master entity, with a process for creates, merges and retires", inQuick: false, impact: 4, effort: "L",
     fix: { to: "/design", tab: "rights" }, legacyIds: ["q19", "q20"],
     situation: "The same supplier exists under three codes in three systems, and spend is being under-reported. How is a single trusted record created and kept?",
     levels: L(
@@ -186,7 +188,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-restore", missionId: "estate", title: "Monday morning, the platform is down", inQuick: false, impact: 5, effort: "M",
+    id: "d-restore", missionId: "estate", title: "Monday morning, the platform is down", action: "Write a recovery plan for each critical system and test a restore, with a named custodian", inQuick: false, impact: 5, effort: "M",
     fix: { to: "/missions" }, legacyIds: ["q29", "q30"],
     situation: "The operations platform is unavailable on a Monday morning. Can the critical data be restored, and how do you know the last test worked?",
     levels: L(
@@ -198,7 +200,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-integrate", missionId: "estate", title: "A new plant system joining the estate", inQuick: false, impact: 4, effort: "L",
+    id: "d-integrate", missionId: "estate", title: "A new plant system joining the estate", action: "Require new sources of critical data to pass a review and use the agreed codes", inQuick: false, impact: 4, effort: "L",
     fix: { to: "/design" }, legacyIds: ["q13", "q14", "q25"],
     situation: "A new plant system needs to feed the same product codes to sales and finance. How does that land in production?",
     levels: L(
@@ -210,7 +212,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-sponsor", missionId: "stick", title: "Last quarter's operating model, today's work", inQuick: false, impact: 4, effort: "M",
+    id: "d-sponsor", missionId: "stick", title: "Last quarter's operating model, today's work", action: "Name a visible sponsor, plan the communication and check adoption in the priority units", inQuick: false, impact: 4, effort: "M",
     fix: { to: "/change" }, legacyIds: ["q39", "q17"],
     situation: "The council approved a new operating model last quarter. How do people actually work differently today?",
     levels: L(
@@ -222,7 +224,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-comms", missionId: "stick", title: "Stewards who have not heard the new rules", inQuick: false, impact: 3, effort: "S",
+    id: "d-comms", missionId: "stick", title: "Stewards who have not heard the new rules", action: "Write down audiences, messages, channels and owners, and give each priority group an activity", inQuick: false, impact: 3, effort: "S",
     fix: { to: "/change" }, legacyIds: ["q39", "q18"],
     situation: "Stewards in the plants have not heard about the new quality rules. What is the plan to reach them?",
     levels: L(
@@ -234,7 +236,7 @@ export const DIAGNOSTIC: DiagnosticDef[] = [
     ),
   },
   {
-    id: "d-measure", missionId: "stick", title: "Is the programme actually working?", inQuick: false, impact: 3, effort: "S",
+    id: "d-measure", missionId: "stick", title: "Is the programme actually working?", action: "Pick a few outcome measures (ownership, quality, adoption) and give each an owner", inQuick: false, impact: 3, effort: "S",
     fix: { to: "/configure", tab: "kpis" }, legacyIds: ["q16", "q40"],
     situation: "The CDO is asked whether the programme is working. Which numbers do you show, and who owns them?",
     levels: L(

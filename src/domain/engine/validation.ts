@@ -1,7 +1,7 @@
 import type { AutoFix, ModelState, Severity, Weakness } from "../types";
 import { checkRaciRow } from "./raci";
 import { workflowWarnings } from "./workflow";
-import { gapList } from "./maturity";
+import { answeredMissionIds, gapList } from "./maturity";
 import { catalogWeaknesses } from "./knowledge";
 import { lifecycleWeaknesses, registerWeaknesses } from "./registers";
 import { documentWeaknesses } from "./documents";
@@ -164,7 +164,9 @@ export function findWeaknesses(m: ModelState, now = Date.now()): Weakness[] {
       add({ category: "DQ issues", severity: i.severity === "critical" ? "critical" : "high", title: `DQ issue ${i.id} breached SLA`, evidence: `${i.title} — due ${i.slaDue.slice(0, 10)}, stage ${i.stage}.`, impact: "Known data problems persist past the committed date.", fix: "Escalate and advance remediation.", link: { to: "/dq-issues" } });
   }
 
-  for (const g of gapList(m)) if (g.severity === "critical")
+  // A mission with no answered situation is "not assessed yet", not a gap: unanswered situations default to level 1.
+  const answeredMissions = new Set(answeredMissionIds(m));
+  for (const g of gapList(m)) if (g.severity === "critical" && answeredMissions.has(g.missionId))
     add({ category: "Maturity", severity: "medium", title: `Maturity gap in ${g.domain} (${g.gap})`, evidence: `Current ${g.current} vs target ${g.target}.`, impact: "Operating model maturity below target.", fix: g.action, link: { to: "/assess" } });
 
   for (const w of catalogWeaknesses(m, now)) add(w);
