@@ -46,14 +46,15 @@ function Implement() {
         </>} /></div>
       <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] print:block">
         <nav className="space-y-0.5 self-start text-sm lg:sticky lg:top-16 print:hidden">
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Contents</div>
-          {bp.sections.map((s) => <a key={s.id} href={`#bp-${s.id}`} onClick={() => toggle(s.id, true)} className="block rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{s.title}</a>)}
+          <div className="mb-1 hidden text-xs font-medium uppercase tracking-wide text-muted-foreground lg:block">Contents</div>
+          {/* Below lg the section headings are the contents (each opens in place), so the list would repeat them. */}
+          <div className="hidden lg:block" data-testid="bp-contents">{bp.sections.map((s) => <a key={s.id} href={`#bp-${s.id}`} onClick={() => toggle(s.id, true)} className="block rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{s.title}</a>)}</div>
           <Button type="button" variant="link" size="sm" className="h-auto px-2 pt-2" onClick={() => setOpen(allOpen ? new Set() : new Set(bp.sections.map((s) => s.id)))}>
             {allOpen ? "Collapse all sections" : "Open all sections"}
           </Button>
         </nav>
         <Card className="print:border-0 print:shadow-none">
-          <CardContent className="mx-auto max-w-4xl p-6 md:p-10 print:max-w-none print:p-0">
+          <CardContent className="mx-auto max-w-4xl p-4 sm:p-6 md:p-10 print:max-w-none print:p-0">
             <div className="hidden print:flex print:min-h-[230mm] print:flex-col print:justify-center print:break-after-page">
               <div className="text-xs font-medium uppercase tracking-widest text-muted-foreground">{companyLabel(m)} · Confidential</div>
               <h2 className="mt-3 text-4xl font-semibold tracking-tight">{bp.title}</h2>

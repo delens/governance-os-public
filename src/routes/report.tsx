@@ -101,7 +101,7 @@ function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: 
 function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <div className="rounded-md border p-3">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 font-mono text-xl font-semibold">{value}</div>
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
@@ -210,7 +210,7 @@ function ReportPage() {
           )}
         </Section>
 
-        <footer className="mt-10 border-t pt-3 text-[11px] text-muted-foreground">Prepared with Governance OS from the operating model on {r.date}. Figures come from fixed rules in the model, not from an AI. References to the EU AI Act, GDPR and ISO standards are guidance, not legal advice.</footer>
+        <footer className="mt-10 border-t pt-3 text-xs text-muted-foreground">Prepared with Governance OS from the operating model on {r.date}. Figures come from fixed rules in the model, not from an AI. References to the EU AI Act, GDPR and ISO standards are guidance, not legal advice.</footer>
       </article>
     </div>
   );

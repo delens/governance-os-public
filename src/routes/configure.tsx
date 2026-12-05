@@ -180,14 +180,14 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
                           ]} />
                         </div>
                       </div>
-                      {vacant && <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/5 px-2 py-0.5 text-[10px] font-medium text-destructive">Vacant owner</span>}
-                      {unnamed && !vacant && <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">Assign a person</span>}
-                      <div><Label className="text-[11px] text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} label={`Owner for ${s.name}`} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
+                      {vacant && <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">Vacant owner</span>}
+                      {unnamed && !vacant && <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Assign a person</span>}
+                      <div><Label className="text-xs text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} label={`Owner for ${s.name}`} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
                       <div className="grid grid-cols-2 gap-2">
-                        <div><Label className="text-[11px] text-muted-foreground">SLA (h)</Label><CommitInput type="number" min={1} value={s.slaHours} onCommit={(v) => updStep(s.id, (t) => { t.slaHours = Math.max(1, Number(v) || 1); })} /></div>
-                        <div><Label className="text-[11px] text-muted-foreground">Escalate after (h)</Label><CommitInput type="number" min={1} value={s.escalateAfterHours ?? ""} placeholder="—" onCommit={(v) => updStep(s.id, (t) => { if (v) t.escalateAfterHours = Math.max(1, Number(v) || 1); else delete t.escalateAfterHours; })} /></div>
+                        <div><Label className="text-xs text-muted-foreground">SLA (h)</Label><CommitInput type="number" min={1} value={s.slaHours} onCommit={(v) => updStep(s.id, (t) => { t.slaHours = Math.max(1, Number(v) || 1); })} /></div>
+                        <div><Label className="text-xs text-muted-foreground">Escalate after (h)</Label><CommitInput type="number" min={1} value={s.escalateAfterHours ?? ""} placeholder="—" onCommit={(v) => updStep(s.id, (t) => { if (v) t.escalateAfterHours = Math.max(1, Number(v) || 1); else delete t.escalateAfterHours; })} /></div>
                       </div>
-                      <div><Label className="text-[11px] text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone label={`Escalation for ${s.name}`} onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
+                      <div><Label className="text-xs text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone label={`Escalation for ${s.name}`} onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
                     </div>
                     {i < wf.steps.length - 1 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
                   </div>
@@ -325,7 +325,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
             return (
               <ReadFirstCard key={k.id} dense testId="kpi-row" title={k.name}
                 lead={<RagDot rag={kpiRag(m, k)} />}
-                badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge>}</span>}
+                badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-xs">live</Badge>}</span>}
                 sub={<div className="flex items-center gap-3"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={kpiTrend(m, k)} /></div>}
                 menu={<OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />}
                 facts={[["Mission", mission?.short ?? "None", !mission]]}
@@ -333,7 +333,7 @@ function KpisTab({ q }: { q?: string | undefined }) {
                 description={k.metric ? "Measure computed from the model. Each field saves when you leave it." : "Measure. Each field saves when you leave it."}>
                 <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of measure ${k.id}`} className="font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></Field>
                 <Field label="Current">
-                  {k.metric ? <div className="font-mono text-sm">{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-[10px]">live</Badge></div>
+                  {k.metric ? <div className="font-mono text-sm">{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-xs">live</Badge></div>
                     : <CommitInput type="number" label={`Current value of ${k.name}`} className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
                 </Field>
                 <Field label="Target"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></Field>

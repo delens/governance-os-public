@@ -109,7 +109,7 @@ function Assess() {
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-medium">{q.title}</span>
-                        <Badge variant="outline" className="text-[10px]">{MISSIONS.find((x) => x.id === q.missionId)?.short}</Badge>
+                        <Badge variant="outline" className="text-xs">{MISSIONS.find((x) => x.id === q.missionId)?.short}</Badge>
                       </span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">{q.situation}</span>
                     </span>
@@ -193,7 +193,7 @@ function Assess() {
                 if (!its.length) return null;
                 return (
                   <div key={h}>
-                    <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
+                    <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
                     <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                       <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
                         <button type="button" className="text-left hover:underline" onClick={() => setOpenId(item.id)}>{item.title}</button>
@@ -206,7 +206,7 @@ function Assess() {
               <Button asChild size="sm" variant="outline" className="w-full"><Link to="/roadmap">Open the roadmap <ArrowRight className="h-4 w-4" /></Link></Button>
             </CardContent>
           </Card>
-          <p className="text-[11px] text-muted-foreground">{MATURITY_FLOOR.name}: {MATURITY_FLOOR.criteria}</p>
+          <p className="text-xs text-muted-foreground">{MATURITY_FLOOR.name}: {MATURITY_FLOOR.criteria}</p>
         </div>
       </div>
     </div>
@@ -226,12 +226,12 @@ function Heatmap({ items, onOpen }: { items: ReturnType<typeof whereToStart>; on
         const its = items.filter(c.pred);
         return (
           <div key={c.label} className="rounded-md border bg-muted/30 p-2">
-            <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
             <div className="mt-1 flex flex-wrap gap-1">
-              {its.length === 0 && <span className="text-[11px] text-muted-foreground">—</span>}
+              {its.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
               {its.map((i) => (
                 <button key={i.id} type="button" title={i.title} onClick={() => onOpen(i.id)}
-                  className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>{MISSIONS.find((x) => x.id === i.missionId)?.short}</button>
+                  className={cn("rounded px-1.5 py-0.5 text-xs font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>{MISSIONS.find((x) => x.id === i.missionId)?.short}</button>
               ))}
             </div>
           </div>

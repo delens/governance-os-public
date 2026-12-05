@@ -52,7 +52,7 @@ export function BiasPanel() {
             <div className="mt-1.5">{note}</div>
           </div>
         ))}
-        <p className="rounded-md border border-dashed p-2 text-[11px] text-muted-foreground"><span className="font-semibold">Heuristic.</span> {BIAS_DISCLAIMER} Threshold {DI_THRESHOLD}.</p>
+        <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground"><span className="font-semibold">Heuristic.</span> {BIAS_DISCLAIMER} Threshold {DI_THRESHOLD}.</p>
       </CardContent>
       <NewAiDatasetDialog open={adding} onClose={() => setAdding(false)} />
     </Card>

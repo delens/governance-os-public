@@ -43,11 +43,11 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
               const its = start.filter(c.pred);
               return (
                 <div key={c.label} className="rounded-md border bg-muted/30 p-2">
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
                   <div className="mt-1 flex flex-wrap gap-1">
-                    {its.length === 0 && <span className="text-[11px] text-muted-foreground">—</span>}
+                    {its.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
                     {its.map((i) => (
-                      <span key={i.id} className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>
+                      <span key={i.id} className={cn("rounded px-1.5 py-0.5 text-xs font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>
                         {MISSIONS.find((x) => x.id === i.missionId)?.short}
                       </span>
                     ))}
@@ -78,7 +78,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
             if (!its.length) return null;
             return (
               <div key={h}>
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
+                <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
                 <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                   <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
                     <span>{item.title}</span>

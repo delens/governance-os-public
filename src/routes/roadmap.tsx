@@ -95,7 +95,7 @@ function WindowColumn({ label, items }: { label: string; items: PlanItem[] }) {
       <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label} <span className="font-mono normal-case">({items.length})</span></div>
       <div className="space-y-2">{items.length === 0 ? <p className="text-xs text-muted-foreground">Nothing in this window.</p> : items.map((item, n) => (
         <div key={item.id} data-testid="plan-item" className={cn("rounded border p-2", !open && n >= WINDOW_PREVIEW && "hidden print:block")}>
-          <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-[11px]">{item.mission}</Badge>{item.quickWin && <Badge variant="outline" className="text-[11px]">Quick win</Badge>}</div>
+          <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-xs">{item.mission}</Badge>{item.quickWin && <Badge variant="outline" className="text-xs">Quick win</Badge>}</div>
           <div className="mt-1 text-sm font-medium">{item.title}</div>
           <p className="line-clamp-2 text-xs text-muted-foreground print:line-clamp-none" title={item.situation}>{item.situation}</p>
         </div>
@@ -118,7 +118,7 @@ function PhaseCard({ phase, items, ownerLabel }: { phase: string; items: Roadmap
       <CardContent className="space-y-2">
         {items.length === 0 ? <p className="text-xs text-muted-foreground">No items.</p> : items.map((i, n) => (
           <div key={i.id} className={cn("rounded border p-2", !open && n >= preview && "hidden print:block")}>
-            <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-[11px]">{i.area}</Badge><Badge variant="outline" className="text-[11px]">{KIND[i.kind]}</Badge><span className="ml-auto font-mono text-[11px] text-muted-foreground">effort {i.effort}</span></div>
+            <div className="flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-xs">{i.area}</Badge><Badge variant="outline" className="text-xs">{KIND[i.kind]}</Badge><span className="ml-auto font-mono text-xs text-muted-foreground">effort {i.effort}</span></div>
             <div className="mt-1 text-sm font-medium">{i.title}</div>
             <div className="line-clamp-2 text-xs text-muted-foreground print:line-clamp-none" title={i.why}>{i.why}</div>
             <div className="mt-1 text-xs">Owner: {ownerLabel(i.ownerRoleId)}</div>

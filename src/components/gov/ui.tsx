@@ -40,10 +40,10 @@ const SEV: Record<Severity, string> = {
   medium: "bg-warning/25 text-warning-foreground border-warning/40",
   low: "bg-muted text-muted-foreground",
 };
-export const SevBadge = ({ s }: { s: Severity }) => <Badge variant="outline" className={cn("uppercase text-[10px]", SEV[s])}>{s}</Badge>;
+export const SevBadge = ({ s }: { s: Severity }) => <Badge variant="outline" className={cn("uppercase text-xs", SEV[s])}>{s}</Badge>;
 /** A maturity gap: how many levels a situation sits below its mission's target. Neutral on purpose: a gap is work to plan, not a finding. */
 export const GapBadge = ({ gap }: { gap: number }) => (
-  <Badge variant="outline" title="Maturity levels below the target set for this mission" className={cn("shrink-0 whitespace-nowrap text-[10px] font-normal", gap >= 2 ? "border-warning/40 bg-warning/15 text-warning-foreground" : "text-muted-foreground")}>
+  <Badge variant="outline" title="Maturity levels below the target set for this mission" className={cn("shrink-0 whitespace-nowrap text-xs font-normal", gap >= 2 ? "border-warning/40 bg-warning/15 text-warning-foreground" : "text-muted-foreground")}>
     {gap} {gap === 1 ? "level" : "levels"} to target
   </Badge>
 );
