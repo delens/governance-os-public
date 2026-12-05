@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET morning: day rounds D1 and D2, at-a-glance figures come back (823 tests)
+1. **Start here** (D1): "How you are doing" now shows six figures without a click: model health, critical data with an owner, open data issues, mission coverage (with weak missions), roles with a person (vacant and without a backup) and AI data rules in good shape. The top three weaknesses sit under it with Details and Fix, so the gaps are visible before "Show the full dashboard". The full dashboard no longer repeats the weakness list.
+2. **Workflows** (D2): a summary strip (workflows and steps, workflows with a critical issue, steps with a vacant owner, steps with no escalation, workflows over the compliance window); each workflow in the list shows steps, end-to-end hours (red when over the window) and issue count; a legend explains the dots; step cards wrap instead of scrolling sideways, and stack full width on a phone.
+
 ### 5 December, 09:45 CET: Lovable committee pack (817 tests)
 1. **Committee pack**: a board-ready pack with a cover, figure strip, executive summary of the decisions needed, page breaks and an A4 owner matrix at 12 px. On a phone the top findings skip the five already-shown decisions and sit tighter; there is one heading and no sector line. Desktop 2150 -> 3312 px, phone 3318 -> 4373. The vite/tanstack-config dependency bump was left out.
 
