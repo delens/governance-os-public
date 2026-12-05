@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: review-b rounds R1 to R3, measures, retention, AI Act and Article 30 corrected (850 tests)
+1. **Measures** (R1): the steward measure is now "Stewards with enough time for governance": steward seats with a named person at 50% or more availability, higher is better (Halvard 67%, because the Finance steward at 40% shows Low capacity). A vacant seat or 0% counts against it. Its history is no longer rescaled. Older saved demos are renamed, and their period points from the old scale are dropped. Lineage coverage now averages every critical data element. The finished example's flows carry margin, price and safety stock end to end, so it shows 88% against an 85% target.
+2. **Retention and AI Act** (R2): batch and lot records are a normal 15-year archive with an evidenced archive run, not a legal hold. Archive rules talk about archive runs, and legal hold is explained as being only for a lawsuit, investigation or audit under way. The Art. 27 impact assessment is asked for only when the rule says it applies: a public body, a private provider of public services, or credit scoring or life and health insurance pricing. The Art. 26 duties stay (7 of 7 by default).
+3. **Article 30** (R3): a processor record asks for the Art. 30(2) fields (each controller and what is done for it, transfers, security), and the checks follow 30(2). The Art. 9 condition is a choice of 9(2)(a) to (j) or not applicable; older free text that names a letter still counts. Halvard gains a complete employee administration and payroll record (health data under 9(2)(b)). Health is unchanged (38 / 50 / 7).
+
 ### 5 December, CET: day round D14, roles show staffing, cover and workload at a glance (842 tests)
 1. **Roles** (D14): the roles tab opens with how many roles have a person, how many are vacant and how many of those have no backup cover, the governance time available in full-time equivalents, roles below half availability or without a backup, roles named on nothing yet, and the role named on the most items. Each role shows how many items it is named on (processes, decisions, terms, data, controls and more), on desktop and phone.
 
