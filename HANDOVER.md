@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 05:24 CET: night rounds B35 and B36, where to start and a shorter export (808 tests)
+1. **Where to start** (Diagnose and the 3-minute check): each item names its situation, its mission and whether it is a quick win, instead of a row of mission names; long cells show four with "Show more"; the separate quick-wins list is gone because they are marked in place.
+2. **Export**: the platform mapping shows the first eight entities with "Show all"; the raw JSON preview stays on larger screens. Phone 2813 -> about 1720 px.
+
 ### 5 December, 05:06 CET: night round B34, the operating model says what is on it (804 tests)
 1. **Operating model**: a line under the tabs jumps to the model, the structure, who answers for what and critical data, each with its count; critical data without an owner shows in red.
 
