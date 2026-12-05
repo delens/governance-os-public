@@ -550,8 +550,30 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
     if (refs.length) setBlocked({ name, refs });
     else edit((x) => removeRoleFrom(x, id));
   };
+  const load = useMemo(() => Object.fromEntries(m.roles.map((r) => [r.id, roleReferences(m, r.id).length])), [m]);
+  const rs = useMemo(() => {
+    const vacant = m.roles.filter((r) => isVacant(r));
+    const uncovered = vacant.filter((r) => !r.backupRoleId || isVacant(getRole(m, r.backupRoleId))).length;
+    const low = m.roles.filter((r) => !isVacant(r) && r.capacity < 50).length;
+    const noBackup = m.roles.filter((r) => !isVacant(r) && !r.backupRoleId).length;
+    const fte = m.roles.reduce((a, r) => a + (isVacant(r) ? 0 : r.capacity), 0) / 100;
+    const busiest = [...m.roles].sort((a, b) => (load[b.id] ?? 0) - (load[a.id] ?? 0))[0];
+    const idle = m.roles.filter((r) => (load[r.id] ?? 0) === 0).length;
+    return { filled: m.roles.length - vacant.length, vacant: vacant.length, uncovered, low, noBackup, fte, busiest, idle };
+  }, [m, load]);
   return (
     <Card>
+      {m.roles.length > 0 && (
+        <div data-testid="roles-summary" className={cn("mx-4 mt-4 flex flex-wrap gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-sm", rs.uncovered ? "border-destructive/30 bg-destructive/5" : "bg-muted/30")}>
+          <span><b>{rs.filled}</b> of {m.roles.length} roles have a person</span>
+          <span className={cn(rs.vacant && "text-destructive")}>· <b>{rs.vacant}</b> vacant{rs.vacant ? ` (${rs.uncovered} with no backup cover)` : ""}</span>
+          <span>· <b>{rs.fte.toLocaleString("en-GB", { maximumFractionDigits: 1 })}</b> full-time equivalents of governance time</span>
+          {rs.low > 0 && <span>· {rs.low} below half availability</span>}
+          {rs.noBackup > 0 && <span>· {rs.noBackup} without a backup</span>}
+          {rs.idle > 0 && <span>· {rs.idle} named on nothing yet</span>}
+          {rs.busiest && (load[rs.busiest.id] ?? 0) > 0 && <span>· most responsibilities: {rs.busiest.name} ({load[rs.busiest.id]})</span>}
+        </div>
+      )}
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle>Roles ({roleRows.length === m.roles.length ? m.roles.length : `${roleRows.length} of ${m.roles.length}`})</CardTitle>
         <div className="flex flex-wrap items-center gap-2">
@@ -572,7 +594,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
                 <li key={r.id} data-testid="role-phone-row" className="flex items-start justify-between gap-2 py-2.5">
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(r.id)} aria-label={`Edit ${r.name}`}>
                     <span className="block text-sm font-medium">{r.name}</span>
-                    <span className="block text-xs text-muted-foreground">{vacant ? "Nobody named" : r.holder} · {r.capacity}% · {m.bodies.find((b) => b.id === r.bodyId)?.name ?? "No body"}</span>
+                    <span className="block text-xs text-muted-foreground">{vacant ? "Nobody named" : r.holder} · {r.capacity}% · {m.bodies.find((b) => b.id === r.bodyId)?.name ?? "No body"} · responsible for {load[r.id] ?? 0}</span>
                   </button>
                   {status && <Badge variant={vacant ? "destructive" : "outline"} className={cn("shrink-0 text-xs", r.capacity < 50 && !vacant && "border-warning")}>{status}</Badge>}
                   <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -582,7 +604,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
           </ul>
         ) : (
         <Table className="stack-table">
-          <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead title="Items this role is named on: processes, decisions, terms, data, controls and more">Responsible for</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {rolePaged.shown.map((r) => {
               const vacant = isVacant(r);
@@ -594,6 +616,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
                   <TableCell data-label="Holder"><CommitInput className="w-36" value={r.holder ?? ""} placeholder="VACANT" onCommit={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; t.holder = v.trim() ? v.trim() : null; if (t.holder && t.capacity === 0) t.capacity = 50; })} /></TableCell>
                   <TableCell data-label="Domain" className="text-xs">{r.domain ?? "—"}</TableCell>
                   <TableCell data-label="Availability %"><CommitInput type="number" className="w-20" value={r.capacity} onCommit={(v) => edit((x) => { x.roles.find((y) => y.id === r.id)!.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></TableCell>
+                  <TableCell data-label="Responsible for" data-testid="role-load" className="text-xs tabular-nums">{load[r.id] ?? 0} item{(load[r.id] ?? 0) === 1 ? "" : "s"}</TableCell>
                   <TableCell data-label="Backup"><RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; if (v && v !== r.id) t.backupRoleId = v; else delete t.backupRoleId; })} /></TableCell>
                   <TableCell data-label="Status">
                     {vacant ? <Badge variant="destructive" className="text-xs">{backupOk ? "Vacant · backup" : "Vacant · no backup"}</Badge>
