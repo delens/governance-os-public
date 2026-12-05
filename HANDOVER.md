@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: day round D14, roles show staffing, cover and workload at a glance (842 tests)
+1. **Roles** (D14): the roles tab opens with how many roles have a person, how many are vacant and how many of those have no backup cover, the governance time available in full-time equivalents, roles below half availability or without a backup, roles named on nothing yet, and the role named on the most items. Each role shows how many items it is named on (processes, decisions, terms, data, controls and more), on desktop and phone.
+
 ### 5 December, CET: day rounds D12 and D13, systems and decision rights show their gaps at a glance (841 tests)
 1. **Systems** (D12): the systems register opens with a summary line, gains a "Data it holds" column, renames the person column to Custodian (it was always the custodian, not the owner) and shows the technology under each system's name.
 2. **Decision rights** (D13): the tab opens with how many decisions are held by how many roles, how many need attention and which role most escalations go to. A new Check column flags each decision whose owner or escalation role is vacant, that escalates to itself, or that has no threshold.
