@@ -103,7 +103,7 @@ export function PageIntro() {
 
 /** Short helper under a form field. */
 export function FieldHelp({ children }: { children: ReactNode }) {
-  return <p className="text-[11px] leading-relaxed text-muted-foreground">{children}</p>;
+  return <p className="text-xs leading-relaxed text-muted-foreground">{children}</p>;
 }
 
 /** Inline validation message. */

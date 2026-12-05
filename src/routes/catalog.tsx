@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { aiRulesForCde } from "@/domain/engine/ai-rules";
-import { ArrowRight, ChevronDown, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { CommitInput, PageHeader, RoleSelect, Stat } from "@/components/gov/ui";
 import { ShowMore } from "@/components/gov/paging";
-import { usePaged } from "@/lib/paging";
+import { usePaged, usePhoneWidth } from "@/lib/paging";
+import { roleLabel } from "@/domain/engine/helpers";
 import { addHop, hopProblem, newSystem, removeHop, removeSystemFrom, systemReferences } from "@/domain/engine/estate";
 import { tabSearch } from "@/lib/gov-utils";
 import { csvFileName, exportFlowsCsv, exportSystemsCsv, exportTermsCsv } from "@/domain/engine/sheet-export";
@@ -315,6 +316,17 @@ function Systems() {
   const [openRow, setOpenRow] = useState<string | null>(null);
   const rows = m.systems.filter((s) => (s.name + " " + s.tech + " " + s.layer).toLowerCase().includes(q.toLowerCase()));
   const paged = usePaged(rows, q);
+  const phone = usePhoneWidth();
+  const details = (s: DataSystem) => (
+                <div className="grid gap-3 py-1 text-xs sm:grid-cols-3">
+                  <div className="space-y-1"><Label className="text-xs">Type</Label><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label className="text-xs">Product / technology</Label><CommitInput value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Classification</Label><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label className="text-xs">NIS2</Label><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
+                  <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
+                  <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
+                </div>
+  );
   const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };
   if (m.systems.length === 0) return (
     <EmptyState title="No systems yet" body="List the applications, platforms and reports that hold your data. Then you can map how critical data moves between them and check that backups are tested."
@@ -325,7 +337,38 @@ function Systems() {
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2"><CardTitle className="whitespace-nowrap">Systems ({m.systems.length})</CardTitle><div className="flex flex-wrap items-center gap-2"><DownloadCsvButton fileName={csvFileName(m, "systems")} csv={exportSystemsCsv(m)} testId="export-systems" /><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></div></CardHeader>
       <CardContent className="overflow-x-auto">
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
-      {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : (
+      {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : phone ? (
+        <ul className="divide-y rounded-md border" data-testid="systems-phone-list">{paged.shown.map((s) => {
+          const flags = systemFlags(s);
+          const isOpen = openRow === s.id;
+          return (
+            <li key={s.id} className="space-y-1 p-3 text-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium">{s.name}</div>
+                  <div className="text-xs text-muted-foreground">{s.layer}{s.tech ? ` · ${s.tech}` : ""}</div>
+                  <div className="text-xs">Owner: {s.custodianRoleId ? roleLabel(m, s.custodianRoleId) : <span className="text-destructive">none</span>}</div>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {flags.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-xs text-warning-foreground">{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}
+                  <div className="flex">
+                    <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={isOpen ? `Done editing ${s.name}` : `Edit ${s.name}`} aria-expanded={isOpen} aria-controls={`sysp-${s.id}`} onClick={() => setOpenRow(isOpen ? null : s.id)}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" className="h-9 w-9" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </div>
+              </div>
+              {isOpen && (
+                <div id={`sysp-${s.id}`} className="space-y-3 rounded-md bg-muted/30 p-2">
+                  <div className="space-y-1"><Label className="text-xs">Name</Label><CommitInput className="w-full font-medium" value={s.name} label={`Name of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Layer</Label><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-9 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label className="text-xs">Owner</Label><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} /></div>
+                  {details(s)}
+                </div>
+              )}
+            </li>
+          );
+        })}</ul>
+      ) : (
       <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Owner</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
         <TableBody>{paged.shown.map((s) => {
           const flags = systemFlags(s);
@@ -344,14 +387,7 @@ function Systems() {
           {isOpen && (
             <TableRow id={`sys-${s.id}`} className="bg-muted/30 hover:bg-muted/30">
               <TableCell colSpan={5}>
-                <div className="grid gap-3 py-1 text-xs sm:grid-cols-3">
-                  <div className="space-y-1"><Label className="text-xs">Type</Label><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="space-y-1"><Label className="text-xs">Product / technology</Label><CommitInput value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></div>
-                  <div className="space-y-1"><Label className="text-xs">Classification</Label><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="space-y-1"><Label className="text-xs">NIS2</Label><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
-                  <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
-                  <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
-                </div>
+                {details(s)}
               </TableCell>
             </TableRow>
           )}
