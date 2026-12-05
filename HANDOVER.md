@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 02:30 CET: night rounds B17 and B18, blueprint on a phone and legible badges (763 tests)
+1. **Blueprint on a phone**: the contents list is hidden below large screens (the section headings already are the contents) and padding is tighter.
+2. **12 px minimum for badges and labels**: severity and gap badges, diagnostic plan tags, report figure labels and footer, ownership labels on Configure, the bias screen note and roadmap tags. Share of sub-12 px text on phones: Configure 19.7% -> 0.9%, Diagnose 16.1% -> 1.6%, Protect, Report and Roadmap to 0%.
+
 ### 5 December, 02:08 CET: night rounds B15 and B16, legibility and export mapping (754 tests)
 1. **Legible text on phones**: data contracts details, the RACI phone section of Design and the export preview are 12 px. Lineage systems off the selected path are dashed and muted instead of faded (contrast; Lighthouse accessibility 100 on Lineage).
 2. **Export > platform mapping**: pick Collibra, OpenMetadata or Microsoft Purview and read that platform's mapping in one three-column table.
