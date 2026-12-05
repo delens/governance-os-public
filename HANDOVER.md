@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 05:06 CET: night round B34, the operating model says what is on it (804 tests)
+1. **Operating model**: a line under the tabs jumps to the model, the structure, who answers for what and critical data, each with its count; critical data without an owner shows in red.
+
 ### 5 December, 04:57 CET: night rounds B31 and B32, keyboard and a 12 px minimum (803 tests)
 1. **Keyboard**: the Missions drawer closes with Escape, puts focus on Close and is announced as a dialog; board cards and stress-test scenarios open from a real button (scenario buttons say which one is selected).
 2. **Legibility**: no text below 12 px anywhere in the app, badges included.
