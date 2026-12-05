@@ -21,6 +21,7 @@ import { newId } from "@/domain/engine/ids";
 import { StackTable } from "@/components/gov/StackTable";
 import { SectionHeader, StatusBadge } from "@/components/gov/section";
 import { EmptyState } from "@/components/gov/help";
+import { usePhoneWidth } from "@/lib/paging";
 
 export const Route = createFileRoute("/change")({
   head: () => ({ meta: [
@@ -40,7 +41,7 @@ function ChangePage() {
     <div className="space-y-6">
       <PageHeader title="Adoption" desc="The operating model only works if people actually use it. This page holds the communication plan and the adoption checkpoints."
         actions={<><Button asChild variant="outline"><Link to="/protect">Responsible use</Link></Button><Button asChild variant="outline"><Link to="/missions">Mission practices</Link></Button></>} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3" data-testid="adoption-stats">
         <Stat label="Communications delivered" value={`${metricCurrent(m, delivered)}%`} sub={`${m.commsPlan.filter((c) => c.status === "Done").length} of ${m.commsPlan.length} in the plan`} />
         <Stat label="Average adoption score" value={`${metricCurrent(m, adopt)} / 5`} sub="Awareness, desire, knowledge, ability, reinforcement" tone={metricCurrent(m, adopt) >= 4 ? "good" : metricCurrent(m, adopt) >= 3 ? "warn" : "bad"} />
       </div>
@@ -77,12 +78,31 @@ function CommsPlan() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [open, setOpen] = useState(false);
+  const phone = usePhoneWidth();
+  const setStatus = (id: string, v: string) => edit((x) => { x.commsPlan.find((y) => y.id === id)!.status = v as CommsStatus; });
   return (
     <Card>
       <SectionHeader icon={Megaphone} title="Communication plan" desc="Who hears what, through which channel, and how often."
         action={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add activity</Button>} />
       <CardContent className="pt-4">
         {m.commsPlan.length === 0 ? <EmptyState icon={Megaphone} title="No communication activities yet" body="Start with the audience most affected by the new roles, such as plant data stewards or regional sales leads." action={<Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add the first activity</Button>} /> : (
+          phone ? (
+            <ul className="divide-y" data-testid="comms-phone-list">
+              {m.commsPlan.map((c) => (
+                <li key={c.id} className="flex items-start gap-3 py-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-sm font-medium">{c.audience}</div>
+                    <p className="text-xs text-muted-foreground">{c.message}</p>
+                    <p className="text-xs">{[c.channel, c.cadence].filter(Boolean).join(" · ")}<span className="text-muted-foreground"> · {roleLabel(m, c.ownerRoleId)}</span></p>
+                  </div>
+                  <Select value={c.status} onValueChange={(v) => setStatus(c.id, v)}>
+                    <SelectTrigger className="h-8 w-28 shrink-0 text-xs" aria-label={`Status of ${c.audience}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>{COMMS_STATUSES.map((st) => <SelectItem key={st} value={st}>{st}</SelectItem>)}</SelectContent>
+                  </Select>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <StackTable><TableHeader><TableRow><TableHead>Audience</TableHead><TableHead>Message</TableHead><TableHead>Channel</TableHead><TableHead>Owner</TableHead><TableHead>Cadence</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>{m.commsPlan.map((c) => (
               <TableRow key={c.id}>
@@ -100,6 +120,7 @@ function CommsPlan() {
                 </TableCell>
               </TableRow>
             ))}</TableBody></StackTable>
+          )
         )}
       </CardContent>
       <NewComms open={open} onClose={() => setOpen(false)} />

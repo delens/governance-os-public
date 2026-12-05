@@ -50,7 +50,7 @@ export const GapBadge = ({ gap }: { gap: number }) => (
 
 export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
   return (
-    <Card><CardContent className="p-4">
+    <Card><CardContent className="p-3 sm:p-5 sm:pt-0">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className={cn("mt-1 font-mono text-2xl font-semibold", tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")}>{value}</div>
       {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}

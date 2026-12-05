@@ -40,7 +40,7 @@ function ProtectPage() {
     <div className="space-y-6">
       <PageHeader title="Responsible use" desc="Protect sensitive data and examine significant uses — including AI — before they go live. This page holds the ethics review register and a training-data screen."
         actions={<><Button asChild variant="outline"><Link to="/ai-rules">AI data rules</Link></Button><Button asChild variant="outline"><Link to="/missions">Mission practices</Link></Button></>} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="protect-stats">
         <Stat label="Approved reviews" value={reviews.filter((r) => r.status === "Approved").length} sub={`${reviews.filter((r) => r.status === "In review").length} in review`} />
         <Stat label="AI datasets" value={m.aiDatasets.length} sub={`${m.aiDatasets.filter((d) => d.documented).length} documented`} />
         <Stat label="Flagged screens" value={flagged} sub="Heuristic disparity check" tone={flagged ? "bad" : "good"} />
