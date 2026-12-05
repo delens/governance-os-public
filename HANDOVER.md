@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 04:10 CET: night rounds B25 and B26, scorecard and decision rights on a phone (788 tests)
+1. **Data quality scorecard on a phone**: one row per dimension instead of a wide table, stats two per row, chart ticks at 12 px. Phone 3368 -> 2488 px.
+2. **Decision rights on a phone**: each right reads first (decision, who decides, who is consulted) with "Edit" in place; delete buttons name what they delete. Phone 2192 -> 1904 px.
+
 ### 5 December, 03:50 CET: night rounds B23 and B24, issues and AI rules on a phone (783 tests)
 1. **Data quality issues on a phone**: a compact list (title, severity, owner, status on two lines) replaces the wide table. Phone 3237 -> 1937 px.
 2. **AI rules on a phone**: the primer lead shows two lines and the GDPR note stays on larger screens. Phone 3940 -> 3750 px.
