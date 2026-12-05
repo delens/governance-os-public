@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CURRENCIES, type Currency } from "@/domain/types";
+import { hasCostEstimates } from "@/domain/engine/cost";
 import { PHASES } from "@/domain/guide";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { computeJourney } from "@/domain/engine/journey";
@@ -62,8 +63,8 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
   const [switching, setSwitching] = useState(false);
   const m = useModel();
   const showNames = editingNames || (own && !m.orgName);
-  // The finished example is loaded as your own copy, so it counts as "your company" once open.
-  const current: Choice = own ? "own" : "demo";
+  // The finished example is loaded as your own copy but keeps its mark, so its tile shows "Open now".
+  const current: Choice = m.example ? "example" : own ? "own" : "demo";
 
   return (
     <>
@@ -144,6 +145,7 @@ export function StartChoices({ current, onPick }: { current: Choice; onPick: (c:
 /** Company and data office names used on every page, document and file name. */
 export function CompanyDetails() {
   const m = useModel();
+  const own = m.kind === "own";
   const edit = useGov((s) => s.edit);
   const set = (key: "orgName" | "officeName", v: string) => edit((d) => { const t = v.trim(); if (t) d[key] = t.slice(0, 80); else delete d[key]; });
   return (
@@ -159,12 +161,15 @@ export function CompanyDetails() {
         </label>
         <label className="space-y-1 text-xs">
           <span className="font-medium">Currency for cost estimates</span>
-          <Select value={m.currency ?? "EUR"} onValueChange={(v) => edit((d) => { d.currency = v as Currency; })}>
+          <Select value={own ? m.currency ?? "EUR" : "EUR"} disabled={!own} onValueChange={(v) => {
+            if (hasCostEstimates(m) && v !== (m.currency ?? "EUR")) toast.warning("Amounts are not converted", { description: `The cost figures already typed keep their numbers and now read as ${v}. Retype them if they were in another currency.` });
+            edit((d) => { d.currency = v as Currency; });
+          }}>
             <SelectTrigger className="h-9" aria-label="Currency for cost estimates"><SelectValue /></SelectTrigger>
             <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}</SelectContent>
           </Select>
         </label>
-        <p className="self-end text-xs text-muted-foreground">Names are used in the blueprint, roadmap, policies and file names. Costs are shown, not converted, in this currency.</p>
+        <p className="self-end text-xs text-muted-foreground" data-testid="currency-help">Names are used in the blueprint, roadmap, policies and file names. {own ? "Cost figures are typed in this currency and never converted: choose it before entering amounts." : "The demo's cost figures were entered in euros, so the demo stays in euros."}</p>
       </CardContent>
     </Card>
   );

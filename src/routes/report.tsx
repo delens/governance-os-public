@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/gov/ui";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { exposureByOwner, formatMoney, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
+import { currencyNote, exposureByOwner, formatMoney, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
 import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
 import { buildReport, unattributedLine } from "@/domain/engine/report";
@@ -263,6 +263,7 @@ function SinceLastPeriod({ r }: { r: ReportData }) {
 function CostExposure({ e, owners }: { e: Exposure; owners: OwnerExposure[] }) {
   return (
     <div className="mt-3 space-y-2 text-sm" data-testid="report-exposure">
+      {currencyNote(useGov.getState().model) && <p className="text-xs font-medium text-warning-foreground" data-testid="currency-note">{currencyNote(useGov.getState().model)}</p>}
       <p>Estimated cost of these failures: <strong>{money(e.total)} a month</strong>{e.byDriver.length ? `, mostly ${e.byDriver.slice(0, 2).map((d) => d.driver).join(" and ")}` : ""}. Owners' estimates, counted once per failure.</p>
       <T head={["Top cost drivers", "Per month", "Items"]} empty="" rows={e.byDriver.slice(0, 5).map((d) => [<span key="d" className="capitalize">{d.driver}</span>, <span key="c" className="font-mono">{money(d.cost)}</span>, <span key="n" className="font-mono">{d.count}</span>])} />
       <T head={["Accountable owner", "Per month", "Items"]} empty="" rows={owners.slice(0, 6).map((o) => [o.ownerRoleId ? o.owner : <span key="o" className="text-destructive">{o.owner}</span>, <span key="c" className="font-mono">{money(o.cost)}</span>, <span key="n" className="font-mono">{o.count}</span>])} />

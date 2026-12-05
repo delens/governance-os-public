@@ -36,9 +36,9 @@ export const Route = createFileRoute("/configure")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
   head: () => ({ meta: [
     { title: "Controls & KPIs · Governance OS" },
-    { name: "description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
+    { name: "description", content: "Configure governance workflows, controls and KPIs for your organisation." },
     { property: "og:title", content: "Controls & KPIs · Governance OS" },
-    { property: "og:description", content: "Configure governance workflows, controls and KPIs for Halvard Group." },
+    { property: "og:description", content: "Configure governance workflows, controls and KPIs for your organisation." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

@@ -26,7 +26,7 @@ import { usePhoneWidth } from "@/lib/paging";
 export const Route = createFileRoute("/change")({
   head: () => ({ meta: [
     { title: "Adoption · Governance OS" },
-    { name: "description", content: "Communication plan and adoption checkpoints for the Halvard Group operating model." },
+    { name: "description", content: "Communication plan and adoption checkpoints for your data governance operating model." },
     { property: "og:title", content: "Adoption · Governance OS" },
     { property: "og:description", content: "Communication plan and adoption checkpoints." },
   ] }),

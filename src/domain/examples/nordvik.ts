@@ -57,6 +57,7 @@ const NOTES = [
 export function buildNordvik(base: ModelState): ModelState {
   const m = structuredClone(base);
   m.kind = "own";
+  m.example = "nordvik";
   m.orgName = NORDVIK.orgName;
   m.officeName = NORDVIK.officeName;
   m.orgModel = "federated";

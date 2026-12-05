@@ -22,9 +22,9 @@ import { Paywall } from "@/components/gov/Paywall";
 export const Route = createFileRoute("/assess")({
   head: () => ({ meta: [
     { title: "Diagnose · Governance OS" },
-    { name: "description", content: "A scenario diagnostic for the Halvard Group operating model." },
+    { name: "description", content: "A scenario diagnostic for your data governance operating model." },
     { property: "og:title", content: "Diagnose · Governance OS" },
-    { property: "og:description", content: "A scenario diagnostic for the Halvard Group operating model." },
+    { property: "og:description", content: "A scenario diagnostic for your data governance operating model." },
   ] }),
   component: Assess,
 });

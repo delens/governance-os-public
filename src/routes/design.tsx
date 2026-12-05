@@ -40,9 +40,9 @@ export const Route = createFileRoute("/design")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
   head: () => ({ meta: [
     { title: "Operating model · Governance OS" },
-    { name: "description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
+    { name: "description", content: "Design governance bodies, roles, RACI and decision rights for your organisation." },
     { property: "og:title", content: "Operating model · Governance OS" },
-    { property: "og:description", content: "Design governance bodies, roles, RACI and decision rights for Halvard Group." },
+    { property: "og:description", content: "Design governance bodies, roles, RACI and decision rights for your organisation." },
   ] }),
   component: Design,
 });

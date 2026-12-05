@@ -46,7 +46,14 @@ export const exposureTotal = (m: ModelState): number | undefined => (hasCostEsti
 
 /** Money in the model's currency (EUR when not set), whole units. Amounts are never converted: they are entered in this currency. */
 export const formatEur = (n: number, currency: Currency = "EUR"): string => new Intl.NumberFormat("en-GB", { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
-export const formatMoney = (m: Pick<ModelState, "currency">, n: number): string => formatEur(n, m.currency ?? "EUR");
+/** The currency amounts are shown in. The demo's figures were entered in euros, so the demo always shows euros. */
+export const modelCurrency = (m: Pick<ModelState, "currency" | "kind">): Currency => (m.kind === "own" ? m.currency ?? "EUR" : "EUR");
+export const formatMoney = (m: Pick<ModelState, "currency" | "kind">, n: number): string => formatEur(n, modelCurrency(m));
+/** A one-line reminder for a model whose amounts are in a currency other than euros: they are shown as entered. */
+export const currencyNote = (m: Pick<ModelState, "currency" | "kind">): string | null => {
+  const c = modelCurrency(m);
+  return c === "EUR" ? null : `Amounts in ${c} as entered. Nothing is converted.`;
+};
 /** The short sign shown next to a cost field. */
 export const currencySign = (c: Currency = "EUR"): string => new Intl.NumberFormat("en-GB", { style: "currency", currency: c }).formatToParts(0).find((x) => x.type === "currency")?.value ?? c;
 

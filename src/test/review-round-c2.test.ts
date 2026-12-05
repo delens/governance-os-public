@@ -27,7 +27,7 @@ describe("review round C2", () => {
   it("formats costs in the model currency without converting", () => {
     const m = createSeed();
     expect(formatMoney(m, 1200)).toContain("€");
-    m.currency = "PLN";
+    m.currency = "PLN"; m.kind = "own"; // the demo itself stays in euros (review-b R6)
     expect(formatMoney(m, 1200)).toMatch(/zł|PLN/);
     expect(currencySign("GBP")).toBe("£");
   });

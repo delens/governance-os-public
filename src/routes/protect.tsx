@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/gov/help";
 export const Route = createFileRoute("/protect")({
   head: () => ({ meta: [
     { title: "Responsible use · Governance OS" },
-    { name: "description", content: "Ethics reviews and AI dataset screens for the Halvard Group operating model." },
+    { name: "description", content: "Ethics reviews and AI dataset screens for your data governance operating model." },
     { property: "og:title", content: "Responsible use · Governance OS" },
     { property: "og:description", content: "Ethics reviews and AI dataset screens." },
   ] }),

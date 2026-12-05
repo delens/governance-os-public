@@ -10,6 +10,8 @@ import { healthReadiness } from "@/domain/engine/health-readiness";
 import { compareModels, type ModelDiff } from "@/domain/engine/compare";
 import { parseModelFile } from "@/domain/engine/model-file";
 import { teamView } from "@/domain/engine/team-view";
+import { packCostLine, packDecisions, regulatoryRisk, uncoveredSummary, type Light } from "@/domain/engine/pack";
+import { currencyNote, formatMoney } from "@/domain/engine/cost";
 import type { Severity } from "@/domain/types";
 
 export const Route = createFileRoute("/pack")({
@@ -26,6 +28,9 @@ export const Route = createFileRoute("/pack")({
 
 const SEV: Record<Severity, string> = { critical: "text-destructive", high: "text-destructive", medium: "text-warning-foreground", low: "text-muted-foreground" };
 const SHOWN_CHANGES = 4;
+const LIGHT: Record<Light, { dot: string; label: string }> = {
+  red: { dot: "bg-destructive", label: "Act now" }, amber: { dot: "bg-warning", label: "Gap" }, green: { dot: "bg-success", label: "OK" },
+};
 
 function Section({ n, title, children, note, breakBefore }: { n: number; title: string; children: ReactNode; note?: string; breakBefore?: boolean }) {
   return (
@@ -53,6 +58,12 @@ function PackPage() {
   const s = r.summary;
   const ready = healthReadiness(m);
   const tv = useMemo(() => teamView(m), [m]);
+  const money = (x: number) => formatMoney(m, x);
+  const decisions = useMemo(() => packDecisions(m, r, tv), [m, r, tv]);
+  const costLine = packCostLine(m, r, money);
+  const sp = r.sincePeriod;
+  const risk = useMemo(() => regulatoryRisk(m), [m]);
+  const uncovered = useMemo(() => uncoveredSummary(m, tv), [m, tv]);
   const file = useRef<HTMLInputElement>(null);
   const [diff, setDiff] = useState<ModelDiff | null>(null);
   const [fileName, setFileName] = useState("");
@@ -74,12 +85,12 @@ function PackPage() {
   return (
     <div className="mx-auto min-w-0 max-w-4xl">
       <div className="print:hidden">
-        <PageHeader title="Committee pack" desc="A short pack for the committee, built from the model as it is now: health, top findings, what changed since a saved file (optional) and who answers for what. Print it or save it as PDF."
+        <PageHeader title="Committee pack" desc="A short pack for the committee, built from the model as it is now: health and cost, the decisions to take, the next 90 days, what changed since the last closed period, the top findings and who answers for what. Print it or save it as PDF."
           actions={<Button onClick={() => window.print()} data-testid="pack-print"><Printer className="h-4 w-4" />Print or save as PDF</Button>} />
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-3 text-sm" data-testid="pack-compare-picker">
           <input ref={file} type="file" accept="application/json,.json" className="hidden" data-testid="pack-file" onChange={(e) => void onFile(e.target.files?.[0])} />
-          <Button variant="outline" size="sm" onClick={() => file.current?.click()}><GitCompare className="h-4 w-4" />{diff ? "Choose another saved file" : "Add “what changed” from a saved file"}</Button>
-          <span className="text-xs text-muted-foreground">{diff ? <>Comparing with <span className="font-medium">{fileName}</span>. The file stays on this computer and nothing is opened or replaced.</> : "Optional. Without a file the pack has no “what changed” section."}</span>
+          <Button variant="outline" size="sm" onClick={() => file.current?.click()}><GitCompare className="h-4 w-4" />{diff ? "Choose another saved file" : "Compare with a saved file instead"}</Button>
+          <span className="text-xs text-muted-foreground">{diff ? <>Comparing with <span className="font-medium">{fileName}</span>. The file stays on this computer and nothing is opened or replaced.</> : sp ? `Optional. By default “what changed” compares with the last closed period (${sp.since.label}).` : "Optional. Close a period to get “what changed” without a file."}</span>
           {error && <span className="text-xs text-destructive" role="alert">{error}</span>}
         </div>
       </div>
@@ -87,10 +98,12 @@ function PackPage() {
         <style>{`
           [data-testid="pack"] .pack-matrix { font-size: 12px; }
           [data-testid="pack"] .pack-vh { max-height: none; }
+          @page pack-landscape { size: A4 landscape; }
           @media print {
+            [data-testid="pack-appendix"] { page: pack-landscape; break-before: page; }
             body:has([data-testid="pack"]) [data-sonner-toaster] { display: none !important; }
-            [data-testid="pack"] .pack-matrix { font-size: 12px !important; }
-            [data-testid="pack"] .pack-matrix td { padding-top: 6px; padding-bottom: 6px; }
+            [data-testid="pack"] .pack-matrix { font-size: 8pt; }
+            [data-testid="pack"] .pack-matrix td, [data-testid="pack"] .pack-matrix th { padding-top: 2px; padding-bottom: 2px; }
             [data-testid="pack-findings"] th:first-child,
             [data-testid="pack-findings"] td:first-child { white-space: nowrap; }
             [data-testid="pack"] .pack-first-page { break-inside: avoid; }
@@ -110,11 +123,12 @@ function PackPage() {
             {r.kind === "demo" && <p className="mt-3 text-xs text-muted-foreground">Demo company, made up</p>}
           </header>
 
-          <div className="mt-6 grid grid-cols-2 divide-x divide-border border-y bg-muted/30 sm:grid-cols-4 print:mt-4 print:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 divide-x divide-border border-y bg-muted/30 sm:grid-cols-5 print:mt-4 print:grid-cols-5">
             <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? undefined : "add " + ready.missing.join(" and ")} />
             <Fig label="Maturity" value={`${s.maturity} / 5`} sub={s.maturityName} />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
+            <Fig label="Cost of poor quality" value={r.exposure ? money(r.exposure.total) : "—"} sub={r.exposure ? (sp?.exposure && sp.exposure.before !== sp.exposure.now ? `a month, was ${money(sp.exposure.before)}` : "a month, estimated") : "no estimates yet"} />
           </div>
 
           <Section n={++section} title="Executive summary">
@@ -123,16 +137,25 @@ function PackPage() {
               {ready.scored ? <>Model health is <strong>{s.health}/100</strong>. </> : <>{ready.note} </>}
               <strong>{r.people.vacant.length}</strong> {r.people.vacant.length === 1 ? "role is" : "roles are"} vacant, with {r.people.named} of {r.people.roles} roles having a named person. Mission coverage averages <strong>{s.coverage}%</strong>.
             </p>
-            <h3 className="mt-5 text-sm font-semibold print:mt-3">Decisions needed</h3>
-            {r.gaps.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No decisions needed from the current findings.</p> : (
+            {costLine && <p className="mt-2 text-sm leading-relaxed" data-testid="pack-cost">{costLine}{currencyNote(m) ? ` ${currencyNote(m)}` : ""}</p>}
+            <h3 className="mt-5 text-sm font-semibold print:mt-3">Decisions for the committee</h3>
+            {decisions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No decisions are waiting.</p> : (
               <ol className="pack-decisions mt-2 list-decimal space-y-0 divide-y pl-5 text-sm marker:font-mono marker:text-muted-foreground">
-                {r.gaps.slice(0, 5).map((g, i) => (
-                  <li key={i} className="break-inside-avoid py-3 pl-2 print:text-xs">
-                    <div className="flex flex-wrap items-baseline gap-x-2"><span className={cn("text-xs font-semibold capitalize", SEV[g.severity])}>{g.severity}</span><span className="font-medium">{g.title}</span></div>
-                    <p className="mt-1 leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">Fix: </span>{g.fix}</p>
+                {decisions.map((d, i) => (
+                  <li key={i} className="break-inside-avoid py-2.5 pl-2 print:text-xs">
+                    <div className="font-medium">{d.what}</div>
+                    <p className="mt-0.5 leading-relaxed text-muted-foreground">{d.why ? `${d.why} ` : ""}<span className="text-foreground">Decided by: {d.who}.</span></p>
                   </li>
                 ))}
               </ol>
+            )}
+            {r.next90Preview.length > 0 && (
+              <div className="mt-5 break-inside-avoid print:mt-3" data-testid="pack-next90">
+                <h3 className="text-sm font-semibold">The next 90 days</h3>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {r.next90Preview.map((x, i) => <li key={i} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 print:text-xs"><span className="text-xs text-muted-foreground">{x.when}</span><span><span className="font-medium">{x.title}</span>{x.why ? <span className="text-muted-foreground"> · {x.why}</span> : null}</span></li>)}
+                </ul>
+              </div>
             )}
             {diff && (
               <div className="mt-5 break-inside-avoid print:mt-3">
@@ -146,22 +169,54 @@ function PackPage() {
               </div>
             )}
           </Section>
+
         </div>
 
+          <Section n={++section} title="Critical reports and regulatory risk" breakBefore note="Worked out from the report register, the quality rules, the Article 30 records, the AI data rules and the system catalogue.">
+            <ul className="divide-y border-y text-sm" data-testid="pack-risk">
+              {risk.map((x) => (
+                <li key={x.area} className="grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] gap-3 py-2 print:py-1 print:text-xs" data-testid="pack-risk-row" data-light={x.light}>
+                  <span className="flex items-start gap-2 font-medium"><span aria-hidden className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full print:[print-color-adjust:exact]", LIGHT[x.light].dot)} />{x.area}</span>
+                  <span><span className="sr-only">{LIGHT[x.light].label}: </span><span className={cn("mr-1 text-xs font-semibold uppercase", x.light === "red" ? "text-destructive" : x.light === "amber" ? "text-warning-foreground" : "text-success")}>{LIGHT[x.light].label}</span>{x.what}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+        {sp && (
+          <Section n={++section} title={`What changed since ${sp.since.label}`} note={`Compared with the period closed on ${sp.since.at.slice(0, 10)}.`}>
+            <div data-testid="pack-since">
+              <dl className="grid grid-cols-2 divide-y border-y sm:grid-cols-4 sm:divide-x sm:divide-y-0 print:grid-cols-4 print:divide-x print:divide-y-0">
+                <div className="py-2 sm:pr-3"><dt className="text-xs text-muted-foreground">Model health</dt><dd className="mt-1 font-mono text-sm">{sp.health.before} → {sp.health.now}</dd></div>
+                <div className="py-2 sm:px-3"><dt className="text-xs text-muted-foreground">Cost a month</dt><dd className="mt-1 font-mono text-sm">{sp.exposure ? `${money(sp.exposure.before)} → ${money(sp.exposure.now)}` : "—"}</dd></div>
+                <div className="py-2 sm:px-3"><dt className="text-xs text-muted-foreground">Issues opened / closed</dt><dd className="mt-1 font-mono text-sm">{sp.issuesOpened.length} / {sp.issuesClosed.length}</dd></div>
+                <div className="py-2 sm:pl-3"><dt className="text-xs text-muted-foreground">Findings fixed / new</dt><dd className="mt-1 font-mono text-sm">{sp.findingsFixed.length} / {sp.findingsNew.length}</dd></div>
+              </dl>
+              {sp.kpis.length > 0 && (
+                <p className="mt-3 text-sm leading-relaxed">
+                  <span className="font-medium">Measures that moved: </span>
+                  {sp.kpis.slice(0, 6).map((k, i) => <span key={k.id}>{i ? "; " : ""}<span className={cn(k.better === true && "text-success", k.better === false && "text-destructive")}>{k.name} {k.before}{k.unit === "%" ? "%" : ""} → {k.now}{k.unit === "%" ? "%" : ""}</span></span>)}
+                  {sp.kpis.length > 6 ? `; and ${sp.kpis.length - 6} more` : ""}.
+                </p>
+              )}
+              {sp.findingsFixed.length > 0 && <p className="mt-2 text-sm text-muted-foreground"><span className="font-medium text-foreground">Fixed: </span>{sp.findingsFixed.slice(0, 4).join("; ")}{sp.findingsFixed.length > 4 ? `; and ${sp.findingsFixed.length - 4} more` : ""}.</p>}
+            </div>
+          </Section>
+        )}
+
         <Section n={++section} title="Top findings" note="The most severe weaknesses the checks found, with the fix." breakBefore>
-          {r.gaps.length === 0 ? <p className="text-sm text-muted-foreground">No gaps found.</p> : (<>
-            <p className="mb-2 text-xs text-muted-foreground sm:hidden print:hidden" data-testid="pack-findings-phone-note">{r.gaps.length > 5 ? `The first five are the decisions above; ${r.gaps.length - 5} more below.` : "All findings are listed in the decisions above."}</p>
+          {r.gaps.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="pack-findings-none">No gaps found.</p> : (
             <table className="block w-full border-collapse text-left text-sm sm:table print:table" data-testid="pack-findings">
               <thead className="hidden sm:table-header-group print:table-header-group"><tr>{["Severity", "Finding", "Fix"].map((h) => <th key={h} className="whitespace-nowrap border-b py-2 pr-4 text-xs font-medium text-muted-foreground">{h}</th>)}</tr></thead>
               <tbody className="block sm:table-row-group print:table-row-group">{r.gaps.map((g, i) => (
-                <tr key={i} data-dup={i < 5 ? "1" : undefined} className={cn(i < 5 ? "hidden" : "block", "mb-3 break-inside-avoid border-b pb-3 align-top sm:mb-0 sm:table-row sm:border-0 sm:pb-0 print:table-row print:border-0")}>
+                <tr key={i} className="mb-3 block break-inside-avoid border-b pb-3 align-top sm:mb-0 sm:table-row sm:border-0 sm:pb-0 print:table-row print:border-0">
                   <td className={cn("block whitespace-nowrap py-0.5 sm:py-2 font-medium capitalize sm:table-cell sm:border-b sm:border-border/60 sm:pr-4 print:table-cell print:border-b print:pr-4", SEV[g.severity])}>{g.severity}</td>
                   <td className="block py-0.5 font-medium sm:py-2 sm:table-cell sm:border-b sm:border-border/60 sm:pr-4 print:table-cell print:border-b print:pr-4">{g.title}</td>
                   <td className="block py-0.5 leading-relaxed sm:py-2 text-muted-foreground sm:table-cell sm:border-b sm:border-border/60 print:table-cell print:border-b"><span className="font-medium text-foreground sm:hidden print:hidden">Fix: </span>{g.fix}</td>
                 </tr>
               ))}</tbody>
             </table>
-          </>)}
+          )}
         </Section>
 
         {diff && (
@@ -182,7 +237,18 @@ function PackPage() {
           </Section>
         )}
 
-        <Section n={++section} title="Who answers for what" note="Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet." breakBefore>
+        <Section n={++section} title="Gaps in ownership" note="Vacant seats and what nobody answers for, by name. The full matrix of who answers for what is in the appendix.">
+          {uncovered.length === 0 ? <p className="text-sm text-muted-foreground">Every item has a named owner and every seat that owns something has a person.</p> : (
+            <ul className="divide-y border-y text-sm" data-testid="pack-uncovered">
+              {uncovered.map((u, i) => <li key={i} className="grid gap-1 py-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:gap-3 print:grid-cols-[16rem_minmax(0,1fr)] print:py-1 print:text-xs"><span className="font-medium text-destructive">{u.who}</span><span className="text-muted-foreground">{u.what}</span></li>)}
+            </ul>
+          )}
+        </Section>
+
+        <section className="report-section mt-8 print:mt-0" data-testid="pack-appendix">
+          <h2 className="border-b border-primary/30 pb-2 text-lg font-semibold print:text-base">Appendix: who answers for what</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground print:text-xs">Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet.</p>
+          <div className="mt-3">
           {tv.rows.length === 0 && tv.unowned.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is owned yet.</p> : (
             <>
               <table className="pack-matrix block w-full table-fixed border-collapse text-left sm:table print:table" data-testid="pack-matrix">
@@ -226,7 +292,8 @@ function PackPage() {
               )}
             </>
           )}
-        </Section>
+          </div>
+        </section>
       </article>
       <p className="mt-4 text-xs text-muted-foreground print:hidden">Looking for the longer document? <Link to="/report" className="underline">Steering committee report</Link>.</p>
     </div>

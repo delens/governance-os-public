@@ -174,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const feature = featureForPath(path);
   const canExport = canUse(plan, "blueprint-export");
   const own = useIsOwn();
-  const subtitle = current?.name ?? (user ? "No workspace selected" : own ? "My own model" : "Demo company: Halvard Group");
+  const subtitle = current?.name ?? (user ? "No workspace selected" : own ? (model.orgName?.trim() || "My own model") : "Demo company: Halvard Group");
   // Only a browser-saved demo can be stale; cloud workspaces keep their own copy.
   const [staleDemo, setStaleDemo] = useState(false);
   useEffect(() => { setStaleDemo(demoIsStale(plan === "demo" && !own && !user)); }, [model, own, user, plan]);

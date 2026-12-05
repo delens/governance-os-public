@@ -35,9 +35,9 @@ const money = (n: number): string => formatMoney(useGov.getState().model, n);
 export const Route = createFileRoute("/missions")({
   head: () => ({ meta: [
     { title: "Missions · Governance OS" },
-    { name: "description", content: "Six outcome missions for the Halvard Group operating model." },
+    { name: "description", content: "Six outcome missions for your data governance operating model." },
     { property: "og:title", content: "Missions · Governance OS" },
-    { property: "og:description", content: "Six outcome missions for the Halvard Group operating model." },
+    { property: "og:description", content: "Six outcome missions for your data governance operating model." },
   ] }),
   validateSearch: (s: Record<string, unknown>): { owner?: string } => (typeof s["owner"] === "string" && s["owner"] ? { owner: s["owner"] } : {}),
   component: MissionsPage,

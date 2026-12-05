@@ -16,9 +16,9 @@ import { healthReadiness } from "@/domain/engine/health-readiness";
 export const Route = createFileRoute("/implement")({
   head: () => ({ meta: [
     { title: "Blueprint · Governance OS" },
-    { name: "description", content: "Generate the Halvard Group governance operating model blueprint and roadmap." },
+    { name: "description", content: "Generate the governance operating model blueprint and roadmap." },
     { property: "og:title", content: "Blueprint · Governance OS" },
-    { property: "og:description", content: "Generate the Halvard Group governance operating model blueprint and roadmap." },
+    { property: "og:description", content: "Generate the governance operating model blueprint and roadmap." },
   ] }),
   component: Implement,
 });

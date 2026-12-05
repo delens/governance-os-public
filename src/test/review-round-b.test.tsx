@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createBlankModel } from "../domain/engine/from-answers";
 import { createSeed } from "../domain/seed";
 import { applyStarterPack, needsStarterPack, starterPackFor, weakestMission } from "../domain/engine/starter-pack";
-import { labelCells, StackTable } from "../components/gov/StackTable";
+import { StackTable } from "../components/gov/StackTable";
+import { labelCells } from "../lib/label-cells";
 import { MISSIONS } from "../domain/missions";
 
 const src = (p: string) => readFileSync(join(process.cwd(), "src", p), "utf8");

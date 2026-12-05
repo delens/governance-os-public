@@ -494,8 +494,12 @@ export function renameLegacyKpis(m: ModelState): ModelState {
   return { ...m, ...periods, kpis: m.kpis.map((k) => (k.name in LEGACY_KPI_NAMES ? { ...k, ...LEGACY_KPI_NAMES[k.name]! } : k)) };
 }
 
+/** Saved copies of the finished example from before it carried its mark. */
+const markExample = (m: ModelState): ModelState =>
+  m.kind === "own" && !m.example && m.orgName === "Nordvik Components" ? { ...m, example: "nordvik" } : m;
+
 export function upgradeModel(old: ModelState): ModelState {
-  old = renameLegacyKpis(old);
+  old = markExample(renameLegacyKpis(old));
   if (old.schemaVersion === SCHEMA_VERSION) return withAiRules(withDemoAdditions(old));
   // A person's own model never receives demo records: keep everything they have and fill only
   // missing fields from the empty model.

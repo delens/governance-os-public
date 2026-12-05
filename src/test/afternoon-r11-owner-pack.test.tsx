@@ -114,12 +114,15 @@ describe("owner filter on the lists", () => {
 });
 
 describe("committee pack", () => {
-  it("has health, findings and who answers for what; no 'what changed' section without a file", () => {
+  it("has health, the last closed period, findings and who answers for what; no file comparison without a file", () => {
     useGov.setState({ model: createSeed() });
     show(PackRoute);
     expect(screen.getByTestId("pack-section-1").textContent).toMatch(/Health summary/);
-    expect(screen.getByTestId("pack-section-2").textContent).toMatch(/Top findings/);
-    expect(screen.getByTestId("pack-section-3").textContent).toMatch(/Who answers for what/);
+    expect(screen.getByTestId("pack-section-2").textContent).toMatch(/Critical reports and regulatory risk/);
+    expect(screen.getByTestId("pack-section-3").textContent).toMatch(/What changed since/);
+    expect(screen.getByTestId("pack-section-4").textContent).toMatch(/Top findings/);
+    expect(screen.getByTestId("pack-section-5").textContent).toMatch(/Gaps in ownership/);
+    expect(screen.getByTestId("pack-appendix").textContent).toMatch(/Appendix: who answers for what/);
     expect(screen.queryByTestId("pack-changed")).toBeNull();
     expect(screen.getAllByTestId("pack-matrix-row").length).toBe(teamView(createSeed()).rows.length);
     expect(screen.getByTestId("pack-findings").querySelectorAll("tbody tr").length).toBeGreaterThan(0);
@@ -132,8 +135,8 @@ describe("committee pack", () => {
     const file = new File([modelFileText(saved)], "saved.json", { type: "application/json" });
     fireEvent.change(screen.getByTestId("pack-file"), { target: { files: [file] } });
     await waitFor(() => expect(screen.getByTestId("pack-changed")).toBeTruthy());
-    expect(screen.getByTestId("pack-section-3").textContent).toMatch(/What changed since saved\.json/);
-    expect(screen.getByTestId("pack-section-4").textContent).toMatch(/Who answers for what/);
+    expect(screen.getByTestId("pack-section-5").textContent).toMatch(/What changed since saved\.json/);
+    expect(screen.getByTestId("pack-section-6").textContent).toMatch(/Gaps in ownership/);
     expect(screen.getByTestId("pack-changed").textContent).toMatch(/1 added/);
   });
   it("a file that is not a model shows a message and no section", async () => {

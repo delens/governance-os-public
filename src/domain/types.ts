@@ -836,6 +836,8 @@ export interface ModelState {
   schemaVersion: string;
   /** "own" for a model the person started blank; missing or "demo" for the Halvard Group demo. */
   kind?: "demo" | "own";
+  /** Set on the finished example (Nordvik Components). It is loaded as the person's own copy (kind "own"), and this marks where it came from. */
+  example?: "nordvik";
   /** Company name shown in documents and file names. Falls back to the demo name or "Your company". */
   orgName?: string;
   /** Name of the team that runs data governance, e.g. "Enterprise Data Office". */

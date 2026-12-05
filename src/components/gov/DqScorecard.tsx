@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
-import { dqExposure, exposureTrend, formatMoney, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
+import { currencyNote, dqExposure, exposureTrend, formatMoney, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
 import { StackTable } from "@/components/gov/StackTable";
 import { useGov } from "@/store/model";
 import { usePhoneWidth } from "@/lib/paging";
@@ -116,6 +116,7 @@ function CostCard({ e, trend }: { e: Exposure | undefined; trend: ExposurePoint[
       <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <div className="font-mono text-2xl font-semibold">{money(e.total)}</div>
+          {currencyNote(useGov.getState().model) && <div className="text-xs font-medium text-warning-foreground" data-testid="currency-note">{currencyNote(useGov.getState().model)}</div>}
           <div className="text-xs text-muted-foreground">estimated per month: {plural(e.items.filter((i) => i.kind === "issue").length, "open issue")} and {plural(e.items.filter((i) => i.kind === "rule").length, "breached rule")} without an issue. A breached rule with an open issue is counted once, through the issue.</div>
         </div>
         <div className="space-y-1.5">

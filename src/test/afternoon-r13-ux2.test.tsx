@@ -5,7 +5,8 @@ const mobile = { value: false };
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mobile.value }));
 
 import { PhoneCollapse } from "@/components/gov/PhoneCollapse";
-import { EmptyState, emptyIcon } from "@/components/gov/help";
+import { EmptyState } from "@/components/gov/help";
+import { emptyIcon } from "@/components/gov/empty-icons";
 import { Users, BookOpen, Inbox, Search } from "lucide-react";
 
 describe("PhoneCollapse", () => {

@@ -20,9 +20,9 @@ import { fmtDayTime } from "@/lib/dates";
 export const Route = createFileRoute("/simulate")({
   head: () => ({ meta: [
     { title: "Stress-test · Governance OS" },
-    { name: "description", content: "Stress-test the Halvard Group governance model against compliance and audit scenarios." },
+    { name: "description", content: "Stress-test the governance model against compliance and audit scenarios." },
     { property: "og:title", content: "Stress-test · Governance OS" },
-    { property: "og:description", content: "Stress-test the Halvard Group governance model against compliance and audit scenarios." },
+    { property: "og:description", content: "Stress-test the governance model against compliance and audit scenarios." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),

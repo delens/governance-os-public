@@ -38,7 +38,7 @@ export const Route = createFileRoute("/catalog")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"].slice(0, 80) } : {}), ...urlOwner(s) }),
   head: () => ({ meta: [
     { title: "Catalogue & lineage · Governance OS" },
-    { name: "description", content: "Business glossary with term lifecycle, system catalogue and CDE lineage for Halvard Group." },
+    { name: "description", content: "Business glossary with term lifecycle, system catalogue and CDE lineage for your organisation." },
     { property: "og:title", content: "Catalogue & lineage · Governance OS" },
     { property: "og:description", content: "Business glossary, system catalogue and lineage." },
   ] }),
