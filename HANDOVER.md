@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 01:47 CET: night rounds B13 and B14, roadmap and systems catalogue (749 tests)
+1. **Roadmap**: the 90-day plan shows three items per 30-day window with the rest under "Show all" (all printed); long explanations clamp to two lines; three items per phase on a phone.
+2. **Catalogue > Systems on a phone**: one line per system (name, layer and product, owner, check) with Edit and Delete icon buttons, instead of a sideways table. Field help text is 12 px.
+
 ### 5 December, 01:25 CET: night rounds B11 and B12, AI data rules and Review read as decision lists (745 tests)
 1. **AI data rules** read in decision order: decisions, then gaps (worst first, five at a time, "Track it" on one line), then approved tools (read view first, edit on request). On a phone each source is one line with a decision picker instead of a sideways matrix.
 2. **Review** is a triage list: each finding shows title, fix and owner; evidence and impact fold under "Why it matters". Printing still includes the full text. Desktop height 3036 -> 2276 px, phone 3423 -> 2847 px.
