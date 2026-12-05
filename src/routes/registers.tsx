@@ -4,7 +4,7 @@ import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/
 import { EmptyState } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { download, tabSearch } from "@/lib/gov-utils";
@@ -550,6 +550,7 @@ function ContractsTab() {
   const edit = useGov((s) => s.edit);
   const crit = new Set(criticalFlows(m).map((f) => f.id));
   const sys = (id: string) => m.systems.find((s) => s.id === id)?.name ?? id;
+  const { roleName } = useNames(m);
   const rules = m.dqRules.filter((r) => r.kind !== "technical").map((r) => ({ id: r.id, name: r.name }));
   const updContract = (flowId: string, fn: (c: DataContract) => void) => edit((x) => {
     const f = x.flows.find((y) => y.id === flowId);
@@ -580,40 +581,47 @@ function ContractsTab() {
       {f.paged.shown.map((f) => {
         const c = f.contract;
         const gaps = contractGaps(c);
+        const name = `${sys(f.from)} → ${sys(f.to)}`;
+        const on = !!c && c.status !== "none";
+        const carries = f.cdeIds.map((id) => { const cde = m.cdes.find((x) => x.id === id); const l = flowLineage(m, id); return cde ? `${cde.name}${l ? ` (lineage ${l.coverage}%)` : ""}` : id; }).join(", ") || "no CDEs";
+        const ruleNames = (c?.ruleIds ?? []).map((id) => rules.find((r) => r.id === id)?.name ?? id);
         return (
-          <Card key={f.id}>
-            <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
-              <CardTitle>{sys(f.from)} → {sys(f.to)}</CardTitle>
-              <span className="text-xs text-muted-foreground">{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · {f.cdeIds.length} CDE{f.cdeIds.length === 1 ? "" : "s"}</span>
-              <div className="ml-auto flex gap-1">
-                {crit.has(f.id) && <Badge variant="outline" className="text-xs">Critical data</Badge>}
-                <Badge variant={c?.status === "agreed" ? (gaps.length ? "destructive" : "secondary") : crit.has(f.id) ? "destructive" : "outline"} className="text-xs">{c?.status === "agreed" ? (gaps.length ? "Agreed, incomplete" : "Agreed") : c?.status === "draft" ? "Draft" : "No contract"}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Contract">
-                <Select value={c?.status ?? "none"} onValueChange={(v) => updContract(f.id, (t) => { t.status = v as DataContract["status"]; })}>
-                  <SelectTrigger className="h-8 text-xs" aria-label={`Contract status ${sys(f.from)} to ${sys(f.to)}`}><SelectValue /></SelectTrigger>
-                  <SelectContent>{CONTRACT_STATUS.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </Field>
-              {c && c.status !== "none" && (
-                <>
-                  <Field label="Producer owner"><RoleSelect m={m} value={c.producerRoleId} allowNone label={`Producer owner ${sys(f.from)} to ${sys(f.to)}`} onChange={(v) => updContract(f.id, (t) => { t.producerRoleId = v ?? null; })} /></Field>
-                  <Field label="Consumer owner"><RoleSelect m={m} value={c.consumerRoleId} allowNone label={`Consumer owner ${sys(f.from)} to ${sys(f.to)}`} onChange={(v) => updContract(f.id, (t) => { t.consumerRoleId = v ?? null; })} /></Field>
-                  <Field label="Fresh within (hours)"><CommitInput type="number" min={0} label={`Freshness ${sys(f.from)} to ${sys(f.to)}`} value={c.freshnessHours ?? ""} onCommit={(v) => updContract(f.id, (t) => { t.freshnessHours = v === "" ? null : Math.max(0, Number(v) || 0); })} /></Field>
-                  <Field label="Layout / schema" className="sm:col-span-2"><CommitInput label={`Schema ${sys(f.from)} to ${sys(f.to)}`} placeholder="Where the layout is described" value={c.schema} onCommit={(v) => updContract(f.id, (t) => { t.schema = v; })} /></Field>
-                  <Field label="Change notice" className="sm:col-span-2"><CommitInput label={`Change notice ${sys(f.from)} to ${sys(f.to)}`} placeholder="e.g. 30 days' notice to the consumer owner" value={c.changeNotice} onCommit={(v) => updContract(f.id, (t) => { t.changeNotice = v; })} /></Field>
-                  <Field label="Quality rules checked on delivery" className="sm:col-span-2 lg:col-span-3"><IdChips label={`rules ${sys(f.from)} to ${sys(f.to)}`} ids={c.ruleIds} options={rules} addLabel="Add rule" onChange={(ids) => updContract(f.id, (t) => { t.ruleIds = ids; })} /></Field>
-                  <Field label="Version"><CommitInput label={`Version ${sys(f.from)} to ${sys(f.to)}`} value={c.version} onCommit={(v) => updContract(f.id, (t) => { t.version = v; })} /></Field>
-                </>
-              )}
-              <div className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
-                Carries: {f.cdeIds.map((id) => { const cde = m.cdes.find((x) => x.id === id); const l = flowLineage(m, id); return cde ? `${cde.name}${l ? ` (lineage ${l.coverage}%)` : ""}` : id; }).join(", ") || "no CDEs"}
-                {gaps.length > 0 && <span className="text-destructive"> · Missing: {gaps.join(", ")}</span>}
-              </div>
-            </CardContent>
-          </Card>
+          <ReadFirstCard key={f.id} testId="contract-row" title={name}
+            badge={<span className="flex flex-wrap gap-1">
+              {crit.has(f.id) && <Badge variant="outline" className="whitespace-nowrap text-xs">Critical data</Badge>}
+              <Badge variant={c?.status === "agreed" ? (gaps.length ? "destructive" : "secondary") : crit.has(f.id) ? "destructive" : "outline"} className="whitespace-nowrap text-xs">{c?.status === "agreed" ? (gaps.length ? "Agreed, incomplete" : "Agreed") : c?.status === "draft" ? "Draft" : "No contract"}</Badge>
+            </span>}
+            sub={<div className="space-y-0.5 text-xs text-muted-foreground">
+              <p>{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · Carries: {carries}</p>
+              {on && <p data-testid="contract-terms"><span className="text-foreground">Layout:</span> {c.schema.trim() || <span className="text-warning-foreground">not described</span>} · <span className="text-foreground">Change notice:</span> {c.changeNotice.trim() || <span className="text-warning-foreground">not agreed</span>}</p>}
+            </div>}
+            facts={on ? [
+              ["Producer owner", roleName(c.producerRoleId), !c.producerRoleId],
+              ["Consumer owner", roleName(c.consumerRoleId), !c.consumerRoleId],
+              ["Fresh within", c.freshnessHours == null ? "Not set" : `${c.freshnessHours} h`, c.freshnessHours == null],
+              ["Version", c.version || "Not set", !c.version],
+              ["Quality rules on delivery", ruleNames.length ? ruleNames.join(", ") : "None", !ruleNames.length],
+            ] : []}
+            gaps={c?.status === "agreed" ? gaps : crit.has(f.id) && !on ? ["a contract for this critical flow"] : []}
+            description="Data contract for this hop. Each field saves when you leave it.">
+            <Field label="Contract">
+              <Select value={c?.status ?? "none"} onValueChange={(v) => updContract(f.id, (t) => { t.status = v as DataContract["status"]; })}>
+                <SelectTrigger className="h-8 text-xs" aria-label={`Contract status ${name}`}><SelectValue /></SelectTrigger>
+                <SelectContent>{CONTRACT_STATUS.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
+            {c && c.status !== "none" && (
+              <>
+                <Field label="Producer owner"><RoleSelect m={m} value={c.producerRoleId} allowNone label={`Producer owner ${name}`} onChange={(v) => updContract(f.id, (t) => { t.producerRoleId = v ?? null; })} /></Field>
+                <Field label="Consumer owner"><RoleSelect m={m} value={c.consumerRoleId} allowNone label={`Consumer owner ${name}`} onChange={(v) => updContract(f.id, (t) => { t.consumerRoleId = v ?? null; })} /></Field>
+                <Field label="Fresh within (hours)"><CommitInput type="number" min={0} label={`Freshness ${name}`} value={c.freshnessHours ?? ""} onCommit={(v) => updContract(f.id, (t) => { t.freshnessHours = v === "" ? null : Math.max(0, Number(v) || 0); })} /></Field>
+                <Field label="Layout / schema" className="sm:col-span-2"><CommitInput label={`Schema ${name}`} placeholder="Where the layout is described" value={c.schema} onCommit={(v) => updContract(f.id, (t) => { t.schema = v; })} /></Field>
+                <Field label="Change notice" className="sm:col-span-2"><CommitInput label={`Change notice ${name}`} placeholder="e.g. 30 days' notice to the consumer owner" value={c.changeNotice} onCommit={(v) => updContract(f.id, (t) => { t.changeNotice = v; })} /></Field>
+                <Field label="Quality rules checked on delivery" className="sm:col-span-2"><IdChips label={`rules ${name}`} ids={c.ruleIds} options={rules} addLabel="Add rule" onChange={(ids) => updContract(f.id, (t) => { t.ruleIds = ids; })} /></Field>
+                <Field label="Version"><CommitInput label={`Version ${name}`} value={c.version} onCommit={(v) => updContract(f.id, (t) => { t.version = v; })} /></Field>
+              </>
+            )}
+          </ReadFirstCard>
         );
       })}
       <ListMore f={f} noun="data flows" />

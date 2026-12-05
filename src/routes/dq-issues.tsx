@@ -30,6 +30,9 @@ import { StackTable } from "@/components/gov/StackTable";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { usePhoneWidth } from "@/lib/paging";
 
+/** The Closed column on the board shows the latest few; the rest open on request. */
+const CLOSED_PREVIEW = 3;
+
 export const Route = createFileRoute("/dq-issues")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true; issue?: string } => ({
     ...tabSearch(s),
@@ -83,6 +86,7 @@ function DqIssues() {
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
   const cde = (id: string) => m.cdes.find((c) => c.id === id);
   const phone = usePhoneWidth();
+  const [allClosed, setAllClosed] = useState(false);
   const doAdvance = (i: DQIssue) => {
     if (advance(i.id)) toast.success(`${i.id} → ${DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}`);
     else { toast.error("Not closed yet", { description: closeBlocker(i) ?? "This issue cannot move on." }); setOpen(i.id); }
@@ -188,27 +192,35 @@ function DqIssues() {
         <TabsContent value="board">
           <div className="grid gap-3 overflow-x-auto md:grid-cols-3 xl:grid-cols-6">
             {DQ_STAGES.map((stage) => {
-              const col = issues.filter((i) => i.stage === stage);
+              const full = issues.filter((i) => i.stage === stage);
+              const lastAt = (i: DQIssue) => i.history[i.history.length - 1]?.at ?? i.opened;
+              const capped = stage === "Closed" && !allClosed && full.length > CLOSED_PREVIEW;
+              const col = stage === "Closed" ? [...full].sort((a, b) => lastAt(b).localeCompare(lastAt(a))).slice(0, allClosed ? full.length : CLOSED_PREVIEW) : full;
               return (
                 <div key={stage} className="min-w-44 rounded-lg bg-muted/50 p-2">
-                  <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{stage}<span className="font-mono">{col.length}</span></div>
+                  <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{stage}<span className="font-mono">{full.length}</span></div>
                   <div className="space-y-2">
                     {col.map((i) => {
                       const st = slaStatus(i);
                       return (
                         <Card key={i.id} className="cursor-pointer hover:shadow-md" onClick={() => setOpen(i.id)}>
                           <CardContent className="space-y-1.5 p-2.5">
-                            <div className="flex items-center justify-between"><span className="font-mono text-[10px] text-muted-foreground">{i.id}</span><SevBadge s={i.severity} /></div>
+                            <div className="flex items-center justify-between gap-1"><span className="whitespace-nowrap font-mono text-xs text-muted-foreground">{i.id}</span><SevBadge s={i.severity} /></div>
                             <div className="text-xs font-medium leading-snug">{i.title}</div>
-                            <div className="text-[11px] text-muted-foreground">{cde(i.cdeId)?.name} · {i.report}</div>
+                            <div className="text-xs text-muted-foreground">{cde(i.cdeId)?.name} · {i.report}</div>
                             <div className="flex items-center justify-between">
-                              <span className={cn("text-[11px]", TONE[st.tone])}>{st.label}</span>
-                              {i.stage !== "Closed" && <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={(e) => { e.stopPropagation(); doAdvance(i); }}>Advance<ChevronRight className="h-3 w-3" /></Button>}
+                              <span className={cn("whitespace-nowrap text-xs", TONE[st.tone])}>{st.label}</span>
+                              {i.stage !== "Closed" && <Button size="sm" variant="ghost" className="h-7 px-1.5 text-xs" onClick={(e) => { e.stopPropagation(); doAdvance(i); }}>Advance<ChevronRight className="h-3 w-3" /></Button>}
                             </div>
                           </CardContent>
                         </Card>
                       );
                     })}
+                    {stage === "Closed" && full.length > CLOSED_PREVIEW && (
+                      <Button type="button" size="sm" variant="ghost" className="w-full text-xs" data-testid="board-closed-toggle" onClick={() => setAllClosed((v) => !v)}>
+                        {capped ? `Show all ${full.length} closed` : `Show the latest ${CLOSED_PREVIEW}`}
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -325,7 +337,7 @@ function LogIssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
           </div>
           <div className="space-y-1.5"><Label>Remediation</Label>
             <Textarea value={remediation} onChange={(e) => setRemediation(e.target.value)} rows={3} placeholder="To be defined" />
-            <div className="text-[11px] text-muted-foreground">{suggestion.ruleIds.length ? `Prefilled from ${suggestion.ruleIds.length} DQ rule${suggestion.ruleIds.length > 1 ? "s" : ""} linked to this CDE (breaching rules first).` : "No DQ rule is linked to this CDE — link one in Configure → DQ rules."}</div>
+            <div className="text-xs text-muted-foreground">{suggestion.ruleIds.length ? `Prefilled from ${suggestion.ruleIds.length} DQ rule${suggestion.ruleIds.length > 1 ? "s" : ""} linked to this CDE (breaching rules first).` : "No DQ rule is linked to this CDE — link one in Configure → DQ rules."}</div>
           </div>
           <div className="rounded-md bg-muted p-2 text-xs">Owner (from CDE): <span className={cn("font-medium", !c?.ownerRoleId && "text-destructive")}>{c?.ownerRoleId ? roleLabel(m, c.ownerRoleId) : "No owner — will be unassigned"}</span></div>
         </div>
@@ -342,7 +354,7 @@ function LinkedRules({ cdeId, ruleIds, onPrefill }: { cdeId: string; ruleIds?: s
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between"><Label>Linked DQ rules</Label>
-        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => onPrefill(suggestedRemediation(m, cdeId).text)}>Prefill remediation</Button></div>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onPrefill(suggestedRemediation(m, cdeId).text)}>Prefill remediation</Button></div>
       {rules.map((r) => {
         const l = r.links.find((x) => x.cdeId === cdeId)!;
         const tol = l.tolerance;
