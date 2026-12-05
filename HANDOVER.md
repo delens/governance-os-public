@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: day rounds D8 and D9, controls and measures show whether they work (837 tests)
+1. **Control testing** (D8): each control can record the day it was last performed or tested and what the test found (effective, partly effective, not effective). The control framework opens with a strip: effective, partly effective, not effective, test overdue (past its frequency plus a quarter of grace; event-driven and continuous controls are sampled quarterly) and not tested yet. Each control shows its "Last test", and gaps name a first test, an overdue test or a fix and retest. Halvard: 10 effective, 4 partly, 1 not effective (board reports from certified datasets), 2 overdue (lineage attestation, ownership matrix), 1 not tested (the new AI data rules review), in line with the rest of the demo. The finished example is all effective. Older saved demos get the same dates. Health is unchanged (38).
+2. **Measures** (D9): the KPI tab opens with on target, close to target, off target, improving and getting worse; off-target measures come first, and each one says whether it is better or worse than its previous value. The blueprint's Controls table gains a "Last test" column, and the output register sums up the last tests.
+
 ### 5 December, CET midday: day round D7 (+ D7b), figures agree across pages (831 tests)
 1. **Quality cost reconciles with Missions**: "Cost while open" (open issues, €82,000 a month for Halvard) now says what failing rules add (€7,500) and links the total (€89,500), which is the figure Missions shows by owner. The link is underlined so it does not rely on colour (D7b; Lighthouse accessibility back to 100).
 2. **Start here**: the roles tile says "1 vacant, with no backup cover" instead of "1 without a backup", which read as if it contradicted the Operating model's "Roles without a backup: 4" (all roles, held or not).
