@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 04:21 CET: night rounds B27 and B28, board and data contracts (793 tests)
+1. **Data quality board**: the Closed column shows the latest three with "Show all closed"; labels at 12 px and on one line. Desktop 3022 -> 942 px, phone 3963 -> 2441.
+2. **Data contracts**: each contract reads first (dataset, producer, consumer, terms on one line) and opens in a side panel to edit. Desktop 4050 -> 2398 px, phone 5501 -> 3665.
+
 ### 5 December, 04:10 CET: night rounds B25 and B26, scorecard and decision rights on a phone (788 tests)
 1. **Data quality scorecard on a phone**: one row per dimension instead of a wide table, stats two per row, chart ticks at 12 px. Phone 3368 -> 2488 px.
 2. **Decision rights on a phone**: each right reads first (decision, who decides, who is consulted) with "Edit" in place; delete buttons name what they delete. Phone 2192 -> 1904 px.
