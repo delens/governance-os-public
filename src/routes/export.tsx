@@ -53,11 +53,14 @@ const MAPPING: Row[] = [
   { entity: "Maturity assessment", count: (m) => m.questions.length, collibra: "Assessments module (custom template)", openmetadata: "Custom properties (no native module)", purview: "Not native — keep in Governance OS" },
 ];
 
+const MAPPING_PREVIEW = 8;
+
 function ExportPage() {
   const m = useModel();
   const importModel = useGov((s) => s.importModel);
   const file = useRef<HTMLInputElement>(null);
   const [platform, setPlatform] = useState<Platform>("collibra");
+  const [allRows, setAllRows] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const json = JSON.stringify(m, null, 2);
 
@@ -102,7 +105,7 @@ function ExportPage() {
             {error && <p className="text-xs text-destructive">{error}</p>}
           </CardContent>
         </Card>
-        <Card>
+        <Card className="hidden sm:block" data-testid="export-preview">
           <CardHeader className="pb-2"><CardTitle>Preview</CardTitle></CardHeader>
           <CardContent><pre className="h-40 overflow-auto rounded bg-muted p-2 font-mono text-xs leading-snug">{json.slice(0, 3000)}{json.length > 3000 && "\n…"}</pre></CardContent>
         </Card>
@@ -123,7 +126,7 @@ function ExportPage() {
           <Table aria-label={`Mapping to ${PLATFORMS.find((p) => p.id === platform)!.label}`}>
             <TableHeader><TableRow><TableHead>Governance OS entity</TableHead><TableHead className="text-right">Count</TableHead><TableHead>{PLATFORMS.find((p) => p.id === platform)!.label}</TableHead></TableRow></TableHeader>
             <TableBody>
-              {MAPPING.map((r) => (
+              {(allRows ? MAPPING : MAPPING.slice(0, MAPPING_PREVIEW)).map((r) => (
                 <TableRow key={r.entity}>
                   <TableCell className="font-medium">{r.entity}</TableCell>
                   <TableCell className="text-right font-mono">{r.count(m)}</TableCell>
@@ -132,6 +135,11 @@ function ExportPage() {
               ))}
             </TableBody>
           </Table>
+          {MAPPING.length > MAPPING_PREVIEW && (
+            <Button size="sm" variant="ghost" className="mt-1" data-testid="mapping-all" aria-expanded={allRows} onClick={() => setAllRows((v) => !v)}>
+              {allRows ? "Show fewer" : `Show all ${MAPPING.length} entities`}
+            </Button>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">Indicative mapping for planning an import; object names vary by platform version and configuration.</p>
         </CardContent>
       </Card>

@@ -30,10 +30,10 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
       <Card>
         <CardHeader className="pb-2">
           <CardTitle>Where to start</CardTitle>
-          <CardDescription className="text-xs">Higher impact and lower effort first.</CardDescription>
+          <CardDescription className="text-xs">Higher impact and lower effort first; quick wins are marked.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {[
               { label: "Do now", pred: (i: (typeof start)[number]) => i.effort === "S" && i.impact >= 4 },
               { label: "Plan next", pred: (i: (typeof start)[number]) => i.effort !== "S" && i.impact >= 4 },
@@ -44,28 +44,19 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
               return (
                 <div key={c.label} className="rounded-md border bg-muted/30 p-2">
                   <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {its.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
+                  <ul className="mt-1 space-y-1">
+                    {its.length === 0 && <li className="text-xs text-muted-foreground">—</li>}
                     {its.map((i) => (
-                      <span key={i.id} className={cn("rounded px-1.5 py-0.5 text-xs font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>
-                        {MISSIONS.find((x) => x.id === i.missionId)?.short}
-                      </span>
+                      <li key={i.id} data-testid="start-item" className={cn("rounded px-1.5 py-1 text-xs", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>
+                        <span className="font-medium">{i.title}</span>
+                        <span className="text-muted-foreground"> · {MISSIONS.find((x) => x.id === i.missionId)?.short}{i.quickWin ? " · quick win" : ""}</span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               );
             })}
           </div>
-          {start.filter((i) => i.quickWin).length > 0 && (
-            <div className="mt-3">
-              <div className="mb-1 text-xs font-medium text-muted-foreground">Quick wins</div>
-              <ul className="space-y-1">
-                {start.filter((i) => i.quickWin).slice(0, 4).map((i) => (
-                  <li key={i.id} className="text-xs">{i.title}</li>
-                ))}
-              </ul>
-            </div>
-          )}
           {start.length === 0 && <p className="text-sm text-muted-foreground">Every situation is at or above its target.</p>}
         </CardContent>
       </Card>

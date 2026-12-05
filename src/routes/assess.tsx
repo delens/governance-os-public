@@ -169,18 +169,10 @@ function Assess() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle>Where to start</CardTitle>
-              <CardDescription className="text-xs">Higher impact and lower effort first. Open a situation to change its answer.</CardDescription>
+              <CardDescription className="text-xs">Higher impact and lower effort first; quick wins are marked. Open a situation to change its answer.</CardDescription>
             </CardHeader>
             <CardContent>
               <Heatmap items={start} onOpen={setOpenId} />
-              {start.filter((i) => i.quickWin).length > 0 && (
-                <div className="mt-3">
-                  <div className="mb-1 text-xs font-medium text-muted-foreground">Quick wins</div>
-                  <ul className="space-y-1">{start.filter((i) => i.quickWin).slice(0, 4).map((i) => (
-                    <li key={i.id}><button type="button" className="text-left text-xs hover:underline" onClick={() => setOpenId(i.id)}>{i.title}</button></li>
-                  ))}</ul>
-                </div>
-              )}
               {start.length === 0 && <p className="text-sm text-muted-foreground">Every situation is at or above its target. Keep the notes current as the work changes.</p>}
             </CardContent>
           </Card>
@@ -213,6 +205,8 @@ function Assess() {
   );
 }
 
+const CELL_PREVIEW = 4;
+
 function Heatmap({ items, onOpen }: { items: ReturnType<typeof whereToStart>; onOpen: (id: string) => void }) {
   const cells = [
     { effort: "S", impact: "high", label: "Do now", pred: (i: (typeof items)[number]) => i.effort === "S" && i.impact >= 4 },
@@ -220,19 +214,30 @@ function Heatmap({ items, onOpen }: { items: ReturnType<typeof whereToStart>; on
     { effort: "S", impact: "rest", label: "Easy lifts", pred: (i: (typeof items)[number]) => i.effort === "S" && i.impact < 4 },
     { effort: "M", impact: "rest", label: "Later", pred: (i: (typeof items)[number]) => i.effort !== "S" && i.impact < 4 },
   ];
+  const [openCell, setOpenCell] = useState<string | null>(null);
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
       {cells.map((c) => {
-        const its = items.filter(c.pred);
+        const all = items.filter(c.pred);
+        const its = openCell === c.label ? all : all.slice(0, CELL_PREVIEW);
         return (
           <div key={c.label} className="rounded-md border bg-muted/30 p-2">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
-            <div className="mt-1 flex flex-wrap gap-1">
+            <div className="mt-1 space-y-1">
               {its.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
               {its.map((i) => (
-                <button key={i.id} type="button" title={i.title} onClick={() => onOpen(i.id)}
-                  className={cn("rounded px-1.5 py-0.5 text-xs font-medium", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>{MISSIONS.find((x) => x.id === i.missionId)?.short}</button>
+                <button key={i.id} type="button" data-testid="start-item" onClick={() => onOpen(i.id)}
+                  className={cn("block w-full rounded px-1.5 py-1 text-left text-xs hover:underline", i.quickWin ? "bg-success/15 text-success" : "bg-background")}>
+                  <span className="font-medium">{i.title}</span>
+                  <span className="text-muted-foreground"> · {MISSIONS.find((x) => x.id === i.missionId)?.short}{i.quickWin ? " · quick win" : ""}</span>
+                </button>
               ))}
+              {all.length > CELL_PREVIEW && (
+                <button type="button" data-testid="start-more" aria-expanded={openCell === c.label} onClick={() => setOpenCell(openCell === c.label ? null : c.label)}
+                  className="px-1.5 text-xs font-medium text-primary hover:underline">
+                  {openCell === c.label ? "Show fewer" : `Show ${all.length - CELL_PREVIEW} more`}
+                </button>
+              )}
             </div>
           </div>
         );
