@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Download, History, Pencil, Plus, X } from "lucide-react";
 import { CommitInput, OverflowMenu, PageHeader, RoleSelect } from "@/components/gov/ui";
-import { EmptyState } from "@/components/gov/help";
+import { EmptyState, FieldHelp } from "@/components/gov/help";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
@@ -10,13 +10,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { download, tabSearch } from "@/lib/gov-utils";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
-import { DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, SURVIVORSHIP_RULES, TRANSFER_SAFEGUARDS } from "@/domain/types";
+import { ART9_CONDITIONS, ART9_NOT_APPLICABLE, DOMAINS, LAWFUL_BASES, PROCESSING_ROLES, SURVIVORSHIP_RULES, TRANSFER_SAFEGUARDS } from "@/domain/types";
 import type { MasterAttribute, ProcessingRole, SurvivorshipRule, TransferSafeguard } from "@/domain/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { CodeList, DataContract, Domain, LawfulBasis, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "@/domain/types";
 import {
   attributeSummary, codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, newMasterAttribute, emptyContract, failingCdesOf, hasTransfer, HIGH_STAKES, masterEntities, newCodeList, newMasterEntity, newProcessingActivity, newReportAsset, newRetentionRule,
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
+  art9Letter, art9Missing,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
 import { codeListGaps, documentGaps, flowContractGaps, masterGaps, recordGaps, registerGapCounts, reportGaps, retentionGaps } from "@/domain/engine/register-gaps";
@@ -280,12 +281,14 @@ function ProcessingTab() {
                 <p className={cn("text-sm", a.purpose.trim() ? "text-muted-foreground" : "text-warning-foreground")}>{a.purpose.trim() || "No purpose written yet"}</p>
                 <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 lg:grid-cols-3">
                   <ReadField label="Role">{PROCESSING_ROLES.find((r) => r.id === (a.role ?? "controller"))?.label}</ReadField>
-                  <ReadField label="Lawful basis" warn={a.lawfulBasis === "not-set"}>{LAWFUL_BASES.find((b) => b.id === a.lawfulBasis)?.label ?? "Not set"}</ReadField>
+                  {a.role === "processor"
+                    ? <ReadField label="Acts for" warn={!a.controllersServed?.trim()}>{a.controllersServed?.trim() || "No controller named"}</ReadField>
+                    : <ReadField label="Lawful basis" warn={a.lawfulBasis === "not-set"}>{LAWFUL_BASES.find((b) => b.id === a.lawfulBasis)?.label ?? "Not set"}</ReadField>}
                   <ReadField label="Owner" warn={!a.ownerRoleId}>{a.ownerRoleId ? who(a.ownerRoleId)[0] : "None"}</ReadField>
                   <ReadField label="Kept for" warn={!a.retention.trim()}>{a.retention.trim() || "Not set"}</ReadField>
                   <ReadField label="DPIA" warn={a.dpia === "needed"}>{DPIA.find((d) => d.id === a.dpia)?.label}</ReadField>
                   <ReadField label="Outside the EEA" warn={hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set"}>{hasTransfer(a) ? `${a.transfers.trim()} · ${TRANSFER_SAFEGUARDS.find((t) => t.id === (a.transferSafeguard ?? "not-set"))?.label}` : "None"}</ReadField>
-                  {a.specialCategories?.trim() && <ReadField label="Special categories (Art. 9)" warn={!a.art9Condition?.trim()}>{a.specialCategories.trim()}{a.art9Condition?.trim() ? ` · ${a.art9Condition.trim()}` : " · no condition"}</ReadField>}
+                  {a.specialCategories?.trim() && <ReadField label="Special categories (Art. 9)" warn={a.role !== "processor" && art9Missing(a)}>{a.specialCategories.trim()}{art9Letter(a.art9Condition) ? ` · ${a.art9Condition!.trim()}` : a.role === "processor" ? " · condition set by the controller" : " · no condition"}</ReadField>}
                 </dl>
                 {gaps.length > 0 && <p className="text-xs text-warning-foreground" data-testid="processing-gaps">To complete: {gaps.join(", ")}.</p>}
               </div>
@@ -346,6 +349,7 @@ function MasterAttributesEditor({ m, e, onChange }: { m: ModelState; e: MasterEn
 /** The full Article 30 record in a side drawer: every field saves as you leave it. */
 function ProcessingEditor({ a }: { a: ProcessingActivity }) {
   const m = useModel();
+  const processor = a.role === "processor";
   const { upd } = useUpdater("processingActivities");
   const systems = m.systems.map((s) => ({ id: s.id, name: s.name }));
   return (
@@ -362,13 +366,20 @@ function ProcessingEditor({ a }: { a: ProcessingActivity }) {
             <SelectContent>{PROCESSING_ROLES.map((r) => <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>)}</SelectContent>
           </Select>
         </Field>
-        <Field label="Controller contact"><CommitInput label={`Controller contact of ${a.name}`} className={cn(!a.controllerContact?.trim() && "border-warning")} placeholder="Company, department, email" value={a.controllerContact ?? ""} onCommit={(v) => upd(a.id, (t) => { t.controllerContact = v; })} /></Field>
+        <Field label={processor ? "Our name and contact (processor)" : "Controller contact"}><CommitInput label={`Controller contact of ${a.name}`} className={cn(!a.controllerContact?.trim() && "border-warning")} placeholder="Company, department, email" value={a.controllerContact ?? ""} onCommit={(v) => upd(a.id, (t) => { t.controllerContact = v; })} /></Field>
         <Field label="Data protection officer"><CommitInput label={`DPO contact of ${a.name}`} placeholder="Name or role, email (if you have a DPO)" value={a.dpoContact ?? ""} onCommit={(v) => upd(a.id, (t) => { t.dpoContact = v; })} /></Field>
+        {processor && (
+          <div className="grid gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-2" data-testid="art30-2">
+            <p className="text-xs text-muted-foreground sm:col-span-2">As a processor you keep the Article 30(2) record: each controller you act for, what you do for each, transfers and security. Purpose, lawful basis and retention are the controller's to decide.</p>
+            <Field label="Controllers we act for (name and contact)" className="sm:col-span-2"><CommitInput label={`Controllers served by ${a.name}`} className={cn(!a.controllersServed?.trim() && "border-warning")} placeholder="e.g. Customer AB, privacy@customer.example" value={a.controllersServed ?? ""} onCommit={(v) => upd(a.id, (t) => { t.controllersServed = v; })} /></Field>
+            <Field label="Processing done for each controller" className="sm:col-span-2"><CommitInput label={`Processing done for controllers in ${a.name}`} className={cn(!a.processingForControllers?.trim() && "border-warning")} placeholder="e.g. hosting and support of their order data" value={a.processingForControllers ?? ""} onCommit={(v) => upd(a.id, (t) => { t.processingForControllers = v; })} /></Field>
+          </div>
+        )}
 
-            <Field label="Purpose" className="sm:col-span-2"><CommitInput label={`Purpose of ${a.name}`} className={cn(!a.purpose.trim() && "border-warning")} value={a.purpose} onCommit={(v) => upd(a.id, (t) => { t.purpose = v; })} /></Field>
+            <Field label="Purpose" className="sm:col-span-2"><CommitInput label={`Purpose of ${a.name}`} className={cn(!processor && !a.purpose.trim() && "border-warning")} value={a.purpose} onCommit={(v) => upd(a.id, (t) => { t.purpose = v; })} /></Field>
             <Field label="Lawful basis">
               <Select value={a.lawfulBasis} onValueChange={(v) => upd(a.id, (t) => { t.lawfulBasis = v as LawfulBasis; })}>
-                <SelectTrigger className={cn("h-8 text-xs", a.lawfulBasis === "not-set" && "border-warning")} aria-label={`Lawful basis of ${a.name}`}><SelectValue /></SelectTrigger>
+                <SelectTrigger className={cn("h-8 text-xs", !processor && a.lawfulBasis === "not-set" && "border-warning")} aria-label={`Lawful basis of ${a.name}`}><SelectValue /></SelectTrigger>
                 <SelectContent>{LAWFUL_BASES.map((b) => <SelectItem key={b.id} value={b.id}>{b.label}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
@@ -377,7 +388,7 @@ function ProcessingEditor({ a }: { a: ProcessingActivity }) {
             <Field label="Personal data"><CommitInput label={`Data categories of ${a.name}`} placeholder="e.g. name, work email, phone" value={a.dataCategories} onCommit={(v) => upd(a.id, (t) => { t.dataCategories = v; })} /></Field>
             <Field label="Recipients"><CommitInput label={`Recipients of ${a.name}`} placeholder="e.g. carriers, payroll provider" value={a.recipients} onCommit={(v) => upd(a.id, (t) => { t.recipients = v; })} /></Field>
             <Field label="Transfers outside the EEA"><CommitInput label={`Transfers of ${a.name}`} placeholder="None, or country and safeguard" value={a.transfers} onCommit={(v) => upd(a.id, (t) => { t.transfers = v; })} /></Field>
-            <Field label="Kept for"><CommitInput label={`Retention of ${a.name}`} className={cn(!a.retention.trim() && "border-warning")} placeholder="e.g. contract + 6 years" value={a.retention} onCommit={(v) => upd(a.id, (t) => { t.retention = v; })} /></Field>
+            <Field label="Kept for"><CommitInput label={`Retention of ${a.name}`} className={cn(!processor && !a.retention.trim() && "border-warning")} placeholder="e.g. contract + 6 years" value={a.retention} onCommit={(v) => upd(a.id, (t) => { t.retention = v; })} /></Field>
             <Field label="Security measures"><CommitInput label={`Security measures of ${a.name}`} className={cn(!a.security.trim() && "border-warning")} placeholder="e.g. role-based access, encryption at rest" value={a.security} onCommit={(v) => upd(a.id, (t) => { t.security = v; })} /></Field>
             <Field label="DPIA">
               <Select value={a.dpia} onValueChange={(v) => upd(a.id, (t) => { t.dpia = v as ProcessingActivity["dpia"]; })}>
@@ -388,7 +399,16 @@ function ProcessingEditor({ a }: { a: ProcessingActivity }) {
             <Field label="Systems that carry it"><IdChips label={a.name} ids={a.systemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(a.id, (t) => { t.systemIds = ids; })} /></Field>
 
         <Field label="Special categories (Art. 9)"><CommitInput label={`Special categories of ${a.name}`} placeholder="None, or e.g. health data in sick-leave notes" value={a.specialCategories ?? ""} onCommit={(v) => upd(a.id, (t) => { t.specialCategories = v; })} /></Field>
-        <Field label="Article 9 condition"><CommitInput label={`Article 9 condition of ${a.name}`} className={cn(!!a.specialCategories?.trim() && !a.art9Condition?.trim() && "border-warning")} placeholder="e.g. Art. 9(2)(b) employment law" value={a.art9Condition ?? ""} onCommit={(v) => upd(a.id, (t) => { t.art9Condition = v; })} /></Field>
+        <Field label="Article 9 condition">
+          <Select value={art9Letter(a.art9Condition) ?? (a.art9Condition?.trim() === ART9_NOT_APPLICABLE ? "na" : "__none")} onValueChange={(v) => upd(a.id, (t) => { t.art9Condition = v === "__none" ? "" : v === "na" ? ART9_NOT_APPLICABLE : ART9_CONDITIONS.find((c) => c.id === v)!.label; })}>
+            <SelectTrigger className={cn("h-8 text-xs", !processor && art9Missing(a) && "border-warning")} aria-label={`Article 9 condition of ${a.name}`}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none">Not set</SelectItem>
+              <SelectItem value="na">Not applicable (no special categories)</SelectItem>
+              {ART9_CONDITIONS.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
         <Field label="Transfer safeguard">
           <Select value={a.transferSafeguard ?? "not-set"} onValueChange={(v) => upd(a.id, (t) => { t.transferSafeguard = v as TransferSafeguard; })}>
             <SelectTrigger className={cn("h-8 text-xs", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "border-warning")} aria-label={`Transfer safeguard of ${a.name}`}><SelectValue /></SelectTrigger>
@@ -428,9 +448,9 @@ function RetentionTab() {
       {f.paged.shown.map((r: RetentionRule) => {
         const late = disposalOverdue(r);
         return (
-          <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>}
+          <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.legalHold ? "Legal hold" : late ? (r.action === "archive" ? "Archive run not evidenced" : "Disposal not evidenced") : `${r.action === "archive" ? "Archived" : "Disposed"} ${r.lastDisposal.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />}
-            facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], ["Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
+            facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], [r.action === "archive" ? "Last archive run" : "Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
             gaps={retentionGaps(r)} description="Retention rule. Each field saves when you leave it.">
               <Field label="Record class" className="sm:col-span-2"><CommitInput label={`Record class ${r.id}`} value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} /></Field>
               <Field label="Kept for (months)"><CommitInput type="number" min={0} label={`Months kept for ${r.recordClass}`} value={r.months} onCommit={(v) => upd(r.id, (t) => { t.months = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
@@ -443,7 +463,7 @@ function RetentionTab() {
               </Field>
               <Field label="Owner"><RoleSelect m={m} value={r.ownerRoleId} allowNone label={`Owner of ${r.recordClass}`} onChange={(v) => upd(r.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
               <Field label="Why this period" className="sm:col-span-2"><CommitInput label={`Basis for ${r.recordClass}`} placeholder="e.g. accounting law, limitation period" value={r.basis} onCommit={(v) => upd(r.id, (t) => { t.basis = v; })} /></Field>
-              <Field label="Last disposal run">
+              <Field label={r.action === "archive" ? "Last archive run" : "Last disposal run"}>
                 <CommitInput label={`Last disposal of ${r.recordClass}`} placeholder="YYYY-MM-DD" className={cn(late && "border-destructive")} value={r.lastDisposal.slice(0, 10)} onCommit={(v) => upd(r.id, (t) => { t.lastDisposal = v; })} />
               </Field>
               <Field label="Legal hold">
@@ -451,6 +471,7 @@ function RetentionTab() {
                   <SelectTrigger className="h-8 text-xs" aria-label={`Legal hold on ${r.recordClass}`}><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="no">No hold</SelectItem><SelectItem value="yes">On hold: do not dispose</SelectItem></SelectContent>
                 </Select>
+                <FieldHelp>Only for a lawsuit, an investigation or an audit that is under way, never for the normal period.</FieldHelp>
               </Field>
               <Field label="Systems that hold the records" className="sm:col-span-2"><IdChips label={r.recordClass} ids={r.systemIds} options={systems} addLabel="Add system" onChange={(ids) => upd(r.id, (t) => { t.systemIds = ids; })} /></Field>
               <Field label="Processing records it serves" className="sm:col-span-2"><IdChips label={`${r.recordClass} processing`} ids={r.processingActivityIds} options={acts} addLabel="Link processing record" onChange={(ids) => upd(r.id, (t) => { t.processingActivityIds = ids; })} /></Field>

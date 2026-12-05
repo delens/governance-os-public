@@ -61,7 +61,7 @@ describe("retention, certified reports and data contracts", () => {
     expect(m.reports).toHaveLength(9);
     expect(m.flows.filter((f) => f.contract?.status === "agreed").length).toBeGreaterThan(0);
   });
-  it("finds the planted retention gaps and leaves legal hold alone", () => {
+  it("finds the planted retention gaps; batch records are a normal archive with evidence, and legal hold is left alone", () => {
     const rr = (id: string) => m.retentionRules!.find((r) => r.id === id)!;
     expect(disposalOverdue(rr("rr-marketing"), now)).toBe(true);
     expect(disposalOverdue(rr("rr-batch"), now)).toBe(false);

@@ -47,7 +47,7 @@ describe("review round C2", () => {
     const r = m.aiRules[0]!;
     r.aiActRisk = "high-risk"; r.actRole = "deployer"; r.permission = "Internal AI tools only";
     const gap = aiRuleGaps(m).find((x) => x.ruleId === r.id && x.kind === "deployer_duties");
-    expect(gap?.title).toBe(`8 of 8 deployer duties not confirmed`);
+    expect(gap?.title).toBe(`7 of 7 deployer duties not confirmed`);
     expect(gap?.fix).toContain("Art. 26(6)");
     r.duties = DEPLOYER_DUTIES.map((d) => d.id);
     expect(aiRuleGaps(m).some((x) => x.ruleId === r.id && x.kind === "deployer_duties")).toBe(false);

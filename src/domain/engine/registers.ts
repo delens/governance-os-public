@@ -99,14 +99,17 @@ export function registerWeaknesses(m: ModelState, now = Date.now()): Omit<Weakne
   for (const s of personalDataSystemsWithoutRecord(m))
     out.push({ category: "Personal data", severity: "high", title: `"${s.name}" holds personal data but no processing record lists it`, evidence: "The system is flagged as holding personal data; no GDPR Article 30 record names it.", impact: "The organisation cannot show what it does with this personal data, why, and for how long.", fix: "Add the system to an existing processing record or create one.", link: { to: "/registers", tab: "processing" } });
   for (const a of processingActivities(m)) {
-    const missing = [
-      !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "data subjects", !a.dataCategories.trim() && "data categories",
-      !a.retention.trim() && "retention", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
-    ].filter(Boolean) as string[];
+    const processor = a.role === "processor";
+    const missing = (processor
+      ? [!a.controllerContact?.trim() && "our name and contact", !a.controllersServed?.trim() && "controllers we act for", !a.processingForControllers?.trim() && "processing done for each controller", !a.security.trim() && "security measures"]
+      : [
+        !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "data subjects", !a.dataCategories.trim() && "data categories",
+        !a.retention.trim() && "retention", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
+      ]).filter(Boolean) as string[];
     if (missing.length)
-      out.push({ category: "Personal data", severity: missing.includes("lawful basis") || missing.includes("purpose") ? "high" : "medium", title: `Processing record "${a.name}" is incomplete`, evidence: `Missing: ${missing.join(", ")}.`, impact: "An Article 30 record without these fields will not satisfy a supervisory authority.", fix: "Complete the record with its owner.", link: { to: "/registers", tab: "processing" } });
-    if (a.specialCategories?.trim() && !a.art9Condition?.trim())
-      out.push({ category: "Personal data", severity: "high", title: `Special category data in "${a.name}" has no Article 9 condition`, evidence: `The record lists ${a.specialCategories.trim()}, but no Article 9(2) condition.`, impact: "Health, union membership, biometric and similar data are banned unless an Article 9(2) condition applies.", fix: "Name the Article 9(2) condition relied on, for example 9(2)(b) for obligations in employment law.", link: { to: "/registers", tab: "processing" } });
+      out.push({ category: "Personal data", severity: missing.some((x) => ["lawful basis", "purpose", "controllers we act for"].includes(x)) ? "high" : "medium", title: `Processing record "${a.name}" is incomplete`, evidence: `Missing: ${missing.join(", ")}.`, impact: processor ? "A processor's record under Article 30(2) must name each controller it acts for and what it does for each." : "An Article 30 record without these fields will not satisfy a supervisory authority.", fix: "Complete the record with its owner.", link: { to: "/registers", tab: "processing" } });
+    if (!processor && art9Missing(a))
+      out.push({ category: "Personal data", severity: "high", title: `Special category data in "${a.name}" has no Article 9 condition`, evidence: `The record lists ${(a.specialCategories ?? "").trim()}, but no Article 9(2) condition.`, impact: "Health, union membership, biometric and similar data are banned unless an Article 9(2) condition applies.", fix: "Name the Article 9(2) condition relied on, for example 9(2)(b) for obligations in employment law.", link: { to: "/registers", tab: "processing" } });
     if (hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set")
       out.push({ category: "Personal data", severity: "high", title: `Transfer outside the EEA in "${a.name}" has no safeguard`, evidence: `Transfers: ${a.transfers.trim()}. No adequacy decision, contractual clauses, corporate rules or derogation is recorded.`, impact: "A transfer without a Chapter V ground is unlawful and among the most fined GDPR breaches.", fix: "Record the ground: an adequacy decision (Art. 45), standard contractual clauses or binding corporate rules (Art. 46-47), or a documented derogation (Art. 49).", link: { to: "/registers", tab: "processing" } });
     if (a.dpia === "needed")
@@ -127,6 +130,11 @@ export function newCodeList(): CodeList {
   return { id: newId("cl"), name: "New code list", standard: "Internal", ownerRoleId: null, systemId: null, values: 0, cdeIds: [], changeProcess: "", lastReviewed: today, reviewDue: next };
 }
 
+/** Which Art. 9(2) letter a stored condition names, if any ("b" for "Art. 9(2)(b): ..."). */
+export const art9Letter = (s: string | undefined): string | null => /9\(2\)\s*\(([a-j])\)/i.exec(s ?? "")?.[1]?.toLowerCase() ?? null;
+/** Special categories are listed but no Art. 9(2) condition is named. */
+export const art9Missing = (a: ProcessingActivity): boolean => !!a.specialCategories?.trim() && !art9Letter(a.art9Condition);
+
 /** A transfer outside the EEA is recorded (anything other than empty or "None"). */
 export const hasTransfer = (a: ProcessingActivity): boolean => !!a.transfers.trim() && !/^none\b/i.test(a.transfers.trim());
 
@@ -137,6 +145,9 @@ export function newProcessingActivity(): ProcessingActivity {
 const MONTH = 30.44 * DAY;
 
 /** Disposal is due at least yearly; a rule never run, or last run over 13 months ago, has no evidence. */
+/** What the end-of-period run is called: an archive rule moves records to the archive (and deletes them later); the others dispose. */
+export const disposalRunLabel = (r: Pick<RetentionRule, "action">): string => (r.action === "archive" ? "archive run" : "disposal run");
+
 export function disposalOverdue(r: RetentionRule, now = Date.now()): boolean {
   if (r.action === "review" || r.legalHold) return false;
   return !r.lastDisposal || now - Date.parse(r.lastDisposal) > 13 * MONTH;
@@ -176,7 +187,9 @@ export function lifecycleWeaknesses(m: ModelState, now = Date.now()): Omit<Weakn
     if (!owned(m, r.ownerRoleId))
       out.push({ category: "Retention", severity: "medium", title: `Retention rule "${r.recordClass}" has no named owner`, evidence: r.ownerRoleId ? `${roleName(r.ownerRoleId)} is vacant.` : "No owner role is set.", impact: "Nobody approves disposal or a legal hold, so data is kept forever or deleted without authority.", fix: "Name the business owner of this class of records.", link: { to: "/registers", tab: "retention" } });
     if (disposalOverdue(r, now))
-      out.push({ category: "Retention", severity: "medium", title: `No evidenced disposal for "${r.recordClass}"`, evidence: r.lastDisposal ? `Last disposal run ${r.lastDisposal.slice(0, 10)}.` : "No disposal run has been recorded.", impact: "Records past their period are still held; for personal data that breaches the storage-limitation principle (GDPR Art. 5(1)(e)).", fix: "Run the disposal, keep the evidence and record the date.", link: { to: "/registers", tab: "retention" } });
+      out.push(r.action === "archive"
+        ? { category: "Retention", severity: "medium", title: `No evidenced archive run for "${r.recordClass}"`, evidence: r.lastDisposal ? `Last archive run ${r.lastDisposal.slice(0, 10)}.` : "No archive run has been recorded.", impact: "Records past their active period stay in working systems instead of the archive, and nothing shows they are deleted when the period ends.", fix: "Move the records due to the archive, delete those past the full period, keep the evidence and record the date.", link: { to: "/registers", tab: "retention" } }
+        : { category: "Retention", severity: "medium", title: `No evidenced disposal for "${r.recordClass}"`, evidence: r.lastDisposal ? `Last disposal run ${r.lastDisposal.slice(0, 10)}.` : "No disposal run has been recorded.", impact: "Records past their period are still held; for personal data that breaches the storage-limitation principle (GDPR Art. 5(1)(e)).", fix: "Run the disposal, keep the evidence and record the date.", link: { to: "/registers", tab: "retention" } });
     if (!r.systemIds.length)
       out.push({ category: "Retention", severity: "low", title: `Retention rule "${r.recordClass}" names no system`, evidence: "The rule is not linked to where the records live.", impact: "Disposal cannot be checked or automated.", fix: "Link the systems that hold these records.", link: { to: "/registers", tab: "retention" } });
   }

@@ -40,7 +40,19 @@ export const seedProcessingActivities = (): ProcessingActivity[] => [
   { id: "pa-suppliers", specialCategories: "", art9Condition: "", transferSafeguard: "not-set", controllerContact: "Halvard Group, Legal department, privacy@halvard.example", dpoContact: "Data protection officer, dpo@halvard.example", role: "controller", name: "Supplier management", purpose: "Qualify suppliers, place purchase orders and pay invoices", lawfulBasis: "contract",
     dataSubjects: "Contact persons at suppliers", dataCategories: "Name, work email, phone, payment account of sole traders", recipients: "Payment provider, auditors", transfers: "None",
     retention: "Contact details 6 years after the contract ends; invoices 10 years after the financial year ends (longest national accounting period)", security: "Role-based access, dual approval for payment detail changes", systemIds: ["s-erp", "s-mdm"], ownerRoleId: "r-sc-owner", dpia: "not-needed" },
+  structuredClone(HALVARD_EMPLOYEE_RECORD),
 ];
+
+/** Employee administration, added so the HR data the AI rules mention has its own Article 30 record. */
+export const HALVARD_EMPLOYEE_RECORD: ProcessingActivity = {
+  id: "pa-employees", role: "controller", name: "Employee administration and payroll", purpose: "Employ staff, pay salaries, record working time and absence, and meet employer duties", lawfulBasis: "legal-obligation",
+  dataSubjects: "Employees and temporary staff", dataCategories: "Identity, contract, salary, payment account, working time, absence",
+  specialCategories: "Health data in sick-leave notes; trade union membership for dues deduction", art9Condition: "Art. 9(2)(b): obligations under employment and social security law",
+  recipients: "Payroll provider, tax authority, pension and social security bodies", transfers: "None", transferSafeguard: "not-set",
+  retention: "Employment plus 5 years; payroll records as long as tax and social security law requires", security: "HR-only access, encryption at rest, logging of all reads",
+  systemIds: ["s-erp"], ownerRoleId: "r-hodg", dpia: "done",
+  controllerContact: "Halvard Group, Legal department, privacy@halvard.example", dpoContact: "Data protection officer, dpo@halvard.example",
+};
 
 /** Halvard retention schedule. Gaps: marketing data never disposed of; the analytics lake extract has no owner. */
 export const seedRetentionRules = (): RetentionRule[] => [
@@ -48,7 +60,7 @@ export const seedRetentionRules = (): RetentionRule[] => [
   { id: "rr-contacts", recordClass: "Customer contact details", basis: "Contract; no longer needed once the customer relationship ends", months: 72, trigger: "End of the customer contract", action: "delete", systemIds: ["s-crm", "s-mdm"], processingActivityIds: ["pa-customers"], ownerRoleId: "r-cust-owner", legalHold: false, lastDisposal: day(-30) },
   { id: "rr-delivery", recordClass: "Delivery and shipping records", basis: "Contract and limitation period for claims", months: 72, trigger: "Delivery date", action: "delete", systemIds: ["s-erp", "s-etl"], processingActivityIds: ["pa-orders"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: day(-150) },
   { id: "rr-marketing", recordClass: "Campaign and segmentation data", basis: "Legitimate interests; no longer needed after two campaign cycles", months: 24, trigger: "Last campaign response", action: "anonymise", systemIds: ["s-crm", "s-dwh"], processingActivityIds: ["pa-marketing"], ownerRoleId: "r-sales-owner", legalHold: false, lastDisposal: "" },
-  { id: "rr-batch", recordClass: "Batch and lot traceability records", basis: "Product liability and recall: product lifetime plus the claim period", months: 180, trigger: "Batch release", action: "archive", systemIds: ["s-erp"], processingActivityIds: [], ownerRoleId: "r-ops-owner", legalHold: true, lastDisposal: "" },
+  { id: "rr-batch", recordClass: "Batch and lot traceability records", basis: "Product liability and recall: product lifetime plus the claim period", months: 180, trigger: "Batch release", action: "archive", systemIds: ["s-erp"], processingActivityIds: [], ownerRoleId: "r-ops-owner", legalHold: false, lastDisposal: day(-120) },
   { id: "rr-lake", recordClass: "Analytics lake extracts", basis: "Working copies for analysis; the source keeps the record", months: 12, trigger: "Extract date", action: "delete", systemIds: ["s-lake"], processingActivityIds: [], ownerRoleId: "r-hodg", legalHold: false, lastDisposal: day(-200) },
 ];
 

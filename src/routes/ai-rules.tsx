@@ -17,9 +17,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, linkedCdeIds, newAiRule, permits, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
+import { addAiRulesTracking, aiRuleGaps, deployerDutiesFor, aiRulesCoverage, applyAiGap, CONDITIONS_MAX, daysSinceReview, ensureAiTool, importAiSources, linkedCdeIds, newAiRule, permits, NOTES_MAX, ownerMissing, removeAiRuleFrom, REVIEW_DAYS, ruleNeedsDetails, reviewOverdue, sensitivityForClassification, SOURCE_MAX, syncRuleToolsText, TOOL_NAME_MAX, validateAiRule, type AiGap } from "@/domain/engine/ai-rules";
 import { roleLabel } from "@/domain/engine/helpers";
-import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, DEPLOYER_DUTIES, SENSITIVITIES, TOOL_DPA, TOOL_TRAINING, type AiPermission, type AiRule, type AiTool, type ToolDpa, type ToolTraining } from "@/domain/types";
+import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, SENSITIVITIES, TOOL_DPA, TOOL_TRAINING, type AiPermission, type AiRule, type AiTool, type ToolDpa, type ToolTraining } from "@/domain/types";
 import { cn } from "@/lib/utils";
 import { usePaged, usePhoneWidth } from "@/lib/paging";
 import { ShowMore } from "@/components/gov/paging";
@@ -446,7 +446,11 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
             <fieldset className="space-y-1.5 rounded-md border border-warning/40 bg-warning/5 p-3" data-testid="deployer-duties">
               <legend className="px-1 text-sm font-medium">Deployer duties for a high-risk use</legend>
               <p className="text-xs text-muted-foreground">Tick what is already in place. The open ones show as a finding until they are done. Annex III uses apply from 2 December 2027.</p>
-              {DEPLOYER_DUTIES.map((d) => {
+              <label className="flex items-start gap-2 rounded border bg-background p-2 text-xs" data-testid="fria-applies">
+                <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 accent-primary" checked={r.friaApplies === true} onChange={(e) => set({ friaApplies: e.target.checked })} />
+                <span>A fundamental rights impact assessment applies to us: we are a public body or a private company providing public services, or this use is credit scoring or life and health insurance pricing <span className="text-muted-foreground">(Art. 27(1); Annex III 5(b), 5(c)). Otherwise it is not required.</span></span>
+              </label>
+              {deployerDutiesFor(r).map((d) => {
                 const on = (r.duties ?? []).includes(d.id);
                 return (
                   <label key={d.id} className="flex items-start gap-2 text-xs">

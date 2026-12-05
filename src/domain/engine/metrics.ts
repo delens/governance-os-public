@@ -26,20 +26,23 @@ export function dqAvgResolutionDays(m: ModelState): number | undefined {
   return Math.round(days * 10) / 10;
 }
 
+/** Availability for governance (%) below which a role is shown as Low capacity. */
+export const STEWARD_MIN_AVAILABILITY = 50;
+
 export function kpiCurrent(m: ModelState, k: Kpi): number {
   const n = m.cdes.length || 1;
   switch (k.metric) {
     case "ai_rules_covered": return aiRulesCoverage(m);
     case "cde_owned": return Math.round((m.cdes.filter((c) => c.ownerRoleId).length / n) * 100);
     case "cde_certified": return Math.round((m.cdes.filter((c) => c.certified).length / n) * 100);
-    case "lineage": {
-      const reg = m.cdes.filter((c) => c.regulatoryReports.length);
-      return Math.round(reg.reduce((a, c) => a + c.lineageCoverage, 0) / (reg.length || 1));
-    }
+    // Every critical data element counts, whether it feeds a statutory report or an operational one.
+    case "lineage": return Math.round(m.cdes.reduce((a, c) => a + c.lineageCoverage, 0) / n);
     case "open_critical_dq": return m.dqIssues.filter((i) => i.severity === "critical" && i.stage !== "Closed").length;
+    // Share of steward seats with a named person who has at least half their time for governance.
+    // A vacant seat or 0% availability counts as not enough time. Matches "Low capacity" (< 50%) on Operating model.
     case "steward_util": {
-      const st = m.roles.filter((r) => r.bodyId === "b-stewards" && r.holder);
-      return Math.round(st.reduce((a, r) => a + (100 - r.capacity), 0) / (st.length || 1));
+      const st = m.roles.filter((r) => r.bodyId === "b-stewards");
+      return st.length ? Math.round((st.filter((r) => r.holder && r.capacity >= STEWARD_MIN_AVAILABILITY).length / st.length) * 100) : 0;
     }
     case "cde_rule_coverage": return ruleCoveragePct(m);
     case "terms_approved": return (m.terms ?? []).filter((t) => t.status === "Approved").length;

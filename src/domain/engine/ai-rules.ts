@@ -1,6 +1,9 @@
 import type { AiPermission, AiRule, AiTool, Classification, DataSensitivity, Kpi, ModelState, Severity, Control } from "../types";
 import { AI_RULES, AI_TOOLS } from "../seed-ai-rules";
 import { DEPLOYER_DUTIES } from "../types";
+
+/** The deployer duties that apply to a rule: the Art. 26 duties always, the Art. 27 impact assessment only when it applies. */
+export const deployerDutiesFor = (r: Pick<AiRule, "friaApplies">) => DEPLOYER_DUTIES.filter((d) => d.id !== "fria" || r.friaApplies === true);
 import { getRole, needsPerson } from "./helpers";
 import { newId } from "./ids";
 
@@ -258,8 +261,9 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
     }
     if (permits(r) && r.aiActRisk === "high-risk" && (r.actRole === "deployer" || r.actRole === "both")) {
       const done = new Set(r.duties ?? []);
-      const open = DEPLOYER_DUTIES.filter((d) => !done.has(d.id));
-      if (open.length) add({ kind: "deployer_duties", severity: "high", title: `${open.length} of ${DEPLOYER_DUTIES.length} deployer duties not confirmed`,
+      const duties = deployerDutiesFor(r);
+      const open = duties.filter((d) => !done.has(d.id));
+      if (open.length) add({ kind: "deployer_duties", severity: "high", title: `${open.length} of ${duties.length} deployer duties not confirmed`,
         fix: `Confirm the EU AI Act duties for this high-risk use: ${open.map((d) => `${d.label.charAt(0).toLowerCase() + d.label.slice(1)} (${d.ref})`).join("; ")}.`, fixLabel: "Confirm the duties", action: { kind: "edit" } });
     }
     if (reviewOverdue(r, now)) {

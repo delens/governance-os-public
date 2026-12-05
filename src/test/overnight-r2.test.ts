@@ -19,7 +19,7 @@ describe("master and reference data in the Halvard demo", () => {
   it("has master entities, code lists and processing records that point at real systems, roles and CDEs", () => {
     expect(m.masterEntities?.map((e) => e.name)).toEqual(["Customer", "Supplier", "Material / SKU", "Plant and work centre", "Legal entity"]);
     expect(m.codeLists?.map((c) => c.standard)).toEqual(["ISO 4217", "ISO 3166-1 alpha-2", "UN/ECE Recommendation 20", "Incoterms 2020", "Internal", "Internal"]);
-    expect(m.processingActivities).toHaveLength(4);
+    expect(m.processingActivities).toHaveLength(5);
     const sys = (id: string | null | undefined) => m.systems.some((s) => s.id === id);
     const role = (id: string | null) => m.roles.some((r) => r.id === id);
     const cde = (id: string) => m.cdes.some((c) => c.id === id);
@@ -174,7 +174,7 @@ describe("saved models pick up the new content", () => {
     const up = upgradeModel(strip(createSeed()));
     expect(up.masterEntities).toHaveLength(5);
     expect(up.codeLists).toHaveLength(6);
-    expect(up.processingActivities).toHaveLength(4);
+    expect(up.processingActivities).toHaveLength(5);
     expect(up.roles.some((r) => r.id === "r-ops-owner")).toBe(true);
     expect(up.cdes.some((c) => c.id === "cde-yield")).toBe(true);
     expect(up.kpis.find((k) => k.id === "k3")!.metric).toBe("dq_sla_closure");

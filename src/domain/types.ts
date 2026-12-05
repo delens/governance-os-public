@@ -320,10 +320,12 @@ export interface AiRule {
   reviewed: string | null;
   /** EU AI Act deployer duties already in place, for high-risk uses. */
   duties?: DeployerDuty[];
+  /** Art. 27(1) applies: we are a body governed by public law or a private entity providing public services, or the use is credit scoring or life and health insurance pricing (Annex III 5(b), 5(c)). */
+  friaApplies?: boolean;
 }
 
 export type DeployerDuty = "instructions" | "oversight" | "input" | "monitor" | "logs" | "workers" | "informed" | "fria";
-/** Deployer duties for high-risk AI systems, Regulation (EU) 2024/1689 Article 26 and Article 27. */
+/** Deployer duties for high-risk AI systems, Regulation (EU) 2024/1689 Article 26 and Article 27. Article 27 only applies in the cases in AiRule.friaApplies. */
 export const DEPLOYER_DUTIES: { id: DeployerDuty; label: string; ref: string }[] = [
   { id: "instructions", label: "Used as the provider's instructions for use say", ref: "Art. 26(1)" },
   { id: "oversight", label: "Human oversight given to named people with the competence, training and authority", ref: "Art. 26(2)" },
@@ -332,7 +334,7 @@ export const DEPLOYER_DUTIES: { id: DeployerDuty; label: string; ref: string }[]
   { id: "logs", label: "Logs under our control kept for at least six months", ref: "Art. 26(6)" },
   { id: "workers", label: "Workers and their representatives told before use at work", ref: "Art. 26(7)" },
   { id: "informed", label: "People subject to its decisions are told it is used", ref: "Art. 26(11)" },
-  { id: "fria", label: "Fundamental rights impact assessment done, or recorded as not required", ref: "Art. 27" },
+  { id: "fria", label: "Fundamental rights impact assessment done before first use", ref: "Art. 27" },
 ];
 
 export type Severity = "critical" | "high" | "medium" | "low";
@@ -737,8 +739,12 @@ export interface ProcessingActivity {
   role?: ProcessingRole;
   /** Art. 9 special categories in this processing (for example health data in sick-leave notes); empty when none. */
   specialCategories?: string;
-  /** The Art. 9(2) condition relied on for those special categories. */
+  /** The Art. 9(2) condition relied on for those special categories (one of ART9_CONDITIONS, or older free text). */
   art9Condition?: string;
+  /** Art. 30(2)(a), processor only: name and contact details of each controller we process for. */
+  controllersServed?: string;
+  /** Art. 30(2)(b), processor only: the categories of processing carried out for each controller. */
+  processingForControllers?: string;
   /** The legal ground for a transfer outside the EEA: adequacy decision (Art. 45), safeguards such as standard contractual clauses or binding corporate rules (Art. 46-47), or a derogation (Art. 49). */
   transferSafeguard?: TransferSafeguard;
 }
@@ -753,6 +759,20 @@ export type ProcessingRole = "controller" | "joint-controller" | "processor";
 export const PROCESSING_ROLES: { id: ProcessingRole; label: string }[] = [
   { id: "controller", label: "Controller" }, { id: "joint-controller", label: "Joint controller" }, { id: "processor", label: "Processor (for a customer)" },
 ];
+/** Art. 9(2) conditions for special category data, (a) to (j). */
+export const ART9_CONDITIONS: { id: string; label: string }[] = [
+  { id: "a", label: "Art. 9(2)(a): explicit consent" },
+  { id: "b", label: "Art. 9(2)(b): obligations under employment and social security law" },
+  { id: "c", label: "Art. 9(2)(c): vital interests, when consent cannot be given" },
+  { id: "d", label: "Art. 9(2)(d): members of a not-for-profit body (political, religious, trade union)" },
+  { id: "e", label: "Art. 9(2)(e): made public by the person themselves" },
+  { id: "f", label: "Art. 9(2)(f): legal claims or courts" },
+  { id: "g", label: "Art. 9(2)(g): substantial public interest set in law" },
+  { id: "h", label: "Art. 9(2)(h): preventive or occupational medicine, health or social care" },
+  { id: "i", label: "Art. 9(2)(i): public health" },
+  { id: "j", label: "Art. 9(2)(j): archiving, research or statistics" },
+];
+export const ART9_NOT_APPLICABLE = "Not applicable";
 export type TransferSafeguard = "not-set" | "adequacy" | "scc" | "bcr" | "derogation";
 export const TRANSFER_SAFEGUARDS: { id: TransferSafeguard; label: string }[] = [
   { id: "not-set", label: "Not set" }, { id: "adequacy", label: "Adequacy decision (Art. 45)" }, { id: "scc", label: "Standard contractual clauses (Art. 46)" },

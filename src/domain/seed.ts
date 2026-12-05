@@ -76,6 +76,9 @@ function normalizeModel(m: ModelState): ModelState {
  * business rule with bands derived from its minimum, owned by its first CDE's owner. A saved demo also gets the
  * demo's technical rules for the business rules it still has.
  */
+/** Steward time measure: share of steward seats filled by someone with at least half their time for governance. */
+const K8 = { name: "Stewards with enough time for governance", formula: "Steward seats with a named person at 50% or more availability / all steward seats", history: [33, 33, 33, 67, 67, 67] };
+
 export function normalizeDqRules(m: ModelState): ModelState {
   if (!Array.isArray(m.dqRules)) return m;
   const legacy = m.dqRules.some((r) => !("kind" in r));
@@ -371,11 +374,11 @@ const KPIS: Kpi[] = [
   { id: "k1", name: "% CDEs with named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_owned", history: [70, 75, 78, 80, 82, 85] },
   { id: "k2", name: "% CDEs certified", formula: "Certified CDEs / total CDEs", target: 80, current: 0, unit: "%", direction: "higher", metric: "cde_certified", history: [35, 40, 45, 48, 52, 55] },
   { id: "k3", name: "DQ issues closed within SLA", formula: "Issues closed on time / closed issues", target: 90, current: 72, unit: "%", direction: "higher", metric: "dq_sla_closure", history: [60, 64, 70, 68, 71, 72] },
-  { id: "k4", name: "Lineage coverage of critical CDEs", formula: "Average lineage coverage", target: 85, current: 0, unit: "%", direction: "higher", metric: "lineage", history: [58, 62, 65, 68, 70, 72] },
+  { id: "k4", name: "Lineage coverage of critical CDEs", formula: "Average lineage coverage of all critical data elements", target: 85, current: 0, unit: "%", direction: "higher", metric: "lineage", history: [58, 62, 65, 68, 70, 72] },
   { id: "k5", name: "Avg issue resolution time", formula: "Mean days from Logged to Closed", target: 10, current: 14.5, unit: "days", direction: "lower", metric: "dq_avg_resolution", history: [21, 19, 18, 16, 15, 14.5] },
   { id: "k6", name: "Approved glossary terms", formula: "Count of glossary terms in Approved status", target: 20, current: 0, unit: "terms", direction: "higher", metric: "terms_approved", history: [4, 5, 6, 8, 9, 10] },
   { id: "k7", name: "Open critical DQ issues", formula: "Count of open issues with critical severity", target: 0, current: 0, unit: "issues", direction: "lower", metric: "open_critical_dq", history: [5, 4, 4, 3, 3, 2] },
-  { id: "k8", name: "Steward capacity utilisation", formula: "Average steward load (100 - availability)", target: 60, current: 0, unit: "%", direction: "lower", metric: "steward_util", history: [55, 58, 60, 62, 65, 68] },
+  { id: "k8", name: K8.name, formula: K8.formula, target: 100, current: 0, unit: "%", direction: "higher", metric: "steward_util", history: [...K8.history] },
   { id: "k9", name: "% CDEs covered by a DQ rule", formula: "CDEs linked to at least one DQ rule / total CDEs", target: 100, current: 0, unit: "%", direction: "higher", metric: "cde_rule_coverage", history: [12, 16, 20, 24, 28, 30] },
   { id: "k10", name: "% CDEs linked to an approved term", formula: "CDEs implementing an approved glossary term / total CDEs", target: 90, current: 0, unit: "%", direction: "higher", metric: "cde_term_linked", history: [20, 24, 28, 32, 36, 40] },
   { id: "k11", name: "% data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 0, unit: "%", direction: "higher", metric: "flows_controlled", history: [25, 30, 33, 38, 42, 42] },
@@ -474,14 +477,21 @@ export function withDemoAdditions(old: ModelState): ModelState {
   return next;
 }
 
-const LEGACY_KPI_NAMES: Record<string, { name: string; formula: string }> = {
+const LEGACY_KPI_NAMES: Record<string, Partial<Kpi> & { name: string; formula: string }> = {
+  // The old measure showed 100 minus availability as "utilisation", which read green while a steward had too little time.
+  "Steward capacity utilisation": { ...K8, history: [...K8.history], target: 100, direction: "higher" },
   "% knowledge-area artefacts approved": { name: "% mission outputs approved", formula: "Approved outputs / outputs in the register" },
 };
 
 /** Renames KPIs whose default wording changed; a name the person edited is left alone. */
 export function renameLegacyKpis(m: ModelState): ModelState {
   if (!Array.isArray(m.kpis) || !m.kpis.some((k) => k.name in LEGACY_KPI_NAMES)) return m;
-  return { ...m, kpis: m.kpis.map((k) => (k.name in LEGACY_KPI_NAMES ? { ...k, ...LEGACY_KPI_NAMES[k.name]! } : k)) };
+  // Closed periods recorded the old steward figure on the opposite scale: drop those points so the trend uses the new history.
+  const flipped = new Set(m.kpis.filter((k) => k.name === "Steward capacity utilisation").map((k) => k.id));
+  const periods = flipped.size && Array.isArray(m.periods)
+    ? { periods: m.periods.map((p) => ({ ...p, kpis: Object.fromEntries(Object.entries(p.kpis ?? {}).filter(([id]) => !flipped.has(id))) })) }
+    : {};
+  return { ...m, ...periods, kpis: m.kpis.map((k) => (k.name in LEGACY_KPI_NAMES ? { ...k, ...LEGACY_KPI_NAMES[k.name]! } : k)) };
 }
 
 export function upgradeModel(old: ModelState): ModelState {

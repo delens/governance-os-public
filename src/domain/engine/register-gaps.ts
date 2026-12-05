@@ -1,6 +1,6 @@
 import type { CodeList, DataContract, DocumentRecord, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import {
-  attributeSummary, codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, hasTransfer, HIGH_STAKES,
+  attributeSummary, codeListOverdue, codeLists, art9Missing, contractGaps, criticalFlows, disposalOverdue, duplicatesOverTolerance, hasTransfer, HIGH_STAKES,
   masterEntities, processingActivities, reportAssets, retentionRules,
 } from "./registers";
 import { documentReviewOverdue, documents } from "./documents";
@@ -20,10 +20,16 @@ export const codeListGaps = (c: CodeList): string[] => keep([!c.ownerRoleId && "
 
 /** What an Article 30 record still lacks, in plain words (the same checks Review runs). */
 export function recordGaps(a: ProcessingActivity): string[] {
+  // A processor keeps the shorter Art. 30(2) record: who it works for, what it does for each, transfers and security.
+  if (a.role === "processor") return keep([
+    !a.controllerContact?.trim() && "our name and contact", !a.controllersServed?.trim() && "controllers we act for",
+    !a.processingForControllers?.trim() && "processing done for each controller", !a.security.trim() && "security measures",
+    hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "transfer safeguard",
+  ]);
   return keep([
     !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "people concerned", !a.dataCategories.trim() && "personal data",
     !a.retention.trim() && "how long it is kept", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
-    !!a.specialCategories?.trim() && !a.art9Condition?.trim() && "Article 9 condition", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "transfer safeguard",
+    art9Missing(a) && "Article 9 condition", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "transfer safeguard",
   ]);
 }
 
