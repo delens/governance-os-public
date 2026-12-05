@@ -120,6 +120,22 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December evening, CET: rounds E1 to E10, owners for measures, figures that agree, a plainer pack (904 tests)
+1. **Items held over from review B** (E1 to E3):
+   - Every measure (KPI) has an owner: a column in the table, a field on the card, listed under the role's items and included in the Excel file. Deleting a role also clears it from registers, rules and measures.
+   - The systems table edits product, classification and personal data in place, next to NIS2 and recovery.
+   - The demo's past closes vary per data element and per measure, deterministically, so trends move instead of drawing a flat line.
+2. **Figures that agree** (E4, E7, E10):
+   - A new model's pack and report agree on seats: starter seats still to name are not counted as vacant. Maturity reads "Not assessed yet" until the diagnostic is answered.
+   - Health reads out of 100 on Start here as in the pack. Measures are called "Measures (KPIs)" on the tab and the dashboard.
+   - A mission nobody has assessed is no longer listed as a maturity gap. Halvard stays 38 / 50 / 7.
+3. **A plainer pack** (E5, E6, E8, E9):
+   - Decisions say what was delivered, in which mission, who delivered it and who can sign it off.
+   - The 90-day plan lists actions to take, with the situation as the reason, in the pack, the report, Start here and the diagnostic result.
+   - A line under the pack's headline figures says what date they are from and what they are compared with.
+   - On a model with nothing to check, the risk section says "Nothing to check yet" in grey instead of a green all-clear.
+4. **Tour**: the first-run tour no longer opens on a page-not-found.
+
 ### 5 December, CET: review-b rounds R9 to R14, tables for working users and three new client-side features (877 tests)
 1. **Tables and quick edit** (R9, R10):
    - Measures and business rules can switch between cards and a table (remembered per browser, phones always get cards).
