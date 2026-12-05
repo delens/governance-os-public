@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plus, Trash2, UserX } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2, UserX } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CommitInput, PageHeader, RoleSelect } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { ShowMore } from "@/components/gov/paging";
-import { usePaged } from "@/lib/paging";
+import { usePaged, usePhoneWidth } from "@/lib/paging";
 import { ORG_MODELS } from "@/domain/practice";
 import { checkRaciRow, RACI_MEANING, raciAssignments } from "@/domain/engine/raci";
 import { companyLabel, defaultRoleIds, getRole, isVacant, needsPerson } from "@/domain/engine/helpers";
@@ -797,6 +797,10 @@ function RightsTab() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const upd = (id: string, fn: (d: ModelState["decisionRights"][number]) => void) => edit((x) => { const t = x.decisionRights.find((d) => d.id === id); if (t) fn(t); });
+  const phone = usePhoneWidth();
+  const [editing, setEditing] = useState<string | null>(null);
+  const roleText = (id: string | null | undefined) => { const r = id ? getRole(m, id) : undefined; return r ? (r.holder ? `${r.name} — ${r.holder}` : r.name) : "No one"; };
+  const remove = (id: string) => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== id); });
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -806,6 +810,37 @@ function RightsTab() {
       <CardContent className="overflow-x-auto">
         {m.decisionRights.length === 0 ? (
           <EmptyState title="No decision rights yet" body="A decision right says who may decide something, such as approving a new definition, and who it goes to when stuck." action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: newId("dr"), decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add a decision</Button>} />
+        ) : phone ? (
+          <ul className="divide-y" data-testid="rights-phone-list">
+            {m.decisionRights.map((d) => {
+              const ownerVacant = isVacant(getRole(m, d.ownerRoleId));
+              const open = editing === d.id;
+              return (
+                <li key={d.id} className="py-3" data-testid="right-phone-row">
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium">{d.decision}</div>
+                      <dl className="mt-1 grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
+                        <dt className="text-muted-foreground">Decides</dt><dd className={cn("min-w-0 break-words", ownerVacant && "font-medium text-destructive")}>{roleText(d.ownerRoleId)}{ownerVacant ? " · vacant" : ""}</dd>
+                        <dt className="text-muted-foreground">Escalates to</dt><dd className="min-w-0 break-words">{roleText(d.escalationRoleId)}</dd>
+                        <dt className="text-muted-foreground">Threshold</dt><dd className={cn("min-w-0 break-words", !d.threshold.trim() && "text-warning-foreground")}>{d.threshold.trim() || "Not set"}</dd>
+                      </dl>
+                    </div>
+                    <Button size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label={`${open ? "Done editing" : "Edit"} ${d.decision}`} aria-expanded={open} onClick={() => setEditing(open ? null : d.id)}><Pencil className="h-3.5 w-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Delete ${d.decision}`} onClick={() => remove(d.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  </div>
+                  {open && (
+                    <div className="mt-2 grid gap-2 rounded-md border p-2 text-xs" data-testid="right-phone-editor">
+                      <label className="space-y-1"><span className="text-muted-foreground">Decision</span><CommitInput label={`Decision ${d.id}`} value={d.decision} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></label>
+                      <div className="space-y-1"><span className="text-muted-foreground">Decision owner</span><RoleSelect m={m} value={d.ownerRoleId} label={`Decision owner of ${d.decision}`} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></div>
+                      <div className="space-y-1"><span className="text-muted-foreground">Escalates to</span><RoleSelect m={m} value={d.escalationRoleId} label={`Escalation for ${d.decision}`} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></div>
+                      <label className="space-y-1"><span className="text-muted-foreground">Threshold</span><CommitInput label={`Threshold for ${d.decision}`} value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></label>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         ) : (
         <Table className="stack-table">
           <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>
@@ -818,7 +853,7 @@ function RightsTab() {
                   <TableCell data-label="Decision owner"><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
                   <TableCell data-label="Escalates to"><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
                   <TableCell data-label="Threshold"><CommitInput value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
-                  <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== d.id); })}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
+                  <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${d.decision}`} onClick={() => remove(d.id)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );
             })}

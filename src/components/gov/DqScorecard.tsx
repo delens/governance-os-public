@@ -9,6 +9,7 @@ import { Stat } from "./ui";
 import { dqExposure, exposureTrend, formatMoney, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
 import { StackTable } from "@/components/gov/StackTable";
 import { useGov } from "@/store/model";
+import { usePhoneWidth } from "@/lib/paging";
 
 /** Money in the open model's currency (read at render; components here re-render when the model changes). */
 const money = (n: number): string => formatMoney(useGov.getState().model, n);
@@ -22,9 +23,10 @@ export function DqScorecard({ m }: { m: ModelState }) {
   const costTrend = useMemo(() => exposureTrend(m), [m]);
   const overall = dims.length ? Math.round((dims.reduce((a, d) => a + d.passRate * d.rules, 0) / dims.reduce((a, d) => a + d.rules, 0)) * 10) / 10 : 0;
   const below = dims.filter((d) => d.passRate < d.threshold).length;
+  const phone = usePhoneWidth();
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="scorecard-stats">
         <Stat label="Overall pass rate" value={`${overall}%`} sub={`${businessRules(m).length} business rules · ${technicalRules(m).length} technical`} tone={overall >= 97 ? "good" : overall >= 92 ? "warn" : "bad"} />
         <Stat label="Dimensions below minimum" value={`${below} / ${dims.length}`} tone={below ? "bad" : "good"} />
         <Stat label="Rule-CDE results: green · amber · red" value={`${bands.green} · ${bands.amber} · ${bands.red}`} sub={bands.red ? `${bands.red} below minimum` : bands.amber ? `${bands.amber} below acceptable` : `${bands.onTarget} of ${bands.total} on target`} tone={bands.red ? "bad" : bands.amber ? "warn" : "good"} />
@@ -38,10 +40,10 @@ export function DqScorecard({ m }: { m: ModelState }) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dims} margin={{ left: -10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="dimension" tick={{ fontSize: 10 }} interval={0} angle={-20} textAnchor="end" height={50} />
-                <YAxis domain={[80, 100]} tick={{ fontSize: 10 }} />
+                <XAxis dataKey="dimension" tick={{ fontSize: 12 }} interval={0} angle={-20} textAnchor="end" height={50} />
+                <YAxis domain={[80, 100]} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="passRate" name="Pass rate %" fill="var(--chart-1)" />
                 <Bar dataKey="threshold" name="Threshold %" fill="var(--chart-2)" fillOpacity={0.5} />
               </BarChart>
@@ -54,10 +56,10 @@ export function DqScorecard({ m }: { m: ModelState }) {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trend} margin={{ left: -20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" tick={{ fontSize: 10 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine y={0} stroke="var(--border)" />
                 <Line dataKey="open" name="Open at month end" stroke="var(--chart-1)" strokeWidth={2} />
                 <Line dataKey="opened" name="Opened" stroke="var(--chart-4)" />
@@ -70,6 +72,19 @@ export function DqScorecard({ m }: { m: ModelState }) {
       <Card>
         <CardHeader className="pb-1"><CardTitle>Scorecard by dimension</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto p-0">
+          {phone ? (
+            <ul className="divide-y" data-testid="scorecard-phone-list">
+              {dims.map((d) => (
+                <li key={d.dimension} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <div className="font-medium">{d.dimension}</div>
+                    <div className="text-xs text-muted-foreground">{plural(d.rules, "rule")} · minimum {d.threshold}%{d.breaches > 0 ? <span className="text-destructive"> · {d.breaches} CDE{d.breaches === 1 ? "" : "s"} below</span> : null}</div>
+                  </div>
+                  <span className={cn("shrink-0 font-mono", d.passRate < d.threshold ? "font-semibold text-destructive" : "text-success")}>{d.passRate}%</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <StackTable><TableHeader><TableRow><TableHead>Dimension</TableHead><TableHead className="text-right">Rules</TableHead><TableHead className="text-right">Pass rate</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">CDEs below minimum</TableHead></TableRow></TableHeader>
             <TableBody>{dims.map((d) => (
               <TableRow key={d.dimension}>
@@ -80,6 +95,7 @@ export function DqScorecard({ m }: { m: ModelState }) {
                 <TableCell className={cn("text-right font-mono", d.breaches > 0 && "text-destructive")}>{d.breaches}</TableCell>
               </TableRow>
             ))}</TableBody></StackTable>
+          )}
         </CardContent>
       </Card>
     </div>
