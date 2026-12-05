@@ -872,10 +872,23 @@ function RightsTab() {
   const [editing, setEditing] = useState<string | null>(null);
   const roleText = (id: string | null | undefined) => { const r = id ? getRole(m, id) : undefined; return r ? (r.holder ? `${r.name} — ${r.holder}` : r.name) : "No one"; };
   const remove = (id: string) => edit((x) => { x.decisionRights = x.decisionRights.filter((y) => y.id !== id); });
+  const flagsOf = (d: ModelState["decisionRights"][number]) => [
+    isVacant(getRole(m, d.ownerRoleId)) && "Owner vacant",
+    d.escalationRoleId === d.ownerRoleId && "Escalates to itself",
+    d.escalationRoleId !== d.ownerRoleId && isVacant(getRole(m, d.escalationRoleId)) && "Escalation vacant",
+    !d.threshold.trim() && "No threshold",
+  ].filter((x): x is string => Boolean(x));
+  const flagged = m.decisionRights.filter((d) => flagsOf(d).length).length;
+  const people = new Set(m.decisionRights.map((d) => d.ownerRoleId)).size;
+  const escCount = new Map<string, number>();
+  for (const d of m.decisionRights) escCount.set(d.escalationRoleId, (escCount.get(d.escalationRoleId) ?? 0) + 1);
+  const topEsc = [...escCount.entries()].sort((a, b) => b[1] - a[1])[0];
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle>Decision rights</CardTitle>
+        <div><CardTitle>Decision rights</CardTitle>
+          {m.decisionRights.length > 0 && <p data-testid="rights-summary" className="mt-1 text-xs text-muted-foreground"><span className="font-mono font-semibold text-foreground">{m.decisionRights.length}</span> decisions held by <span className="font-mono font-semibold text-foreground">{people}</span> roles · <span className={cn("font-mono font-semibold", flagged ? "text-destructive" : "text-foreground")}>{flagged}</span> {flagged === 1 ? "needs" : "need"} attention (vacant owner or escalation, escalation to itself, no threshold){topEsc && topEsc[1] > 1 && <> · most escalations go to {getRole(m, topEsc[0])?.name ?? "an unknown role"} (<span className="font-mono">{topEsc[1]}</span>)</>}</p>}
+        </div>
         <Button size="sm" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role first"} onClick={() => edit((x) => { const d = defaultRoleIds(x); x.decisionRights.push({ id: newId("dr"), decision: "New decision", ownerRoleId: d.owner, escalationRoleId: d.escalation, threshold: "" }); })}><Plus className="h-4 w-4" />Add decision</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -914,16 +927,17 @@ function RightsTab() {
           </ul>
         ) : (
         <Table className="stack-table">
-          <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-60">Decision owner</TableHead><TableHead className="w-60">Escalates to</TableHead><TableHead>Threshold</TableHead><TableHead /></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Decision</TableHead><TableHead className="w-52">Decision owner</TableHead><TableHead className="w-52">Escalates to</TableHead><TableHead className="min-w-48">Threshold</TableHead><TableHead>Check</TableHead><TableHead /></TableRow></TableHeader>
           <TableBody>
             {m.decisionRights.map((d) => {
               const ownerVacant = isVacant(getRole(m, d.ownerRoleId));
               return (
                 <TableRow key={d.id}>
-                  <TableCell data-sc="title"><CommitInput value={d.decision} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></TableCell>
+                  <TableCell data-sc="title" className="min-w-56"><CommitInput value={d.decision} label={`Decision ${d.id}`} onCommit={(v) => upd(d.id, (t) => { t.decision = v; })} /></TableCell>
                   <TableCell data-label="Decision owner"><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
                   <TableCell data-label="Escalates to"><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
-                  <TableCell data-label="Threshold"><CommitInput value={d.threshold} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
+                  <TableCell data-label="Threshold" className="min-w-48"><CommitInput value={d.threshold} label={`Threshold for ${d.decision}`} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
+                  <TableCell data-label="Check">{flagsOf(d).length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" data-testid="right-flag" className="whitespace-nowrap border-warning/40 bg-warning/15 text-xs text-warning-foreground" title={flagsOf(d).join("; ")}>{flagsOf(d)[0]}{flagsOf(d).length > 1 && ` +${flagsOf(d).length - 1}`}</Badge>}</TableCell>
                   <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${d.decision}`} onClick={() => remove(d.id)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );

@@ -301,7 +301,7 @@ function NewHop({ open, cdeId, onClose }: { open: boolean; cdeId: string; onClos
 
 function systemFlags(s: DataSystem): string[] {
   const f: string[] = [];
-  if (!s.custodianRoleId) f.push("No owner");
+  if (!s.custodianRoleId) f.push("No custodian");
   if (!s.recoveryTested) f.push("Recovery not tested");
   return f;
 }
@@ -317,6 +317,19 @@ function Systems() {
   const rows = m.systems.filter((s) => (s.name + " " + s.tech + " " + s.layer).toLowerCase().includes(q.toLowerCase()));
   const paged = usePaged(rows, q);
   const phone = usePhoneWidth();
+  // Critical data each system sends or receives, from the documented lineage hops.
+  const cdesOf = (id: string) => new Set(m.flows.filter((f) => f.from === id || f.to === id).flatMap((f) => f.cdeIds)).size;
+  const personal = m.systems.filter((s) => s.personalData).length;
+  const noRecovery = m.systems.filter((s) => !s.recoveryTested).length;
+  const noCustodian = m.systems.filter((s) => !s.custodianRoleId).length;
+  const restricted = m.systems.filter((s) => s.classification === "Restricted" || s.classification === "Confidential").length;
+  const holds = (s: DataSystem) => (
+    <span className="flex flex-wrap items-center gap-1">
+      <Badge variant="outline" className={cn("text-xs font-normal", (s.classification === "Restricted" || s.classification === "Confidential") && "border-warning/50")}>{s.classification}</Badge>
+      {s.personalData && <Badge variant="outline" className="text-xs font-normal">Personal data</Badge>}
+      <span className="text-xs text-muted-foreground">{cdesOf(s.id)} critical data element{cdesOf(s.id) === 1 ? "" : "s"}</span>
+    </span>
+  );
   const details = (s: DataSystem) => (
                 <div className="grid gap-3 py-1 text-xs sm:grid-cols-3">
                   <div className="space-y-1"><Label className="text-xs">Type</Label><Select value={s.kind ?? "other"} onValueChange={(v) => upd(s.id, (t) => { t.kind = v as SystemKind; })}><SelectTrigger className="h-8 text-xs" aria-label={`Type of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_KINDS.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
@@ -336,6 +349,9 @@ function Systems() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2"><CardTitle className="whitespace-nowrap">Systems ({m.systems.length})</CardTitle><div className="flex flex-wrap items-center gap-2"><DownloadCsvButton fileName={csvFileName(m, "systems")} csv={exportSystemsCsv(m)} testId="export-systems" /><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></div></CardHeader>
       <CardContent className="overflow-x-auto">
+      <p data-testid="systems-summary" className="mb-3 text-sm text-muted-foreground">
+        <span className="font-mono font-semibold text-foreground">{m.systems.length}</span> systems · <span className="font-mono font-semibold text-foreground">{restricted}</span> hold confidential or restricted data · <span className="font-mono font-semibold text-foreground">{personal}</span> hold personal data · <span className={cn("font-mono font-semibold", noRecovery ? "text-destructive" : "text-foreground")}>{noRecovery}</span> recovery not tested · <span className={cn("font-mono font-semibold", noCustodian ? "text-destructive" : "text-foreground")}>{noCustodian}</span> without a custodian
+      </p>
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
       {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : phone ? (
         <ul className="divide-y rounded-md border" data-testid="systems-phone-list">{paged.shown.map((s) => {
@@ -347,7 +363,8 @@ function Systems() {
                 <div className="min-w-0">
                   <div className="font-medium">{s.name}</div>
                   <div className="text-xs text-muted-foreground">{s.layer}{s.tech ? ` · ${s.tech}` : ""}</div>
-                  <div className="text-xs">Owner: {s.custodianRoleId ? roleLabel(m, s.custodianRoleId) : <span className="text-destructive">none</span>}</div>
+                  <div className="text-xs">Custodian: {s.custodianRoleId ? roleLabel(m, s.custodianRoleId) : <span className="text-destructive">none</span>}</div>
+                  <div className="mt-1">{holds(s)}</div>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   {flags.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-xs text-warning-foreground">{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}
@@ -361,7 +378,7 @@ function Systems() {
                 <div id={`sysp-${s.id}`} className="space-y-3 rounded-md bg-muted/30 p-2">
                   <div className="space-y-1"><Label className="text-xs">Name</Label><CommitInput className="w-full font-medium" value={s.name} label={`Name of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></div>
                   <div className="space-y-1"><Label className="text-xs">Layer</Label><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-9 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="space-y-1"><Label className="text-xs">Owner</Label><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} /></div>
+                  <div className="space-y-1"><Label className="text-xs">Custodian (runs the system)</Label><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} /></div>
                   {details(s)}
                 </div>
               )}
@@ -369,14 +386,15 @@ function Systems() {
           );
         })}</ul>
       ) : (
-      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Owner</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+      <Table><TableHeader><TableRow><TableHead>System</TableHead><TableHead>Layer</TableHead><TableHead>Data it holds</TableHead><TableHead>Custodian</TableHead><TableHead>Check</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
         <TableBody>{paged.shown.map((s) => {
           const flags = systemFlags(s);
           const isOpen = openRow === s.id;
           return (<Fragment key={s.id}>
           <TableRow>
-            <TableCell><CommitInput className="w-44 font-medium" value={s.name} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
+            <TableCell><CommitInput className="w-44 font-medium" value={s.name} label={`Name of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} />{s.tech && <div className="mt-0.5 max-w-44 truncate px-1 text-xs text-muted-foreground">{s.tech}</div>}</TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
+            <TableCell className="min-w-40">{holds(s)}</TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
             <TableCell>{flags.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-xs text-warning-foreground" title={flags.join("; ")}>{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}</TableCell>
             <TableCell className="whitespace-nowrap text-right">
@@ -386,7 +404,7 @@ function Systems() {
           </TableRow>
           {isOpen && (
             <TableRow id={`sys-${s.id}`} className="bg-muted/30 hover:bg-muted/30">
-              <TableCell colSpan={5}>
+              <TableCell colSpan={6}>
                 {details(s)}
               </TableCell>
             </TableRow>
