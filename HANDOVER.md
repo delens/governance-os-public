@@ -120,7 +120,7 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
-### 5 December, CET: review-b rounds R9 to R14, tables for working users and three new client-side features (881 tests)
+### 5 December, CET: review-b rounds R9 to R14, tables for working users and three new client-side features (877 tests)
 1. **Tables and quick edit** (R9, R10):
    - Measures and business rules can switch between cards and a table (remembered per browser, phones always get cards).
    - The measures table shows target, previous value, change and mission. Targets and manual values can be edited in place.
