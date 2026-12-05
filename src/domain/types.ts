@@ -80,7 +80,14 @@ export interface Control {
   linkedProcessId: string;
   /** Mission this control reports to. When unset it follows the linked process. */
   missionId?: string;
+  /** Day the control was last performed with evidence or tested (YYYY-MM-DD). */
+  lastTested?: string;
+  /** What that test found. */
+  testResult?: ControlResult;
 }
+
+export const CONTROL_RESULTS = ["effective", "partly effective", "not effective"] as const;
+export type ControlResult = (typeof CONTROL_RESULTS)[number];
 
 export const CONTROL_FREQUENCIES = [
   "Continuous", "Daily", "Weekly", "Monthly", "Quarterly", "Semi-annual", "Annually",

@@ -273,6 +273,7 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "c-7", name: "Privacy check before an AI source is approved", type: "preventive", frequency: "Per dataset", ownerRoleId: "r-dpo", linkedProcessId: "p-ai-data", missionId: "protect" },
     { id: "c-8", name: "Restore test of the data warehouse", type: "corrective", frequency: "Semi-annual", ownerRoleId: "r-custodian", linkedProcessId: "p-retention", missionId: "estate" },
   ];
+  m.controls.forEach((c, k) => { c.lastTested = day(c.frequency === "Daily" ? -1 : c.frequency === "Weekly" ? -3 : -(5 + k * 2)); c.testResult = "effective"; });
   m.kpis = [
     { id: "k-owned", name: "Critical data with a named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 100, unit: "%", direction: "higher", metric: "cde_owned", missionId: "decide", history: [60, 75, 85, 92, 100, 100] },
     { id: "k-cert", name: "Critical data certified", formula: "Certified CDEs / total CDEs", target: 90, current: 89, unit: "%", direction: "higher", metric: "cde_certified", missionId: "trust", history: [20, 35, 50, 67, 78, 89] },

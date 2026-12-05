@@ -26,7 +26,8 @@ import { kpiCurrent, kpiRag, kpiTrend } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, needsPerson, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
 import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types";
-import { CONTROL_FREQUENCIES } from "@/domain/types";
+import { CONTROL_FREQUENCIES, CONTROL_RESULTS, type ControlResult } from "@/domain/types";
+import { controlStatus, controlTestingSummary } from "@/domain/engine/control-testing";
 import { ownershipFindings } from "@/domain/engine/dq";
 import { newId } from "@/domain/engine/ids";
 import { Field, ReadFirstCard } from "@/components/gov/ReadFirst";
@@ -238,6 +239,28 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
 
 /* ---------- Controls ---------- */
 
+/** How the control framework is doing: what the last tests found, and which controls are overdue or never tested. */
+function ControlTestingStrip({ m }: { m: ModelState }) {
+  const t = controlTestingSummary(m);
+  const items: [string, number, boolean][] = [
+    ["Effective", t.effective, false],
+    ["Partly effective", t.partly, t.partly > 0],
+    ["Not effective", t.failing, t.failing > 0],
+    ["Test overdue", t.overdue, t.overdue > 0],
+    ["Not tested yet", t.untested, t.untested > 0],
+  ];
+  return (
+    <dl data-testid="control-testing" className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-muted/30 px-4 py-3 sm:grid-cols-5">
+      {items.map(([k, v, bad], i) => (
+        <div key={k} className={cn("min-w-0", i === 0 && "col-span-2 sm:col-span-1")}>
+          <dt className="text-xs text-muted-foreground">{k}</dt>
+          <dd className={cn("font-mono text-base font-semibold", bad && "text-destructive", i === 0 && v > 0 && "text-success")}>{v}<span className="ml-1 text-xs font-normal text-muted-foreground">of {m.controls.length}</span></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function newControl(x: ModelState) {
   const proc = x.processes[0]?.id ?? "";
   x.controls.push({ id: newId("c"), name: "New control", type: "detective", frequency: "Monthly", ownerRoleId: defaultRoleIds(x).owner, linkedProcessId: proc, ...(proc ? {} : { missionId: "decide" }) });
@@ -262,9 +285,11 @@ function ControlsTab({ q }: { q?: string | undefined }) {
             action={<Button disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={() => edit((x) => { newControl(x); })}><Plus className="h-4 w-4" />Add a control</Button>} />
         ) : (
         <>
+        <ControlTestingStrip m={m} />
         <ListSearch f={f} noun="controls" />
         <div className="mt-2 space-y-1.5">
           {f.paged.shown.map((c) => {
+            const st = controlStatus(c);
             const owner = getRole(m, c.ownerRoleId);
             const vacant = isVacant(owner);
             const proc = m.processes.find((p) => p.id === c.linkedProcessId);
@@ -273,8 +298,8 @@ function ControlsTab({ q }: { q?: string | undefined }) {
               <ReadFirstCard key={c.id} dense testId="control-row" title={c.name}
                 badge={<Badge variant="outline" className="text-xs font-normal capitalize">{c.type}</Badge>}
                 menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete control", onClick: () => edit((x) => { x.controls = x.controls.filter((y) => y.id !== c.id); }), destructive: true }]} />}
-                facts={[["Every", c.frequency], ["Owner", owner?.name ?? "None", !owner || vacant], ["Process", proc?.name ?? "None", !proc], ["Mission", mission?.short ?? "None", !mission]]}
-                gaps={[vacant && "a person in the owner role", !proc && "process", !mission && "mission"]}
+                facts={[["Every", c.frequency], ["Owner", owner?.name ?? "None", !owner || vacant], ["Last test", st.label, st.bad], ["Process", proc?.name ?? "None", !proc], ["Mission", mission?.short ?? "None", !mission]]}
+                gaps={[vacant && "a person in the owner role", !proc && "process", !mission && "mission", st.state === "untested" && "a first test", st.state === "overdue" && "a test (overdue)", st.state === "failing" && "a fix and a retest"]}
                 description="Control. Each field saves when you leave it.">
                 <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of control ${c.id}`} value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></Field>
                 <Field label="Type">
@@ -287,6 +312,13 @@ function ControlsTab({ q }: { q?: string | undefined }) {
                   <Select value={c.frequency} onValueChange={(v) => upd(c.id, (t) => { t.frequency = v; })}>
                     <SelectTrigger className="h-8 text-xs" aria-label={`Frequency of ${c.name}`}><SelectValue /></SelectTrigger>
                     <SelectContent>{(CONTROL_FREQUENCIES.includes(c.frequency as never) ? CONTROL_FREQUENCIES : [c.frequency, ...CONTROL_FREQUENCIES]).map((fr) => <SelectItem key={fr} value={fr}>{fr}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                <Field label="Last tested"><CommitInput type="date" label={`Last test of ${c.name}`} value={c.lastTested ?? ""} onCommit={(v) => upd(c.id, (t) => { if (v) t.lastTested = v; else { delete t.lastTested; delete t.testResult; } })} /></Field>
+                <Field label="Test result">
+                  <Select value={c.testResult ?? "none"} onValueChange={(v) => upd(c.id, (t) => { if (v === "none") delete t.testResult; else t.testResult = v as ControlResult; })}>
+                    <SelectTrigger className="h-8 text-xs" aria-label={`Test result of ${c.name}`}><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="none">Not recorded</SelectItem>{CONTROL_RESULTS.map((r) => <SelectItem key={r} value={r} className="capitalize">{r[0]!.toUpperCase() + r.slice(1)}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
                 <Field label="Owner"><RoleSelect m={m} value={c.ownerRoleId} label={`Owner of ${c.name}`} className={vacant ? "border-destructive" : undefined} onChange={(v) => v && upd(c.id, (t) => { t.ownerRoleId = v; })} /></Field>
@@ -336,8 +368,21 @@ function KpisTab({ q }: { q?: string | undefined }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [adding, setAdding] = useState(false);
-  const f = useFilteredList(m.kpis, (k) => [k.name], q, 50);
+  // Off-target measures lead, then the ones close to target, then those on target (stable order within each).
+  const RAG_ORDER = { red: 0, amber: 1, green: 2 } as const;
+  const ordered = [...m.kpis].sort((a, b) => RAG_ORDER[kpiRag(m, a) as keyof typeof RAG_ORDER] - RAG_ORDER[kpiRag(m, b) as keyof typeof RAG_ORDER]);
+  const f = useFilteredList(ordered, (k) => [k.name], q, 50);
   const unlinked = m.kpis.filter((k) => !missionForKpi(k));
+  const move = (k: (typeof m.kpis)[number]) => {
+    const t = kpiTrend(m, k);
+    if (t.length < 2) return 0;
+    const d = t[t.length - 1]! - t[t.length - 2]!;
+    return d === 0 ? 0 : (d > 0) === (k.direction === "higher") ? 1 : -1;
+  };
+  const rag: { green: number; amber: number; red: number } = { green: 0, amber: 0, red: 0 };
+  for (const k of m.kpis) { const r = kpiRag(m, k); if (r === "green" || r === "amber" || r === "red") rag[r] += 1; }
+  const better = m.kpis.filter((k) => move(k) > 0).length;
+  const worse = m.kpis.filter((k) => move(k) < 0).length;
   if (m.kpis.length === 0) return (
     <>
       <EmptyState title="No measures yet" body="A measure is a number you track to see whether governance is working, for example the share of critical data with a named owner."
@@ -349,16 +394,26 @@ function KpisTab({ q }: { q?: string | undefined }) {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2"><CardTitle>KPIs — values marked "live" are computed from the model</CardTitle><Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a measure</Button></CardHeader>
       <CardContent className="overflow-x-auto">
+        <dl data-testid="kpi-summary" className="mb-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-muted/30 px-4 py-3 sm:grid-cols-5">
+          {([["On target", rag.green ?? 0, "text-success"], ["Close to target", rag.amber ?? 0, "text-warning-foreground"], ["Off target", rag.red ?? 0, "text-destructive"], ["Improving since last value", better, ""], ["Getting worse", worse, worse ? "text-destructive" : ""]] as [string, number, string][]).map(([label, v, tone], i) => (
+            <div key={label} className={cn("min-w-0", i === 4 && "col-span-2 sm:col-span-1")}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className={cn("font-mono text-base font-semibold", tone)}>{v}<span className="ml-1 text-xs font-normal text-muted-foreground">of {m.kpis.length}</span></dd>
+            </div>
+          ))}
+        </dl>
         <ListSearch f={f} noun="measures" />
         <div className="mt-2 space-y-1.5">
           {f.paged.shown.map((k) => {
             const mission = missionForKpi(k);
+            const tr = kpiTrend(m, k);
+            const prev = tr.length >= 2 ? tr[tr.length - 2] : undefined;
             const cur = k.metric ? kpiCurrent(m, k) : k.current;
             return (
               <ReadFirstCard key={k.id} dense testId="kpi-row" title={k.name}
                 lead={<RagDot rag={kpiRag(m, k)} />}
                 badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-xs">live</Badge>}</span>}
-                sub={<div className="flex items-center gap-3"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={kpiTrend(m, k)} /></div>}
+                sub={<div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={tr} />{prev !== undefined && <span data-testid="kpi-move" className={cn("text-xs", move(k) < 0 ? "text-destructive" : "text-muted-foreground")}>{move(k) > 0 ? "Better" : move(k) < 0 ? "Worse" : "No change"} than before ({prev})</span>}</div>}
                 menu={<OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />}
                 facts={[["Mission", mission?.short ?? "None", !mission]]}
                 gaps={[!mission && "mission"]}

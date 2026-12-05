@@ -1,4 +1,4 @@
-import type { AuditEntry, CostDriver, DocumentRecord, ModelState, PeriodSnapshot } from "./types";
+import type { AuditEntry, ControlResult, CostDriver, DocumentRecord, ModelState, PeriodSnapshot } from "./types";
 import { snapshotNow } from "./engine/periods";
 import { findWeaknesses } from "./engine/validation";
 
@@ -111,5 +111,25 @@ export function applyDemoCosts(m: ModelState): void {
   for (const r of m.dqRules) {
     const c = DEMO_RULE_COSTS[r.id];
     if (c && r.costPerMonth === undefined) { r.costPerMonth = c[0]; r.costDriver = c[1]; }
+  }
+}
+
+/**
+ * Halvard's control tests: most controls work, and the exceptions match the rest of the demo: the statutory gate let
+ * a defect through (DQ-1041), SLA monitoring missed a breach, a board report went out uncertified, disposal evidence
+ * is missing, and two reviews (lineage attestation, ownership matrix) are overdue. The AI data rules review is new.
+ */
+export const DEMO_CONTROL_TESTS: Record<string, [number, ControlResult]> = {
+  c1: [-12, "effective"], c2: [-20, "effective"], c3: [-40, "partly effective"], c4: [-230, "effective"], c5: [-9, "effective"],
+  c6: [-3, "partly effective"], c7: [-65, "effective"], c8: [-50, "effective"], c9: [-1, "effective"], c10: [-110, "effective"],
+  c11: [-30, "effective"], c12: [-6, "partly effective"], c13: [-150, "effective"], c14: [-25, "effective"], c15: [-14, "not effective"],
+  c16: [-80, "partly effective"], c17: [-45, "effective"],
+};
+
+/** Adds the demo test dates and results to controls that carry none. */
+export function applyDemoControlTests(m: Pick<ModelState, "controls">): void {
+  for (const c of m.controls) {
+    const t = DEMO_CONTROL_TESTS[c.id];
+    if (t && c.lastTested === undefined) { c.lastTested = day(t[0]); c.testResult = t[1]; }
   }
 }

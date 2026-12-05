@@ -8,7 +8,7 @@ import { normalizeStructuredModel } from "./engine/structured";
 import { DEMO_AWAITING_REVIEW, demoReviewer, isDemoDelivered, seedDelivery } from "./seed-delivery";
 import { isDelivered } from "./engine/delivery";
 import { alignKpiHistory } from "./engine/metrics";
-import { applyDemoCosts, seedAuditLog, seedDocuments, seedPeriods } from "./seed-records";
+import { applyDemoControlTests, applyDemoCosts, seedAuditLog, seedDocuments, seedPeriods } from "./seed-records";
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
 
@@ -454,6 +454,11 @@ export function withDemoAdditions(old: ModelState): ModelState {
     applyDemoCosts(costed);
     next = { ...next, dqRules: costed.dqRules, dqIssues: costed.dqIssues };
   }
+  if (!(next.controls ?? []).some((c) => c.lastTested !== undefined)) {
+    const tested = { controls: structuredClone(next.controls ?? []) };
+    applyDemoControlTests(tested);
+    next = { ...next, controls: tested.controls };
+  }
   if (!(next.systems ?? []).some((x) => x.id === "s-mes") && !(next.flows ?? []).some((f) => f.id === "f14")) {
     const haveSys = new Set((next.systems ?? []).map((x) => x.id));
     const haveFlow = new Set((next.flows ?? []).map((f) => f.id));
@@ -634,6 +639,7 @@ export function createSeed(): ModelState {
   syncLineage(seed);
   alignKpiHistory(seed);
   applyDemoCosts(seed);
+  applyDemoControlTests(seed);
   seed.documents = seedDocuments();
   seed.auditLog = seedAuditLog(seed);
   seed.periods = seedPeriods(seed);

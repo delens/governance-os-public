@@ -7,6 +7,7 @@ import { checkRaciRow } from "./raci";
 import { kpiCurrent, kpiRag, pctOwned } from "./metrics";
 import { roleLabel, getRole, companyLabel, officeLabel } from "./helpers";
 import { bandStatus, biasScreen, BIAS_DISCLAIMER, businessRules, cdesWithoutRule, linkBands, rollup, ruleBands, ruleCoveragePct, technicalRules } from "./dq";
+import { controlStatus, controlTestingSummary } from "./control-testing";
 import { missionCoverage, buildRoadmap, glossaryStats, PHASES } from "./knowledge";
 import { ORG_MODELS, ADOPTION_CHECKPOINTS } from "../practice";
 import { activityPct } from "./practice";
@@ -48,7 +49,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     { id: "rights", title: "4. Decision rights", md: table(["Decision", "Owner", "Escalation", "Threshold"], m.decisionRights.map((d) => [d.decision, roleLabel(m, d.ownerRoleId), roleLabel(m, d.escalationRoleId), d.threshold])) },
     { id: "procedures", title: "5. Procedures", md: m.workflows.map((w) => `### ${w.name}\n\n` + w.steps.map((s, i) => `${i + 1}. ${s.name} — ${roleLabel(m, s.roleId)}, SLA ${s.slaHours}h${s.escalationRoleId ? `, escalate to ${getRole(m, s.escalationRoleId)?.name} after ${s.escalateAfterHours ?? s.slaHours}h` : ", no escalation"}`).join("\n")).join("\n\n") },
     { id: "controls", title: "6. Controls & KPIs", md: [
-      table(["Control", "Type", "Frequency", "Owner"], m.controls.map((c) => [c.name, c.type, c.frequency, roleLabel(m, c.ownerRoleId)])),
+      table(["Control", "Type", "Frequency", "Owner", "Last test"], m.controls.map((c) => [c.name, c.type, c.frequency, roleLabel(m, c.ownerRoleId), controlStatus(c).label])),
       table(["KPI", "Current", "Target", "RAG"], m.kpis.map((k) => [k.name, `${kpiCurrent(m, k)} ${k.unit}`, `${k.target} ${k.unit}`, kpiRag(m, k).toUpperCase()])),
     ].join("\n\n") },
     { id: "dq-rules", title: "7. Data quality rule inventory", md: [
@@ -85,7 +86,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
       ["DQ rule inventory", `${businessRules(m).length} business and ${technicalRules(m).length} technical rules; ${ruleCoveragePct(m)}% CDE coverage`],
       ["DQ issue log", `${m.dqIssues.filter((i) => i.stage !== "Closed").length} open of ${m.dqIssues.length}`],
       ["Lineage documentation", `${m.cdes.filter((c) => c.lineageCoverage >= 80).length} of ${m.cdes.length} CDEs at ≥ 80% coverage`],
-      ["Control framework", `${m.controls.length} controls (${m.controls.filter((c) => c.type === "preventive").length} preventive, ${m.controls.filter((c) => c.type === "detective").length} detective, ${m.controls.filter((c) => c.type === "corrective").length} corrective)`],
+      ["Control framework", `${m.controls.length} controls (${m.controls.filter((c) => c.type === "preventive").length} preventive, ${m.controls.filter((c) => c.type === "detective").length} detective, ${m.controls.filter((c) => c.type === "corrective").length} corrective); last tests: ${controlTestingSummary(m).effective} effective, ${controlTestingSummary(m).partly} partly effective, ${controlTestingSummary(m).failing} not effective, ${controlTestingSummary(m).overdue} overdue, ${controlTestingSummary(m).untested} not tested`],
       ["AI dataset documentation", `${m.aiDatasets.filter((d) => d.documented).length} of ${m.aiDatasets.length} datasets documented`],
     ]) },
     { id: "roadmap", title: "10. 30/60/90 day roadmap", md: [
