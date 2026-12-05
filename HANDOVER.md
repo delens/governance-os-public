@@ -120,6 +120,22 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: review-b rounds R4 to R8, fixes and a board-ready committee pack (861 tests)
+1. **Fixes** (R4 to R6):
+   - Page descriptions no longer name the demo company.
+   - The two fast-refresh lint warnings are gone: helpers moved to `lib/label-cells.ts` and `components/gov/empty-icons.ts`.
+   - The finished example carries `example: "nordvik"`, so Start here marks its tile Open now and the header names the company. Older saved copies get the mark when they load.
+   - Currency is never a silent relabel. The demo always shows euros. An own model warns that typed amounts are not converted when the currency changes, and cost totals outside euros say so.
+2. **Committee pack** (R7, R8):
+   - **Page 1:** five figures including the cost of poor quality (€89,500 a month, was €100,000), and a cost sentence with the top three drivers and the owner with the largest share.
+   - **Decisions:** up to five decisions for the committee. Vacant seats come first, with what they leave uncovered.
+   - **Plan:** the next 90 days.
+   - **What changed:** defaults to the last closed period (health, cost, issues, findings, measures that moved). A saved file is now a secondary comparison.
+   - **Regulatory risk:** a traffic light worked out from the engines: certified reports on red data, uncertified board or regulator reports, personal data outside Article 30, serious AI rule gaps, NIS2 recovery, retention.
+   - **Findings and ownership:** each finding is listed once. Gaps in ownership are named in the body.
+   - **Appendix:** the full role matrix moves to an appendix that prints landscape at 8pt.
+   - Health is unchanged (38 / 50 / 7).
+
 ### 5 December, CET: review-b rounds R1 to R3, measures, retention, AI Act and Article 30 corrected (850 tests)
 1. **Measures** (R1): the steward measure is now "Stewards with enough time for governance": steward seats with a named person at 50% or more availability, higher is better (Halvard 67%, because the Finance steward at 40% shows Low capacity). A vacant seat or 0% counts against it. Its history is no longer rescaled. Older saved demos are renamed, and their period points from the old scale are dropped. Lineage coverage now averages every critical data element. The finished example's flows carry margin, price and safety stock end to end, so it shows 88% against an 85% target.
 2. **Retention and AI Act** (R2): batch and lot records are a normal 15-year archive with an evidenced archive run, not a legal hold. Archive rules talk about archive runs, and legal hold is explained as being only for a lawsuit, investigation or audit under way. The Art. 27 impact assessment is asked for only when the rule says it applies: a public body, a private provider of public services, or credit scoring or life and health insurance pricing. The Art. 26 duties stay (7 of 7 by default).
