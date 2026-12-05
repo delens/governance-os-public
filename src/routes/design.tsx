@@ -144,8 +144,15 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
   const addBody = () => { const b = newBody(m); edit((x) => { x.bodies.push(b); }); setEditBody(b.id); };
   return (
     <div className="space-y-4">
+      <nav aria-label="On this page" data-testid="design-jump" className="hidden flex-wrap items-center gap-x-4 gap-y-1 text-sm md:flex">
+        <span className="text-muted-foreground">On this page:</span>
+        <a className="text-primary hover:underline" href="#org-model-card">Model <span className="text-muted-foreground">({model.name})</span></a>
+        <a className="text-primary hover:underline" href="#structure-card">Structure <span className="text-muted-foreground">({m.bodies.length} bodies{vacant > 0 ? `, ${vacant} vacant` : ""})</span></a>
+        <a className="text-primary hover:underline" href="#who-answers">Who answers for what <span className="text-muted-foreground">({m.roles.length} roles)</span></a>
+        <a className="text-primary hover:underline" href="#cde-ownership">Critical data <span className={unownedCount > 0 ? "font-medium text-destructive" : "text-muted-foreground"}>({unownedCount > 0 ? `${unownedCount} without an owner` : `${m.cdes.length} owned`})</span></a>
+      </nav>
       <PhoneCollapse id="org-model" label="Organisation model" summary={model.name}>
-      <Card>
+      <Card id="org-model-card" className="scroll-mt-16">
         <CardHeader className="pb-2"><CardTitle>Organisation model</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-muted-foreground">Pick how the data office works with the business units.</p>
@@ -191,7 +198,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
       </Card>
       </PhoneCollapse>
       <PhoneCollapse id="structure" label="Governance structure" summary={`${m.bodies.length} bodies, ${m.roles.length} roles${vacant > 0 ? `, ${vacant} vacant` : ""}`}>
-      <Card>
+      <Card id="structure-card" className="scroll-mt-16">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle>Governance structure</CardTitle>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
