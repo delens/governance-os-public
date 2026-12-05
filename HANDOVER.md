@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 05:59 CET: night round B39, who does what leads with the problems (814 tests)
+1. **RACI by process**: processes that need attention come first and stay open; healthy ones fold to one line (who answers, who does the work, how many consulted and told) with "Change" and "Done"; print still shows every process in full. Desktop 3990 -> about 2150 px, phone 5727 -> about 3490.
+
 ### 5 December, 05:42 CET: night rounds B37 and B38, glossary letter bar and roles on a phone (812 tests)
 1. **Glossary**: the letter bar sticks under the header (scrolls sideways on a phone) and a jump lands below it.
 2. **Roles on a phone**: one row per role (name, holder, availability, body, and the gap as a badge); tap to edit in the side panel, remove is named. Phone 2839 -> about 1110 px.
