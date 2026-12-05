@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 03:16 CET: night rounds B21 and B22, rule facts on a phone and one date format (777 tests)
+1. **Data quality rules, registers and retention on a phone**: the facts under each row read as label | value lines instead of a wrapped paragraph. Rules phone 4653 -> 4373 px, registers 2287 -> 2101, retention 2238 -> 2114.
+2. **Dates**: simulations and data quality issues use one shared day and day-time format; the Missions owner cost grid no longer leaves a lonely card on the last row.
+
 ### 5 December, 02:59 CET: night rounds B19 and B20, report tables and About on a phone (770 tests)
 1. **Steering committee report**: long tables show five rows on screen with "Show all N" (issues, gaps, data quality, AI rules, decisions, cost owners); missions, registers and the 90-day plan stay whole; printing always includes every row. Desktop 6192 -> 5501 px.
 2. **About on a phone**: "What it does" is a divided list instead of six cards; each regulation note shows two lines with "Read more". Phone 4048 -> 3417 px.
