@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 04:57 CET: night rounds B31 and B32, keyboard and a 12 px minimum (803 tests)
+1. **Keyboard**: the Missions drawer closes with Escape, puts focus on Close and is announced as a dialog; board cards and stress-test scenarios open from a real button (scenario buttons say which one is selected).
+2. **Legibility**: no text below 12 px anywhere in the app, badges included.
+
 ### 5 December, 04:39 CET: night rounds B29 and B30, compact stats and the health tile (798 tests)
 1. **Adoption, change and protection**: stats sit two or three per row on a phone and communications are a list. Change phone 2491 -> 2038 px, protection 2094 -> 1882.
 2. **Start here on a phone**: the model health tile spans the full width so the number and its explanation read together.
