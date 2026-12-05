@@ -74,6 +74,16 @@ function Overview() {
     : m.runs.length === 0
       ? { to: "/simulate" as const, label: "Stress-test the model", why: "Run the five scenarios to see how the model behaves under pressure." }
       : { to: "/implement" as const, label: "Produce the blueprint", why: "The model is in good shape — circulate the operating model document." };
+  const coverage = useMemo(() => missionCoverage(m), [m]);
+  const avgCoverage = coverage.length ? Math.round(coverage.reduce((a, b) => a + b.coverage, 0) / coverage.length) : 0;
+  const weakMissions = coverage.filter((c) => c.status === "Weak").length;
+  const named = m.roles.filter((r) => r.holder).length;
+  const vacantRoles = m.roles.length - named;
+  const vacantNoBackup = m.roles.filter((r) => !r.holder && (!r.backupRoleId || !m.roles.find((x) => x.id === r.backupRoleId)?.holder)).length;
+  const aiRules = m.aiRules ?? [];
+  const aiDecided = aiRules.filter((r) => r.permission !== null).length;
+  const aiGaps = aiRuleGaps(m).length;
+  const aiCov = aiRulesCoverage(m);
   const [showAll, setShowAll] = useState(false);
   const { plan } = useAuth();
   const nextFeature = featureForPath(best.to);
@@ -99,15 +109,28 @@ function Overview() {
         <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}</>} tone={!ready.scored ? undefined : health >= 75 ? "good" : health >= 50 ? "warn" : "bad"} /></div>
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={owned === 100 ? "good" : owned >= 85 ? "warn" : "bad"} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={critDq ? "bad" : openDq.length ? "warn" : "good"} />
+        <Stat label={<Term id="mission">Mission coverage</Term>} value={`${avgCoverage}%`} sub={weakMissions ? `${weakMissions} of ${coverage.length} missions weak` : "No weak mission"} tone={avgCoverage >= 70 ? "good" : avgCoverage >= 50 ? "warn" : "bad"} />
+        <Stat label="Roles with a person" value={`${named} / ${m.roles.length}`} sub={vacantRoles ? `${vacantRoles} vacant${vacantNoBackup ? `, ${vacantNoBackup} without a backup` : ""}` : "Every role is held"} tone={!m.roles.length ? undefined : vacantRoles === 0 ? "good" : vacantNoBackup ? "bad" : "warn"} />
+        <div className="col-span-2 sm:col-span-1 [&>*]:h-full"><Stat label="AI data rules in good shape" value={aiRules.length ? `${aiCov}%` : "—"} sub={aiRules.length ? `${aiDecided} of ${aiRules.length} sources decided · ${aiGaps ? `${aiGaps} gap${aiGaps === 1 ? "" : "s"} to close` : "no gaps"}` : "No AI data rules yet"} tone={!aiRules.length ? undefined : aiCov >= 80 ? "good" : aiCov >= 50 ? "warn" : "bad"} /></div>
       </div>
 
       <NeedsAttention />
+
+      <Card data-testid="overview-top-gaps">
+        <CardHeader className="flex flex-row items-center justify-between pb-1">
+          <CardTitle>Top weaknesses</CardTitle>
+          <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →<ProBadge to="/validate" /></Link></Button>
+        </CardHeader>
+        <CardContent>
+          {ws.length ? <GapList ws={ws} /> : <p className="text-sm text-muted-foreground">No weaknesses detected.</p>}
+        </CardContent>
+      </Card>
 
       <StartHereBottom />
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">
-          {showAll ? "Full dashboard: mission coverage, weaknesses, measures, stress-test runs and AI data rules." : "Mission coverage, weaknesses, measures, stress-test runs and AI data rules are one click away."}
+          {showAll ? "Full dashboard: maturity, mission coverage, practice against target, measures, stress-test runs and AI data rules." : "Maturity, practice against target, measures, stress-test runs and AI data rules are one click away."}
         </p>
         <Button type="button" variant="outline" size="sm" aria-expanded={showAll} aria-controls="full-dashboard" onClick={() => setShowAll((v) => !v)}>
           {showAll ? "Show less" : "Show the full dashboard"}
@@ -132,18 +155,6 @@ function Overview() {
             <Button asChild variant="link" size="sm" className="px-0"><Link to="/assess">Open diagnostic →</Link></Button>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle>Top weaknesses</CardTitle>
-            <Button asChild variant="link" size="sm" className="h-auto p-0"><Link to="/validate">All {ws.length} →<ProBadge to="/validate" /></Link></Button>
-          </CardHeader>
-          <CardContent>
-            {ws.length ? <GapList ws={ws} /> : <p className="text-sm text-muted-foreground">No weaknesses detected.</p>}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader className="pb-1"><CardTitle>KPIs</CardTitle></CardHeader>
           <CardContent className="space-y-1.5">
@@ -179,7 +190,9 @@ function Overview() {
             })}
           </CardContent>
         </Card>
-        <div className="space-y-4">
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="contents">
         <AiRulesCard />
         <Card>
           <CardHeader className="pb-1"><CardTitle>Need a hand?</CardTitle></CardHeader>
@@ -324,7 +337,7 @@ function GapRow({ w }: { w: Weakness }) {
     <li className="border-b py-2 last:border-0">
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5">
         <span className={cn("h-2 w-2 rounded-full", SEV_DOT[w.severity])} title={w.severity} aria-label={`${w.severity} severity`} role="img" />
-        <span className="truncate text-sm">{w.title}</span>
+        <span className="line-clamp-2 text-sm sm:line-clamp-1">{w.title}</span>
         <span className="flex shrink-0 items-center gap-1 print:hidden">
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
             Details<ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />

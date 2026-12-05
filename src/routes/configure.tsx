@@ -101,23 +101,54 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
     updWf((w) => { w.steps.push({ id: newId("s"), name: "New step", roleId: d.owner, slaHours: 24, ...(d.escalation && d.escalation !== d.owner ? { escalationRoleId: d.escalation, escalateAfterHours: 36 } : {}) }); });
   };
 
+  const all = m.workflows.map((w) => ({ w, ws: workflowWarnings(m, w), tot: totalSla(w), p: m.processes.find((x) => x.id === w.processId) }));
+  const blocked = all.filter((a) => a.ws.some((x) => x.severity === "critical")).length;
+  const vacantSteps = m.workflows.reduce((n, w) => n + w.steps.filter((st) => isVacant(getRole(m, st.roleId))).length, 0);
+  const stepCount = m.workflows.reduce((n, w) => n + w.steps.length, 0);
+  const noEscalation = m.workflows.reduce((n, w) => n + w.steps.filter((st) => !st.escalationRoleId).length, 0);
+  const overWindow = all.filter((a) => a.p?.regulatory && a.tot > COMPLIANCE_WINDOW_HOURS).length;
+  const summary: [string, string, boolean][] = [
+    ["Workflows", `${m.workflows.length} · ${stepCount} steps`, false],
+    ["With a critical issue", `${blocked}`, blocked > 0],
+    ["Steps with a vacant owner", `${vacantSteps}`, vacantSteps > 0],
+    ["Steps with no escalation", `${noEscalation}`, noEscalation > 0],
+    ["Over the compliance window", `${overWindow}`, overWindow > 0],
+  ];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="space-y-4">
+    <dl data-testid="workflow-summary" className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-3 sm:grid-cols-3 lg:grid-cols-5">
+      {summary.map(([k, v, bad], i) => (
+        <div key={k} className={cn("min-w-0", i === 0 && "col-span-2 sm:col-span-1")}>
+          <dt className="text-xs text-muted-foreground">{k}</dt>
+          <dd className={cn("font-mono text-base font-semibold", bad && "text-destructive")}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <div className="self-start rounded-lg border bg-card">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workflows</h2>
         </div>
         <div className="p-1.5">
-          {m.workflows.map((w) => {
-            const ws = workflowWarnings(m, w);
+          {all.map(({ w, ws, tot, p }) => {
             const worst = ws.some((x) => x.severity === "critical") ? "red" : ws.some((x) => x.severity === "high" || x.severity === "medium") ? "amber" : "green";
+            const issues = ws.filter((x) => x.severity !== "low").length;
             return (
-              <button key={w.id} type="button" onClick={() => setSel(w.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted", w.id === wf.id && "bg-muted font-medium")}>
-                <RagDot rag={worst} /><span className="flex-1 truncate">{w.name}</span>
+              <button key={w.id} type="button" data-testid="workflow-item" onClick={() => setSel(w.id)} aria-current={w.id === wf.id ? "true" : undefined} className={cn("flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted", w.id === wf.id && "bg-muted")}>
+                <span className="mt-1.5"><RagDot rag={worst} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block truncate", w.id === wf.id && "font-medium")}>{w.name}</span>
+                  <span className="block text-xs text-muted-foreground">{w.steps.length} step{w.steps.length === 1 ? "" : "s"} · <span className={cn("font-mono", p?.regulatory && tot > COMPLIANCE_WINDOW_HOURS && "text-destructive")}>{tot}h</span> · {issues ? `${issues} issue${issues === 1 ? "" : "s"}` : "no issues"}</span>
+                </span>
               </button>
             );
           })}
         </div>
+        <p data-testid="workflow-legend" className="flex flex-wrap gap-x-3 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1"><RagDot rag="red" />Critical issue</span>
+          <span className="inline-flex items-center gap-1"><RagDot rag="amber" />To review</span>
+          <span className="inline-flex items-center gap-1"><RagDot rag="green" />Clear</span>
+        </p>
         <div className="border-t p-1.5">
           <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />New workflow</Button>
         </div>
@@ -160,15 +191,15 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
               { label: "Delete workflow", onClick: () => setConfirmDelete(true), destructive: true },
             ]} />
           </div>
-          <div className="overflow-x-auto p-4">
-            <div className="flex min-w-max items-stretch gap-1">
+          <div className="p-4">
+            <div className="flex flex-wrap items-stretch gap-x-1 gap-y-3">
               {wf.steps.map((s, i) => {
                 const role = getRole(m, s.roleId);
                 const vacant = isVacant(role);
                 const unnamed = needsPerson(role) && role?.template;
                 return (
-                  <div key={s.id} className="flex items-center gap-1">
-                    <div className={cn("group relative w-60 space-y-2 rounded-lg border bg-background p-3")}>
+                  <div key={s.id} data-testid="workflow-step" className="flex w-full items-center gap-1 sm:w-auto">
+                    <div className={cn("group relative w-full space-y-2 sm:w-60 rounded-lg border bg-background p-3")}>
                       <div className="flex items-center gap-1">
                         <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
                         <CommitInput value={s.name} className="h-7 flex-1 font-medium" onCommit={(v) => updStep(s.id, (t) => { t.name = v || t.name; })} />
@@ -189,17 +220,18 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
                       </div>
                       <div><Label className="text-xs text-muted-foreground">Escalation to</Label><RoleSelect m={m} value={s.escalationRoleId} allowNone label={`Escalation for ${s.name}`} onChange={(v) => updStep(s.id, (t) => { if (v) { t.escalationRoleId = v; t.escalateAfterHours ??= t.slaHours; } else { delete t.escalationRoleId; delete t.escalateAfterHours; } })} /></div>
                     </div>
-                    {i < wf.steps.length - 1 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                    {i < wf.steps.length - 1 && <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />}
                   </div>
                 );
               })}
-              <button type="button" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={addStep} className="flex w-36 shrink-0 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground hover:bg-muted/50 disabled:opacity-50">
+              <button type="button" disabled={!m.roles.length} title={m.roles.length ? undefined : "Add a role on the Operating model page first"} onClick={addStep} className="flex min-h-12 w-full shrink-0 sm:min-h-24 sm:w-36 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground hover:bg-muted/50 disabled:opacity-50">
                 <Plus className="mr-1 h-3.5 w-3.5" />Add step
               </button>
             </div>
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }
