@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const OFFICIAL_ACT = "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai";
 const OFFICIAL_TIMELINE = "https://ai-act-service-desk.ec.europa.eu/en/ai-act/eu-ai-act-implementation-timeline";
@@ -14,10 +15,10 @@ export function AiActPrimer() {
   return (
     <section className="rounded-lg border bg-card p-4" aria-labelledby="ai-source-heading">
       <h2 id="ai-source-heading" className="text-sm font-semibold">What is an AI source?</h2>
-      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+      <p className={cn("mt-1 max-w-3xl text-sm leading-relaxed text-muted-foreground", !open && "line-clamp-2 sm:line-clamp-none")} data-testid="ai-primer-lead">
         An AI source is any store of company data that people might paste into, connect to, or train an AI tool on — a mailbox, a customer file, a warehouse system, a contract library. These rules say, source by source, whether that is allowed, who owns the decision, and under what conditions.
       </p>
-      <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+      <p className={cn("mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground", !open && "hidden sm:block")} data-testid="ai-primer-gdpr">
         If the data is about people, the{" "}
         <a href={GDPR} className="font-medium text-foreground underline-offset-2 hover:underline" target="_blank" rel="noreferrer">
           EU GDPR

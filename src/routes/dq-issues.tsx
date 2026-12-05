@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 import { StackTable } from "@/components/gov/StackTable";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
+import { usePhoneWidth } from "@/lib/paging";
 
 export const Route = createFileRoute("/dq-issues")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true; issue?: string } => ({
@@ -81,6 +82,7 @@ function DqIssues() {
   const openCount = m.dqIssues.filter((i) => i.stage !== "Closed").length;
   const breached = m.dqIssues.filter((i) => slaStatus(i).tone === "bad").length;
   const cde = (id: string) => m.cdes.find((c) => c.id === id);
+  const phone = usePhoneWidth();
   const doAdvance = (i: DQIssue) => {
     if (advance(i.id)) toast.success(`${i.id} → ${DQ_STAGES[DQ_STAGES.indexOf(i.stage) + 1]}`);
     else { toast.error("Not closed yet", { description: closeBlocker(i) ?? "This issue cannot move on." }); setOpen(i.id); }
@@ -126,6 +128,29 @@ function DqIssues() {
               hint={m.cdes.length > 0 ? "Pick the critical data element it affects." : "Issues are linked to a critical data element, so add one before logging."} />
           ) : (
           <Card><CardContent className="overflow-x-auto p-0">
+            {phone ? (
+              <ul className="divide-y" data-testid="issues-phone-list">
+                {tableRows.map((i) => {
+                  const st = slaStatus(i);
+                  const own = ownerOf(m, i);
+                  return (
+                    <li key={i.id} className="flex items-start gap-3 p-3" data-testid="issue-phone-row">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <button type="button" className="text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none" onClick={() => setOpen(i.id)}>{i.title}</button>
+                        <p className="text-xs text-muted-foreground"><span className="font-mono">{i.id}</span> · {cde(i.cdeId)?.name ?? "No data element"}{i.report ? ` · ${i.report}` : ""}</p>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <SevBadge s={i.severity} />
+                          <Badge variant="outline" className="text-xs">{i.stage}</Badge>
+                          <span className={cn(!own && "font-semibold text-destructive")}>{own ? getRole(m, own)?.name : "Unassigned"}</span>
+                          <span className={cn("whitespace-nowrap", TONE[st.tone])}>{st.label}</span>
+                        </div>
+                      </div>
+                      {i.stage !== "Closed" && <Button size="sm" variant="outline" className="shrink-0" aria-label={`Advance ${i.id}`} onClick={() => doAdvance(i)}>Advance<ChevronRight className="h-3 w-3" /></Button>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
             <StackTable>
               <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Issue</TableHead><TableHead>CDE</TableHead><TableHead>Report</TableHead><TableHead>Severity</TableHead><TableHead>Stage</TableHead><TableHead>Owner</TableHead><TableHead>SLA</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
@@ -139,7 +164,7 @@ function DqIssues() {
                       <TableCell className="text-xs">{cde(i.cdeId)?.name}</TableCell>
                       <TableCell className="text-xs">{i.report}</TableCell>
                       <TableCell><SevBadge s={i.severity} /></TableCell>
-                      <TableCell><Badge variant="outline" className="text-[10px]">{i.stage}</Badge></TableCell>
+                      <TableCell><Badge variant="outline" className="text-xs">{i.stage}</Badge></TableCell>
                       <TableCell className={cn("text-xs", !own && "font-semibold text-destructive")}>{own ? getRole(m, own)?.name : "Unassigned"}{!i.ownerRoleId && own && <span className="text-muted-foreground"> (CDE owner)</span>}</TableCell>
                       <TableCell className={cn("whitespace-nowrap text-xs", TONE[st.tone])}>{st.label}</TableCell>
                       <TableCell>{i.stage !== "Closed" && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={(e) => { e.stopPropagation(); doAdvance(i); }}>Advance<ChevronRight className="h-3 w-3" /></Button>}</TableCell>
@@ -148,6 +173,7 @@ function DqIssues() {
                 })}
               </TableBody>
             </StackTable>
+            )}
             {openRows.length === 0 && <p className="p-4 text-sm text-muted-foreground" data-testid="no-open-issues">No open issues{sev !== "all" || ownerId !== undefined ? " for this filter" : ""}.</p>}
             {closedRows.length > 0 && (
               <div className="border-t p-2 text-center">
