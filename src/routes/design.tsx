@@ -522,6 +522,7 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
   const [roleQ, setRoleQ] = useUrlQuery(qUrl);
   const roleRows = m.roles.filter((r) => matchesQuery(roleQ, r.name, r.holder, r.domain, m.bodies.find((b) => b.id === r.bodyId)?.name));
   const rolePaged = usePaged(roleRows, roleQ);
+  const phone = usePhoneWidth();
   const edit = useGov((s) => s.edit);
   const addRole = () => edit((x) => { const id = newId("r-new"); x.roles.push({ id, name: "New role", bodyId: x.bodies[0]?.id ?? "", holder: null, capacity: 0, template: true }); });
   const [blocked, setBlocked] = useState<{ name: string; refs: RoleReference[] } | null>(null);
@@ -542,6 +543,24 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
       <CardContent className="overflow-x-auto">
         {m.roles.length === 0 ? (
           <EmptyState title="No roles yet" body="A role is a seat with a clear job, such as Head of Data Governance or Sales Data Owner. Add the roles first, then put a person in each one." action={<Button onClick={addRole}><Plus className="h-4 w-4" />Add a role</Button>} />
+        ) : phone ? (
+          <ul className="divide-y" data-testid="roles-phone-list">
+            {rolePaged.shown.map((r) => {
+              const vacant = isVacant(r);
+              const backupOk = r.backupRoleId && !isVacant(getRole(m, r.backupRoleId));
+              const status = vacant ? (backupOk ? "Vacant · backup" : "Vacant · no backup") : r.capacity < 50 ? "Low capacity" : !r.backupRoleId ? "No backup" : null;
+              return (
+                <li key={r.id} data-testid="role-phone-row" className="flex items-start justify-between gap-2 py-2.5">
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(r.id)} aria-label={`Edit ${r.name}`}>
+                    <span className="block text-sm font-medium">{r.name}</span>
+                    <span className="block text-xs text-muted-foreground">{vacant ? "Nobody named" : r.holder} · {r.capacity}% · {m.bodies.find((b) => b.id === r.bodyId)?.name ?? "No body"}</span>
+                  </button>
+                  {status && <Badge variant={vacant ? "destructive" : "outline"} className={cn("shrink-0 text-xs", r.capacity < 50 && !vacant && "border-warning")}>{status}</Badge>}
+                  <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
         <Table className="stack-table">
           <TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Body</TableHead><TableHead>Holder</TableHead><TableHead>Domain</TableHead><TableHead>Availability</TableHead><TableHead className="w-56">Backup</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>

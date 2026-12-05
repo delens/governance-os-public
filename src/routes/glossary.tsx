@@ -40,8 +40,8 @@ function GlossaryPage() {
       ) : (
         <>
           {!searching && (
-            <nav aria-label="Jump to a letter" className="flex flex-wrap gap-1 text-xs">
-              {letters.map((l) => <a key={l} href={`#letter-${l}`} className="inline-flex h-8 min-w-8 items-center justify-center rounded border px-2 font-medium hover:bg-muted">{l}</a>)}
+            <nav aria-label="Jump to a letter" data-testid="glossary-letters" className="sticky top-12 z-[5] flex gap-1 overflow-x-auto border-b bg-background/95 py-2 text-xs backdrop-blur sm:flex-wrap">
+              {letters.map((l) => <a key={l} href={`#letter-${l}`} className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded border bg-background px-2 font-medium hover:bg-muted">{l}</a>)}
             </nav>
           )}
           <dl className="grid gap-x-6 md:grid-cols-2">
@@ -49,8 +49,8 @@ function GlossaryPage() {
               const letter = g.term[0]!.toUpperCase();
               const first = i === 0 || items[i - 1]!.term[0]!.toUpperCase() !== letter;
               return (
-                <div key={g.id} id={g.id} data-testid="glossary-entry" className="scroll-mt-20 border-b py-2.5">
-                  {first && !searching && <span id={`letter-${letter}`} className="scroll-mt-20" />}
+                <div key={g.id} id={g.id} data-testid="glossary-entry" className="scroll-mt-32 border-b py-2.5">
+                  {first && !searching && <span id={`letter-${letter}`} className="block scroll-mt-32" />}
                   <dt className="text-sm font-semibold">{g.term}</dt>
                   <dd className="mt-0.5 text-sm">{g.short}</dd>
                   {g.more && (
