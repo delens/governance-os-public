@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: day rounds D12 and D13, systems and decision rights show their gaps at a glance (841 tests)
+1. **Systems** (D12): the systems register opens with a summary line, gains a "Data it holds" column, renames the person column to Custodian (it was always the custodian, not the owner) and shows the technology under each system's name.
+2. **Decision rights** (D13): the tab opens with how many decisions are held by how many roles, how many need attention and which role most escalations go to. A new Check column flags each decision whose owner or escalation role is vacant, that escalates to itself, or that has no threshold.
+
 ### 5 December, CET: day rounds D10 and D11, the committee view and Start here pick up controls and deadlines (839 tests)
 1. **Steering report** (D10): the summary goes from four figures to eight: roles with a person, controls working (with findings and overdue or untested), measures on target (with off target) and open issues past their deadline join maturity, mission coverage, critical data owned and open issues.
 2. **Start here** (D11): "Needs attention" also lists controls that are not effective or overdue for a test, and issues past their deadline. Each line links to its page (Missions, Controls, Quality) instead of one "Open Missions" button.
