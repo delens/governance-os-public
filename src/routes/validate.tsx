@@ -172,7 +172,7 @@ function SeverityGroup({ severity, list, ownerOf }: { severity: Severity; list: 
   return (
     <div className="mb-3">
       <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{severity} ({list.length})</div>
-      {visible.map((it) => it.kind === "one" ? <WeaknessRow key={it.w.id} w={it.w} owner={ownerOf(it.w)} /> : <FindingGroup key={it.key} g={it} ownerOf={ownerOf} />)}
+      {visible.map((it) => it.kind === "one" ? <WeaknessRow key={it.w.id} w={it.w} owner={ownerOf(it.w)} compact /> : <FindingGroup key={it.key} g={it} ownerOf={ownerOf} />)}
       {(hidden > 0 || open) && items.length > preview && (
         <Button type="button" variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? "Show fewer" : `Show all ${list.length} ${severity}`}
@@ -199,8 +199,9 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
         <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <div className="text-sm font-medium">{g.title} <Badge variant="secondary" className="ml-1 align-middle font-mono">×{g.items.length}</Badge></div>
           <div className="text-xs text-muted-foreground">{namesLine(g.names)}.</div>
-          <div className="text-xs italic text-muted-foreground">Impact: {first.impact}</div>
-          <div className="text-xs">Fix: {first.fix}</div>
+          <div className="text-xs"><span className="text-muted-foreground">Fix:</span> {first.fix}</div>
+          <details className="text-xs print:hidden"><summary className="w-fit cursor-pointer list-none text-muted-foreground underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">Why it matters</summary><div className="italic text-muted-foreground">Impact: {first.impact}</div></details>
+          <div className="hidden text-xs italic text-muted-foreground print:block">Impact: {first.impact}</div>
         </div>
         <div className="order-2 ml-auto flex gap-1.5 sm:order-none sm:ml-0 print:hidden">
           <Button type="button" size="sm" variant="ghost" className="h-9 text-xs sm:h-7" aria-expanded={shown > 0} data-testid="finding-group-toggle"
@@ -226,7 +227,7 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
       )}
       {shown > 0 && (
         <div className="ml-3 mt-1 border-l pl-3">
-          {g.items.slice(0, shown).map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} />)}
+          {g.items.slice(0, shown).map((w) => <WeaknessRow key={w.id} w={w} owner={ownerOf(w)} compact />)}
           {shown < g.items.length && <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setShown((n) => n + GROUP_PAGE * 5)}>Show {Math.min(GROUP_PAGE * 5, g.items.length - shown)} more</Button>}
         </div>
       )}

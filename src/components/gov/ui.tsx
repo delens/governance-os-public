@@ -88,17 +88,33 @@ export function OverflowMenu({ items, label = "More actions" }: { items: Overflo
   );
 }
 
-export function WeaknessRow({ w, showFix = true, owner }: { w: Weakness; showFix?: boolean; owner?: { param: string; name: string } | undefined }) {
+export function WeaknessRow({ w, showFix = true, owner, compact = false }: { w: Weakness; showFix?: boolean; owner?: { param: string; name: string } | undefined; compact?: boolean }) {
   const applyFix = useGov((s) => s.applyFix);
+  const ownerLink = owner && <Link to="/missions" search={{ owner: owner.param }} hash="owner-focus" className="inline-flex items-center font-medium underline-offset-2 hover:underline" data-testid="finding-owner">Owner: {owner.name} →</Link>;
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b py-3 last:border-0 sm:py-2.5">
+    <div className={cn("flex flex-wrap items-start gap-x-3 gap-y-1.5 border-b last:border-0", compact ? "py-2.5 sm:py-1.5" : "py-3 sm:py-2.5")} data-testid={compact ? "finding-compact" : undefined}>
       <SevBadge s={w.severity} />
       <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
         <div className="text-sm font-medium">{w.title}</div>
-        <div className="text-xs text-muted-foreground">{w.evidence}</div>
-        <div className="text-xs italic text-muted-foreground">Impact: {w.impact}</div>
-        <div className="text-xs">Fix: {w.fix}</div>
-        {owner && <div className="mt-0.5 text-xs print:hidden"><Link to="/missions" search={{ owner: owner.param }} hash="owner-focus" className="inline-flex items-center font-medium underline-offset-2 hover:underline" data-testid="finding-owner">Owner: {owner.name} →</Link></div>}
+        {compact ? (
+          <>
+            <div className="text-xs"><span className="text-muted-foreground">Fix:</span> {w.fix}{owner && <span className="print:hidden"> · {ownerLink}</span>}</div>
+            <details className="text-xs print:hidden" data-testid="finding-why">
+              <summary className="w-fit cursor-pointer list-none text-muted-foreground underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">Why it matters</summary>
+              <div className="mt-0.5 text-muted-foreground">{w.evidence}</div>
+              <div className="italic text-muted-foreground">Impact: {w.impact}</div>
+            </details>
+            {/* A closed <details> does not print, so paper gets its own copy. */}
+            <div className="hidden text-xs text-muted-foreground print:block">{w.evidence} Impact: {w.impact}</div>
+          </>
+        ) : (
+          <>
+            <div className="text-xs text-muted-foreground">{w.evidence}</div>
+            <div className="text-xs italic text-muted-foreground">Impact: {w.impact}</div>
+            <div className="text-xs">Fix: {w.fix}</div>
+            {owner && <div className="mt-0.5 text-xs print:hidden">{ownerLink}</div>}
+          </>
+        )}
       </div>
       {showFix && (
         <div className="order-2 ml-auto flex gap-1.5 sm:order-none sm:ml-0 print:hidden">
@@ -111,8 +127,6 @@ export function WeaknessRow({ w, showFix = true, owner }: { w: Weakness; showFix
     </div>
   );
 }
-
-
 
 /** Text/number input that commits on blur or Enter, so typing doesn't create a model version per keystroke. */
 export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max, step, label }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined; step?: number | string | undefined; label?: string | undefined }) {

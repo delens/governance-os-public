@@ -21,6 +21,8 @@ import { addAiRulesTracking, aiRuleGaps, aiRulesCoverage, applyAiGap, CONDITIONS
 import { roleLabel } from "@/domain/engine/helpers";
 import { AI_ACT_RISKS, AI_ACT_ROLES, AI_PERMISSIONS, AI_PURPOSES, DEPLOYER_DUTIES, SENSITIVITIES, TOOL_DPA, TOOL_TRAINING, type AiPermission, type AiRule, type AiTool, type ToolDpa, type ToolTraining } from "@/domain/types";
 import { cn } from "@/lib/utils";
+import { usePaged, usePhoneWidth } from "@/lib/paging";
+import { ShowMore } from "@/components/gov/paging";
 import { useGov, useModel } from "@/store/model";
 
 export const Route = createFileRoute("/ai-rules")({
@@ -33,6 +35,8 @@ export const Route = createFileRoute("/ai-rules")({
   ] }),
   component: AiRulesPage,
 });
+
+const SEV_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 const PERMISSION_TONE: Record<AiPermission | "none", string> = {
   Allowed: "bg-success text-success-foreground",
@@ -52,6 +56,10 @@ function AiRulesPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const coverage = aiRulesCoverage(m);
+  const phone = usePhoneWidth();
+  // The worst gaps first; the list shows a page at a time.
+  const sortedGaps = useMemo(() => [...gaps].sort((a, b) => (SEV_ORDER[a.severity] ?? 3) - (SEV_ORDER[b.severity] ?? 3)), [gaps]);
+  const gapsPaged = usePaged(sortedGaps, "", 5);
   const hasKpi = m.kpis.some((k) => k.metric === "ai_rules_covered");
   const hasControl = m.controls.some((c) => c.id === "c-ai-rules");
   const tracked = hasKpi && hasControl;
@@ -92,8 +100,6 @@ function AiRulesPage() {
 
       <AiActPrimer />
 
-      <ToolsManager />
-
       {rules.length === 0 ? (
         <EmptyState title="No AI data rules yet" body="Start with the places where people already want to use AI, such as shared mailboxes, customer records or contracts. For each one, say who owns it and what AI tools may do with it."
           action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={openNew}><Plus className="h-4 w-4" />Add the first source</Button><Button variant="outline" onClick={() => setImportOpen(true)}><ListPlus className="h-4 w-4" />Import a list</Button></div>} />
@@ -109,9 +115,26 @@ function AiRulesPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle>What AI may use</CardTitle>
-              <p className="text-xs text-muted-foreground">One row per source. Click a dot to change the decision. Yellow means nobody has decided yet.</p>
+              <p className="text-xs text-muted-foreground">{phone ? "One line per source. Pick the decision; open the name for owner, tools and conditions." : "One row per source. Click a dot to change the decision. Yellow means nobody has decided yet."}</p>
             </CardHeader>
             <CardContent className="min-w-0">
+              {phone ? (
+                <ul className="divide-y rounded-md border" data-testid="ai-rules-phone-list" aria-label="AI data rules">
+                  {rules.map((r) => (
+                    <li key={r.id} className="space-y-1.5 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <button type="button" className="text-left text-sm font-medium underline underline-offset-2" onClick={() => openEdit(r.id)}>{r.source}</button>
+                        <Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="shrink-0 text-[11px]">{r.sensitivity}</Badge>
+                      </div>
+                      <div className="text-xs text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
+                      <Select value={r.permission ?? "none"} onValueChange={(v) => setPermission(r.id, v === "none" ? null : (v as AiPermission))}>
+                        <SelectTrigger className={cn("h-9 text-xs", r.permission === null && "border-warning")} aria-label={`Decision for ${r.source}`}><SelectValue /></SelectTrigger>
+                        <SelectContent>{AI_PERMISSIONS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}<SelectItem value="none">No decision yet</SelectItem></SelectContent>
+                      </Select>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
               <Table className="min-w-[960px]" aria-label="AI data rules matrix">
                 <TableHeader><TableRow>
                   <TableHead className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">Source</TableHead><TableHead>Sensitivity</TableHead>
@@ -151,17 +174,18 @@ function AiRulesPage() {
                   ))}
                 </TableBody>
               </Table>
+              )}
               <p className="mt-3 text-xs text-muted-foreground">These rules record your decisions. Governance OS does not block or monitor any AI tool.</p>
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader className="pb-2"><CardTitle>Gaps to close ({gaps.length})</CardTitle></CardHeader>
+          <div>
+            <Card>
+              <CardHeader className="pb-2"><CardTitle>Gaps to close ({gaps.length})</CardTitle>{gaps.length > 0 && <p className="text-xs text-muted-foreground">Worst first: {gaps.filter((g) => g.severity === "high").length} high, {gaps.filter((g) => g.severity !== "high").length} other.</p>}</CardHeader>
               <CardContent className="space-y-2">
                 {gaps.length === 0 && <p className="text-sm text-muted-foreground">No gaps. Every source has an owner, a decision and a recent review.</p>}
-                {gaps.map((g) => (
-                  <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2.5 text-sm">
+                {gapsPaged.shown.map((g) => (
+                  <div key={g.id} data-testid="ai-gap" className="flex flex-wrap items-center gap-2 rounded-md border p-2.5 text-sm">
                     <SevBadge s={g.severity} />
                     <div className="min-w-[12rem] flex-1">
                       <div className="font-medium">{g.source}: <span className="font-normal">{g.title}</span></div>
@@ -170,12 +194,9 @@ function AiRulesPage() {
                     <Button size="sm" variant="outline" onClick={() => fix(g)}>{g.fixLabel}</Button>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2"><CardTitle>Track it</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm text-muted-foreground">
-                <p>Add a measure for how many sources are in good shape, plus a quarterly control to review them.</p>
+                <ShowMore paged={gapsPaged} noun="gaps" />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3 text-sm text-muted-foreground" data-testid="ai-track-it">
+                <p><span className="font-medium text-foreground">Track it:</span> a measure for how many sources are in good shape, plus a quarterly control to review them.</p>
                 {tracked
                   ? <Button asChild size="sm" variant="outline"><Link to="/configure" search={{ tab: "kpis" }}>See the measure</Link></Button>
                   : <Button size="sm" variant="outline" onClick={() => {
@@ -187,11 +208,14 @@ function AiRulesPage() {
                       : "Add a role first so a review control can be assigned.";
                     toast.success(added.kpi || added.control ? "Added to Controls & KPIs" : "Nothing added", { description: desc });
                   }}>{hasKpi ? "Add the review control" : "Add the measure"}</Button>}
+                </div>
               </CardContent>
             </Card>
           </div>
         </>
       )}
+
+      <ToolsManager />
 
       <Dialog open={importOpen} onOpenChange={(o) => { setImportOpen(o); if (!o) setImportText(""); }}>
         <DialogContent>
@@ -227,7 +251,9 @@ function ToolsManager() {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [name, setName] = useState("");
+  const [editing, setEditing] = useState(false);
   const tools = m.aiTools ?? [];
+  const toCheck = tools.filter((t) => t.dpa !== "signed" || t.training !== "no").length;
   const used = new Set((m.aiRules ?? []).flatMap((r) => r.toolIds ?? []));
   const add = () => {
     const n = name.trim();
@@ -238,11 +264,27 @@ function ToolsManager() {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle>Approved AI tools</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Approved AI tools ({tools.length}){toCheck > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{toCheck} with terms to check</span>}</CardTitle>
+          {tools.length > 0 && <Button type="button" size="sm" variant="outline" data-testid="ai-tools-edit" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>{editing ? "Done" : <><Pencil className="h-3.5 w-3.5" />Edit tools and vendor terms</>}</Button>}
+        </div>
         <p className="text-xs text-muted-foreground">A managed list. Rules can only name tools from this list — not free text. Record the vendor terms: personal or confidential data should only go to tools with a signed data processing agreement and no training on your inputs.</p>
       </CardHeader>
       <CardContent className="space-y-3">
-        {tools.length === 0 ? <p className="text-sm text-muted-foreground">No tools yet. Add the tools your company has actually approved.</p> : (
+        {tools.length > 0 && !editing && (
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-testid="ai-tools-read">
+            {tools.map((t) => {
+              const risky = t.dpa !== "signed" || t.training !== "no";
+              return (
+                <li key={t.id} className={cn("rounded-md border p-2.5 text-xs", risky && "border-warning")}>
+                  <div className="text-sm font-medium">{t.name}{risky && <span className="ml-1.5 text-xs font-normal text-muted-foreground">· terms to check</span>}</div>
+                  <div className="mt-0.5 text-muted-foreground">Agreement: {TOOL_DPA.find((o) => o.id === (t.dpa ?? "unknown"))?.label ?? "Not known"} · Trains on inputs: {TOOL_TRAINING.find((o) => o.id === (t.training ?? "unknown"))?.label ?? "Not checked"}{t.retention ? ` · Keeps prompts: ${t.retention}` : ""}</div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {tools.length === 0 ? <p className="text-sm text-muted-foreground">No tools yet. Add the tools your company has actually approved.</p> : !editing ? null : (
           <ul className="divide-y rounded-md border">
             {tools.map((t) => {
               const setTool = (patch: Partial<AiTool>) => edit((x) => { const y = (x.aiTools ?? []).find((z) => z.id === t.id); if (y) Object.assign(y, patch); });
@@ -274,11 +316,11 @@ function ToolsManager() {
             })}
           </ul>
         )}
-        <div className="flex max-w-md gap-2">
+        {(editing || tools.length === 0) && <><div className="flex max-w-md gap-2">
           <Input aria-label="New approved tool" maxLength={TOOL_NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tool name" className="h-9" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
           <Button type="button" variant="outline" onClick={add} disabled={!name.trim()}>Add tool</Button>
         </div>
-        <FieldHelp>A tool still used by a rule cannot be removed until you unlink it.</FieldHelp>
+        <FieldHelp>A tool still used by a rule cannot be removed until you unlink it.</FieldHelp></>}
       </CardContent>
     </Card>
   );
