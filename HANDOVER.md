@@ -120,6 +120,26 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET: review-b rounds R9 to R14, tables for working users and three new client-side features (881 tests)
+1. **Tables and quick edit** (R9, R10):
+   - Measures and business rules can switch between cards and a table (remembered per browser, phones always get cards).
+   - The measures table shows target, previous value, change and mission. Targets and manual values can be edited in place.
+   - The rules table shows dimension, target, acceptable and minimum, pass rate, technical rules, monthly cost and linked data. All of these can be edited in place.
+   - The systems table gains NIS2 scope and tested recovery columns, which can also be edited in place.
+2. **Small gaps** (R11):
+   - Folded RACI cards name who is consulted and who is told.
+   - A new own model with no answers shows its starting numbers (roles named, critical data, systems, quality rules), each linking to where to add more.
+3. **Policy exceptions register** (R12):
+   - Fields: requester, reason, request and end dates, residual risk, approver, status. Each exception is linked to the Policy exception process.
+   - Checks: past its end date, waiting for a decision, approved without an approver, self-approved, no end date, longer than a year.
+   - Halvard has three entries: one inside its dates, one past its end date, one waiting.
+   - CSV import and export use the same columns.
+   - These checks show in the register and are not part of the health score, so health stays 38 / 50 / 7.
+4. **One Excel file** (R13): every list and register in one .xlsx file, a sheet each plus a contents sheet. It is available from Registers and Export, written in the browser with no new dependency.
+5. **History per asset** (R14):
+   - Each period close now records the quality of every critical data element.
+   - A data element in the lineage view, and a report in its register, show findings, open issues and quality at each close and now.
+
 ### 5 December, CET: review-b rounds R4 to R8, fixes and a board-ready committee pack (861 tests)
 1. **Fixes** (R4 to R6):
    - Page descriptions no longer name the demo company.
