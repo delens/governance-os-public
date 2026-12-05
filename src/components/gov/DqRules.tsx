@@ -31,7 +31,7 @@ const worst = (xs: BandStatus[]): BandStatus => (xs.includes("red") ? "red" : xs
 export function BandPill({ passRate, bands }: { passRate: number; bands: DQBands }) {
   const s = bandStatus(passRate, bands);
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+    <span className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs font-medium",
       s === "green" ? "border-success/40 bg-success/10 text-success" : s === "amber" ? "border-warning/50 bg-warning/15 text-warning-foreground" : "border-destructive/40 bg-destructive/10 text-destructive")}>
       <RagDot rag={s} />{bandLabel(passRate, bands)}
     </span>
@@ -94,7 +94,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
               {(["green", "amber", "red"] as const).map((k) => (
                 <div key={k} className={cn("rounded border p-2", k === "green" ? "border-success/40" : k === "amber" ? "border-warning/50" : "border-destructive/40")}>
                   <div className="font-mono text-lg font-semibold">{sum[k]}</div>
-                  <div className="text-[10px] text-muted-foreground">{BAND_LABEL[k]}</div>
+                  <div className="text-xs text-muted-foreground">{BAND_LABEL[k]}</div>
                 </div>
               ))}
             </div>
@@ -200,7 +200,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                         ) : (
                           <div className="flex flex-wrap items-center gap-2">
                             <CommitInput type="number" step="0.1" label={`Measured pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} />
-                            <span className="text-[11px] text-warning-foreground">Typed in, not measured: no technical rule runs it yet.</span>
+                            <span className="text-xs text-warning-foreground">Typed in, not measured: no technical rule runs it yet.</span>
                           </div>
                         )}
                       </Field>
@@ -233,7 +233,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                         </div>
                       </Field>
                       <Field label="Cost of bad data" className="sm:col-span-2"><CostField label={r.name} value={r} onChange={(p) => upd(r.id, (t) => applyCost(t, p))} /></Field>
-                      <div className="font-mono text-[10px] text-muted-foreground sm:col-span-2">{r.id}</div>
+                      <div className="font-mono text-xs text-muted-foreground sm:col-span-2">{r.id}</div>
                     </ReadFirstCard>
                   );
                 })}
@@ -273,7 +273,7 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                         <SelectTrigger className={cn("h-8 w-full text-xs", !parent && "border-warning")} aria-label={`Business rule implemented by ${r.name}`}><SelectValue placeholder="Pick a business rule" /></SelectTrigger>
                         <SelectContent>{biz.map((x) => <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>)}</SelectContent>
                       </Select>
-                      {parent && <div className="mt-1 text-[10px] text-muted-foreground">{parent.dimension} · levels {parent.target} / {parent.acceptable} / {parent.threshold}%</div>}
+                      {parent && <div className="mt-1 text-xs text-muted-foreground">{parent.dimension} · levels {parent.target} / {parent.acceptable} / {parent.threshold}%</div>}
                     </Field>
                     <Field label="System where it runs">
                       <Select value={r.systemId ?? ""} onValueChange={(v) => upd(r.id, (t) => { t.systemId = v; })}>
@@ -282,10 +282,10 @@ export function DqRulesTab({ q: qUrl }: { q?: string | undefined }) {
                       </Select>
                     </Field>
                     <Field label="Technical owner"><RoleSelect m={m} value={r.technicalOwnerRoleId ?? null} allowNone label={`Technical owner of ${r.name}`} onChange={(v) => upd(r.id, (t) => { t.technicalOwnerRoleId = v ?? null; })} /></Field>
-                    <Field label="Field checked" className="sm:col-span-2"><CommitInput label={`Field checked by ${r.name}`} className="font-mono text-[11px]" placeholder="table.field" value={r.field ?? ""} onCommit={(v) => upd(r.id, (t) => { t.field = v; })} /></Field>
-                    <Field label="Expression" className="sm:col-span-2"><CommitInput label={`Expression of ${r.name}`} className={cn("font-mono text-[11px]", !r.expression?.trim() && "border-warning")} placeholder="e.g. field IS NOT NULL" value={r.expression ?? ""} onCommit={(v) => upd(r.id, (t) => { t.expression = v; })} /></Field>
+                    <Field label="Field checked" className="sm:col-span-2"><CommitInput label={`Field checked by ${r.name}`} className="font-mono text-xs" placeholder="table.field" value={r.field ?? ""} onCommit={(v) => upd(r.id, (t) => { t.field = v; })} /></Field>
+                    <Field label="Expression" className="sm:col-span-2"><CommitInput label={`Expression of ${r.name}`} className={cn("font-mono text-xs", !r.expression?.trim() && "border-warning")} placeholder="e.g. field IS NOT NULL" value={r.expression ?? ""} onCommit={(v) => upd(r.id, (t) => { t.expression = v; })} /></Field>
                     <Field label="Pass %"><CommitInput type="number" step="0.1" label={`Pass % of ${r.name}`} className={cn("w-20", st === "red" && "border-destructive text-destructive")} min={0} max={100} value={r.passRate} onCommit={(v) => upd(r.id, (t) => { t.passRate = clampPct(v); })} /></Field>
-                    <div className="font-mono text-[10px] text-muted-foreground sm:col-span-2">{r.id}</div>
+                    <div className="font-mono text-xs text-muted-foreground sm:col-span-2">{r.id}</div>
                   </ReadFirstCard>
                 );
               })}

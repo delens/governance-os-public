@@ -206,7 +206,7 @@ function DqIssues() {
                         <Card key={i.id} className="cursor-pointer hover:shadow-md" onClick={() => setOpen(i.id)}>
                           <CardContent className="space-y-1.5 p-2.5">
                             <div className="flex items-center justify-between gap-1"><span className="whitespace-nowrap font-mono text-xs text-muted-foreground">{i.id}</span><SevBadge s={i.severity} /></div>
-                            <div className="text-xs font-medium leading-snug">{i.title}</div>
+                            <button type="button" className="block text-left text-xs font-medium leading-snug hover:underline focus-visible:underline focus-visible:outline-none" onClick={(e) => { e.stopPropagation(); setOpen(i.id); }}>{i.title}</button>
                             <div className="text-xs text-muted-foreground">{cde(i.cdeId)?.name} · {i.report}</div>
                             <div className="flex items-center justify-between">
                               <span className={cn("whitespace-nowrap text-xs", TONE[st.tone])}>{st.label}</span>

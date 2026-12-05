@@ -94,11 +94,11 @@ function IdChips({ ids, options, onChange, addLabel, label }: { ids: string[]; o
     <div className="space-y-1">
       <div className="flex flex-wrap gap-1">
         {ids.map((id) => (
-          <Badge key={id} variant="outline" className="gap-1 pr-1 text-[11px] font-normal">{name(id)}
+          <Badge key={id} variant="outline" className="gap-1 pr-1 text-xs font-normal">{name(id)}
             <button type="button" className="rounded p-0.5 hover:bg-muted" aria-label={`Remove ${name(id)} from ${label}`} onClick={() => onChange(ids.filter((x) => x !== id))}><X className="h-3 w-3" /></button>
           </Badge>
         ))}
-        {!ids.length && <span className="text-[11px] text-muted-foreground">None yet</span>}
+        {!ids.length && <span className="text-xs text-muted-foreground">None yet</span>}
       </div>
       {rest.length > 0 && (
         <Select value="" onValueChange={(v) => onChange([...ids, v])}>
@@ -151,7 +151,7 @@ function MasterTab() {
         const over = duplicatesOverTolerance(e);
         const attr = attributeSummary(e);
         return (
-          <ReadFirstCard key={e.id} testId="master-row" title={e.name} badge={<Badge variant={over ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{e.duplicatePct}% duplicates · tolerance {e.duplicateTolerancePct}%</Badge>}
+          <ReadFirstCard key={e.id} testId="master-row" title={e.name} badge={<Badge variant={over ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{e.duplicatePct}% duplicates · tolerance {e.duplicateTolerancePct}%</Badge>}
             menu={<OverflowMenu label={`Actions for ${e.name}`} items={[{ label: "Delete master entity", destructive: true, onClick: () => remove(e.id) }]} />}
             facts={[["System of record", sysName(e.systemOfRecordId), !e.systemOfRecordId], ["Domain", e.domain], ["Owner", roleName(e.ownerRoleId), !e.ownerRoleId], ["Steward", roleName(e.stewardRoleId), !e.stewardRoleId], ["Golden records", e.records.toLocaleString("en-GB")], ["Match rule", e.matchRule.trim() || "Not written", !e.matchRule.trim()],
               ["Key attributes", attr.total ? (attr.settled === attr.total ? `${attr.total}, each with a survivorship rule` : `${attr.total}, ${attr.total - attr.settled} without a winning system`) : "None listed", !attr.total || attr.settled < attr.total],
@@ -214,7 +214,7 @@ function ReferenceTab() {
       {f.paged.shown.map((c: CodeList) => {
         const late = codeListOverdue(c);
         return (
-          <ReadFirstCard key={c.id} testId="code-list-row" title={c.name} badge={<Badge variant={late ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>}
+          <ReadFirstCard key={c.id} testId="code-list-row" title={c.name} badge={<Badge variant={late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />}
             facts={[["Standard", c.standard || "Internal"], ["Owner", roleName(c.ownerRoleId), !c.ownerRoleId], ["Maintained in", sysName(c.systemId), !c.systemId], ["Values", c.values.toLocaleString("en-GB")], ["Next review", c.reviewDue.slice(0, 10) || "Not set", late], ["Change process", c.changeProcess.trim() || "Not written", !c.changeProcess.trim()]]}
             gaps={[!c.ownerRoleId && "owner", !c.changeProcess.trim() && "change process", late && "review"]} description="Code list. Each field saves when you leave it.">
@@ -436,7 +436,7 @@ function RetentionTab() {
       {f.paged.shown.map((r: RetentionRule) => {
         const late = disposalOverdue(r);
         return (
-          <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-[11px]">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>}
+          <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], ["Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
             gaps={[!r.ownerRoleId && "owner", !r.basis.trim() && "why this period", !r.trigger.trim() && "what starts the clock", late && !r.legalHold && "disposal evidence"]} description="Retention rule. Each field saves when you leave it.">
@@ -503,7 +503,7 @@ function ReportsTab() {
         const expired = recertificationOverdue(r);
         const exposed = HIGH_STAKES.includes(r.audience) && r.status !== "certified";
         return (
-          <ReadFirstCard key={r.id} testId="report-row" title={r.name} badge={<><Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-[11px]">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>{failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-[11px]">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}</>}
+          <ReadFirstCard key={r.id} testId="report-row" title={r.name} badge={<><Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-xs">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>{failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-xs">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}</>}
             menu={<OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Audience", AUDIENCES.find((a) => a.id === r.audience)?.label ?? r.audience], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Built in", sysName(r.systemId), !r.systemId], ["Recertify by", r.recertifyDue.slice(0, 10) || "Not set", expired], ["Critical data", r.cdeIds.length ? `${r.cdeIds.length} linked: ${r.cdeIds.slice(0, 3).map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}${r.cdeIds.length > 3 ? ` and ${r.cdeIds.length - 3} more` : ""}` : "None linked", !r.cdeIds.length]]}
             gaps={[!r.ownerRoleId && "owner", !r.cdeIds.length && "critical data it uses", exposed && "certification"]} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
@@ -655,7 +655,7 @@ function DocumentsTab() {
         const late = documentReviewOverdue(d);
         const selfApproved = !!d.ownerRoleId && d.ownerRoleId === d.approverRoleId;
         return (
-          <ReadFirstCard key={d.id} testId="document-row" title={d.title} badge={<Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-[11px]">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>}
+          <ReadFirstCard key={d.id} testId="document-row" title={d.title} badge={<Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />}
             facts={[["Type", d.kind.charAt(0).toUpperCase() + d.kind.slice(1)], ["Owner", roleName(d.ownerRoleId), !d.ownerRoleId], ["Approver", roleName(d.approverRoleId), !d.approverRoleId || selfApproved], ["Approved on", d.approvedOn.slice(0, 10) || "Not yet"], ["Next review", d.reviewDue.slice(0, 10) || "Not set", late], ["Where it lives", d.location.trim() || "Not recorded", !d.location.trim()]]}
             gaps={[!d.ownerRoleId && "owner", (!d.approverRoleId || selfApproved) && "a different approver", !d.location.trim() && "where it lives", late && "review"]} description="Document. Each field saves when you leave it.">
@@ -683,7 +683,7 @@ function DocumentsTab() {
               <Field label="Next review"><CommitInput label={`Next review of ${d.title}`} placeholder="YYYY-MM-DD" className={cn(late && "border-destructive")} value={d.reviewDue.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.reviewDue = v; })} /></Field>
               <Field label="Owner"><RoleSelect m={m} value={d.ownerRoleId} allowNone label={`Owner of ${d.title}`} onChange={(v) => upd(d.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
               <Field label="Approver"><RoleSelect m={m} value={d.approverRoleId} allowNone label={`Approver of ${d.title}`} onChange={(v) => upd(d.id, (t) => { t.approverRoleId = v ?? null; })} />
-                {selfApproved && <p className="mt-1 text-[11px] text-warning-foreground">Owner and approver are the same role: pick a second pair of eyes.</p>}
+                {selfApproved && <p className="mt-1 text-xs text-warning-foreground">Owner and approver are the same role: pick a second pair of eyes.</p>}
               </Field>
               <Field label="Approved on"><CommitInput label={`Approval date of ${d.title}`} placeholder="YYYY-MM-DD" value={d.approvedOn.slice(0, 10)} onCommit={(v) => upd(d.id, (t) => { t.approvedOn = v; })} /></Field>
               <Field label="Where it lives"><CommitInput label={`Location of ${d.title}`} placeholder="Address or path" value={d.location} onCommit={(v) => upd(d.id, (t) => { t.location = v; })} /></Field>
@@ -744,8 +744,8 @@ function ChangeLogTab() {
           <ul className="divide-y rounded-md border text-sm">
             {es.map((e) => (
               <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5">
-                <span className="w-12 shrink-0 font-mono text-[11px] text-muted-foreground">{new Date(e.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
-                <Badge variant={e.kind === "approval" ? "secondary" : "outline"} className="text-[10px]">{KIND_LABEL[e.kind]}</Badge>
+                <span className="w-12 shrink-0 font-mono text-xs text-muted-foreground">{new Date(e.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                <Badge variant={e.kind === "approval" ? "secondary" : "outline"} className="text-xs">{KIND_LABEL[e.kind]}</Badge>
                 <span className="text-muted-foreground">{e.area}:</span>
                 <span className="font-medium">{e.label}</span>
                 <span className="text-muted-foreground">{e.action}</span>
@@ -808,7 +808,7 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
           <SelectContent>
             {groups.map((g) => (
               <SelectGroup key={g.label}>
-                <SelectLabel className="text-[11px] uppercase tracking-wide text-muted-foreground">{g.label}</SelectLabel>
+                <SelectLabel className="text-xs uppercase tracking-wide text-muted-foreground">{g.label}</SelectLabel>
                 {g.tabs.map((t) => <SelectItem key={t.id} value={t.id}>{label(t)}</SelectItem>)}
               </SelectGroup>
             ))}
@@ -818,7 +818,7 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
       <TabsList className="hidden h-auto flex-wrap items-stretch justify-start gap-y-1 sm:flex" data-testid="register-groups">
         {groups.map((g, i) => (
           <div key={g.label} role="presentation" className={cn("flex items-center gap-0.5", i > 0 && "border-l border-border pl-2 ml-1")}>
-            <span className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
+            <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
             {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{label(t)}</TabsTrigger>)}
           </div>
         ))}

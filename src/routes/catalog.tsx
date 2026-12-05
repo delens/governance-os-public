@@ -116,7 +116,7 @@ function Glossary() {
         <DownloadCsvButton fileName={csvFileName(m, "glossary")} csv={exportTermsCsv(m)} disabled={m.terms.length === 0} testId="export-glossary" />
         <Button size="sm" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New term</Button>
       </div>
-      <details className="text-xs text-muted-foreground"><summary className="w-fit cursor-pointer rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">How a term gets approved</summary><div className="mt-1.5 flex flex-wrap items-center gap-1">{TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · Approval needs an owner, a steward and a definition. Click a term for its details.</div></details>
+      <details className="text-xs text-muted-foreground"><summary className="w-fit cursor-pointer rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">How a term gets approved</summary><div className="mt-1.5 flex flex-wrap items-center gap-1">{TERM_STATUSES.map((s, i) => <span key={s} className="flex items-center gap-1"><Badge variant="outline" className={cn("text-xs", STATUS_TONE[s])}>{s}</Badge>{i < 3 && <ArrowRight className="h-3 w-3" />}</span>)} · Approval needs an owner, a steward and a definition. Click a term for its details.</div></details>
       {m.terms.length === 0 ? (
         <EmptyState title="No glossary terms yet" body="Write down what your key business words mean, such as active customer or net sales, so everyone uses the same definition."
           action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add your first term</Button>} hint="Start with the words people argue about most." />
@@ -125,7 +125,7 @@ function Glossary() {
           <TableBody>{paged.shown.map((t) => (
             <TableRow key={t.id} className="cursor-pointer" onClick={() => setOpen(t.id)}>
               <TableCell data-sc="title"><button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen(t.id)}>{t.name}</button><div className="line-clamp-1 max-w-md text-xs text-muted-foreground">{t.definition}</div></TableCell>
-              <TableCell data-label="Status"><Badge variant="outline" className={cn("text-[10px]", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-[10px] font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
+              <TableCell data-label="Status"><Badge variant="outline" className={cn("text-xs", STATUS_TONE[t.status])}>{t.status}</Badge>{termOverdue(t) && <span className="ml-1.5 text-xs font-semibold text-warning-foreground">Review overdue</span>}</TableCell>
               <TableCell data-label="Owner" className={cn("text-xs", !t.ownerRoleId && "text-destructive")}>{role(t.ownerRoleId) ?? "No owner"}</TableCell>
             </TableRow>
           ))}</TableBody></Table>
@@ -378,7 +378,7 @@ function Systems() {
             <TableCell><CommitInput className="w-44 font-medium" value={s.name} onCommit={(v) => upd(s.id, (t) => { t.name = v.trim() || t.name; })} /></TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>
-            <TableCell>{flags.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-[10px] text-warning-foreground" title={flags.join("; ")}>{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}</TableCell>
+            <TableCell>{flags.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" className="border-warning/40 bg-warning/15 text-xs text-warning-foreground" title={flags.join("; ")}>{flags[0]}{flags.length > 1 && ` +${flags.length - 1}`}</Badge>}</TableCell>
             <TableCell className="whitespace-nowrap text-right">
               <Button size="sm" variant="ghost" className="h-7 text-xs print:hidden" aria-expanded={isOpen} aria-controls={`sys-${s.id}`} onClick={() => setOpenRow(isOpen ? null : s.id)}><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", isOpen && "rotate-180")} />Details</Button>
               <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}><Trash2 className="h-3.5 w-3.5" /></Button>

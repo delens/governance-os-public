@@ -99,7 +99,7 @@ export function OwnerPicker({
           )}
         >
           <span className="min-w-0 truncate">{selected ? roleTriggerLabel(selected) : allowNone ? "— none —" : "Choose a role"}</span>
-          <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">▾</span>
+          <span className="ml-2 shrink-0 text-xs text-muted-foreground">▾</span>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-2" align="start">
@@ -115,7 +115,7 @@ export function OwnerPicker({
               )}
               {groups.map((g) => (
                 <div key={g.id} className="mt-1">
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</div>
+                  <div className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</div>
                   {g.roles.map((r) => {
                     const on = r.id === value;
                     return (
@@ -124,7 +124,7 @@ export function OwnerPicker({
                           <span className="w-4 shrink-0">{on ? <Check className="h-3.5 w-3.5" /> : null}</span>
                           <span className="min-w-0 truncate">
                             <span className="font-medium">{r.name}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">
+                            <span className="block truncate text-xs text-muted-foreground">
                               {r.holder ? r.holder : r.template ? "Assign a person" : "Vacant"}
                             </span>
                           </span>
@@ -148,15 +148,15 @@ export function OwnerPicker({
         {mode === "add" && (
           <div className="space-y-2">
             <p className="text-xs font-medium">Add a role</p>
-            <div className="space-y-1"><Label className="text-[11px]">Role name</Label><Input value={newName} maxLength={ROLE_NAME_MAX} onChange={(e) => setNewName(e.target.value)} className="h-8 text-xs" placeholder="For example, Data Owner — Marketing" /></div>
+            <div className="space-y-1"><Label className="text-xs">Role name</Label><Input value={newName} maxLength={ROLE_NAME_MAX} onChange={(e) => setNewName(e.target.value)} className="h-8 text-xs" placeholder="For example, Data Owner — Marketing" /></div>
             <div className="space-y-1">
-              <Label className="text-[11px]">Sits in</Label>
+              <Label className="text-xs">Sits in</Label>
               <Select value={newBody || "__none"} onValueChange={(v) => setNewBody(v === "__none" ? "" : v)}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Choose a body" /></SelectTrigger>
                 <SelectContent>{m.bodies.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1"><Label className="text-[11px]">Person (optional)</Label><Input value={newPerson} maxLength={PERSON_NAME_MAX} onChange={(e) => setNewPerson(e.target.value)} className="h-8 text-xs" placeholder="Leave blank to assign later" /></div>
+            <div className="space-y-1"><Label className="text-xs">Person (optional)</Label><Input value={newPerson} maxLength={PERSON_NAME_MAX} onChange={(e) => setNewPerson(e.target.value)} className="h-8 text-xs" placeholder="Leave blank to assign later" /></div>
             <div className="flex justify-end gap-1 pt-1">
               <Button type="button" variant="ghost" size="sm" onClick={() => setMode("list")}>Back</Button>
               <Button type="button" size="sm" disabled={!newName.trim()} onClick={saveRole}>Add role</Button>

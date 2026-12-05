@@ -10,10 +10,10 @@ export function CostField({ value, label, onChange, className }: { value: CostVa
   const cur = useModel().currency ?? "EUR";
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      <span className="text-[11px] text-muted-foreground" aria-hidden>{currencySign(cur)}</span>
-      <CommitInput type="number" min={0} step={100} placeholder="cost / month" label={`Estimated monthly cost of ${label}, in ${cur}`} className="h-7 w-28 text-[11px]" value={value.costPerMonth ?? ""} onCommit={(v) => onChange({ amount: v })} />
+      <span className="text-xs text-muted-foreground" aria-hidden>{currencySign(cur)}</span>
+      <CommitInput type="number" min={0} step={100} placeholder="cost / month" label={`Estimated monthly cost of ${label}, in ${cur}`} className="h-7 w-28 text-xs" value={value.costPerMonth ?? ""} onCommit={(v) => onChange({ amount: v })} />
       <Select value={value.costDriver ?? ""} onValueChange={(v) => onChange({ driver: v as CostDriver })}>
-        <SelectTrigger className="h-7 w-32 text-[11px]" aria-label={`What drives the cost of ${label}`}><SelectValue placeholder="driver" /></SelectTrigger>
+        <SelectTrigger className="h-7 w-32 text-xs" aria-label={`What drives the cost of ${label}`}><SelectValue placeholder="driver" /></SelectTrigger>
         <SelectContent>{COST_DRIVERS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
       </Select>
     </div>

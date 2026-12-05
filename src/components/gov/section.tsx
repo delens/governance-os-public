@@ -28,5 +28,5 @@ const STATUS_TONE: Record<string, string> = {
 
 /** Status as a coloured pill. Hidden on screen next to a status picker; shown when printed. */
 export function StatusBadge({ s, printOnly = true }: { s: string; printOnly?: boolean }) {
-  return <Badge variant="outline" className={cn("text-[10px]", printOnly && "hidden print:inline-flex", STATUS_TONE[s] ?? "bg-muted text-muted-foreground")}>{s}</Badge>;
+  return <Badge variant="outline" className={cn("text-xs", printOnly && "hidden print:inline-flex", STATUS_TONE[s] ?? "bg-muted text-muted-foreground")}>{s}</Badge>;
 }

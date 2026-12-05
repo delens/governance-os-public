@@ -172,7 +172,7 @@ function Overview() {
                 <div key={r.id} className="flex items-center gap-2 text-sm">
                   <Badge variant="outline" className="font-mono">{sc?.code}</Badge>
                   <span className="min-w-0 flex-1 truncate">{sc?.title}</span>
-                  <Badge variant={outcomeVariant(r.result)} className="text-[10px]">{outcomeLabel(r.result)}</Badge>
+                  <Badge variant={outcomeVariant(r.result)} className="text-xs">{outcomeLabel(r.result)}</Badge>
                   <span className="w-8 text-right font-mono text-xs">{r.result.score}</span>
                 </div>
               );

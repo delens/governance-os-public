@@ -148,7 +148,7 @@ function Validate() {
                 {r ? <span className={cn("font-mono text-xs font-semibold", r.result.score >= 70 ? "text-success" : r.result.score >= 45 ? "text-warning-foreground" : "text-destructive")}>{r.result.score}{r.modelVersion !== m.version && <span className="ml-1 font-normal text-muted-foreground">(v{r.modelVersion})</span>}</span> : <span className="text-xs text-muted-foreground">not run</span>}
               </div>
             ))}
-            <p className="pt-1 text-[11px] text-muted-foreground">Scores marked with an older model version are stale — run the stress-test again after applying fixes.</p>
+            <p className="pt-1 text-xs text-muted-foreground">Scores marked with an older model version are stale — run the stress-test again after applying fixes.</p>
           </CardContent>
         </Card>
         </PhoneCollapse>

@@ -304,7 +304,7 @@ export function StartHereBottom({ fresh = false }: { fresh?: boolean } = {}) {
                 <Link to={s.to} className={cn("flex flex-1 items-start gap-2.5 rounded-md border p-3 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", s.id === next?.id && "border-primary/50 bg-primary/5")}>
                   {s.done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1 text-sm font-medium">{idx + 1}. {s.title}{!allowed(s.to) && <span className="ml-1 flex items-center gap-0.5 rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground"><Lock className="h-2.5 w-2.5" />Pro</span>}</span>
+                    <span className="flex items-center gap-1 text-sm font-medium">{idx + 1}. {s.title}{!allowed(s.to) && <span className="ml-1 flex items-center gap-0.5 rounded bg-muted px-1 text-xs font-medium text-muted-foreground"><Lock className="h-2.5 w-2.5" />Pro</span>}</span>
                     <span className="block text-xs text-muted-foreground">{s.status}</span>
                   </span>
                 </Link>

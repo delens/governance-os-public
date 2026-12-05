@@ -30,7 +30,7 @@ function HopArrow({ h }: { h: TraceHop }) {
   const tone = h.manualUncontrolled ? "text-destructive" : h.flow.controlled ? "text-success" : "text-warning-foreground";
   const label = h.manualUncontrolled ? "manual, unchecked" : `${h.flow.mode.toLowerCase()}${h.flow.controlled ? ", reconciled" : ", not reconciled"}`;
   return (
-    <span className={cn("flex flex-col items-center px-1 text-[10px] leading-tight", tone)} title={`Flow ${h.flow.id}: ${label}`}>
+    <span className={cn("flex flex-col items-center px-1 text-xs leading-tight", tone)} title={`Flow ${h.flow.id}: ${label}`}>
       <ArrowRight className="h-4 w-4" aria-hidden />
       <span>{label}</span>
     </span>
@@ -41,7 +41,7 @@ function SystemChip({ name, layer, broken }: { name: string; layer?: string | un
   return (
     <span className={cn("rounded-md border bg-card px-2 py-1 text-xs", broken && "border-destructive text-destructive")}>
       <span className="font-medium">{name}</span>
-      {layer && <span className="block text-[10px] text-muted-foreground">{layer}</span>}
+      {layer && <span className="block text-xs text-muted-foreground">{layer}</span>}
     </span>
   );
 }

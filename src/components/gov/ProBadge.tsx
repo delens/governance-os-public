@@ -8,5 +8,5 @@ export function ProBadge({ to }: { to: string }) {
   if (!showProUi()) return null;
   const f = featureForPath(to);
   if (!f || canUse(plan, f)) return null;
-  return <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground" aria-label="Part of Pro"><Lock className="h-2.5 w-2.5" />Pro</span>;
+  return <span className="ml-1 inline-flex items-center gap-0.5 rounded bg-muted px-1 text-xs font-medium text-muted-foreground" aria-label="Part of Pro"><Lock className="h-2.5 w-2.5" />Pro</span>;
 }

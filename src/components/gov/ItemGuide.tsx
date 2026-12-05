@@ -23,7 +23,7 @@ export function EvidenceBadge({ id }: { id: string }) {
   if (s.evidenceTotal === 0) return null;
   const complete = s.evidenceDone === s.evidenceTotal;
   return (
-    <Badge variant="outline" className={cn("gap-1 text-[10px] font-normal", complete ? "border-success/40 bg-success/10 text-success" : "text-muted-foreground")}>
+    <Badge variant="outline" className={cn("gap-1 text-xs font-normal", complete ? "border-success/40 bg-success/10 text-success" : "text-muted-foreground")}>
       Evidence {s.evidenceDone}/{s.evidenceTotal}
       <span className="text-muted-foreground">· Points {s.criteriaDone}/{s.criteriaTotal}</span>
     </Badge>
@@ -31,7 +31,7 @@ export function EvidenceBadge({ id }: { id: string }) {
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
-  return <div><div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>{children}</div>;
+  return <div><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>{children}</div>;
 }
 
 function References({ guide }: { guide: ItemGuide }) {
@@ -107,7 +107,7 @@ function EvidenceSlot({ id, slot, label, kinds }: { id: string; slot: number; la
           ) : (
             <div>
               <Textarea className="min-h-16 text-xs" value={ref} maxLength={NOTE_MAX} onChange={(e) => setRef(e.target.value)} placeholder="Say what exists, where it is kept and who approved it." aria-label="Note" />
-              <div className="mt-0.5 text-right text-[10px] text-muted-foreground">{ref.trim().length}/{NOTE_MAX} (at least {NOTE_MIN})</div>
+              <div className="mt-0.5 text-right text-xs text-muted-foreground">{ref.trim().length}/{NOTE_MAX} (at least {NOTE_MIN})</div>
             </div>
           )}
           {tried && err && <p className="text-xs text-destructive" role="alert">{err}</p>}

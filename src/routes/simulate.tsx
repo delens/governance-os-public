@@ -102,10 +102,10 @@ function Simulate() {
           return (
             <Card key={s.id} className={cn("cursor-pointer transition-shadow hover:shadow-md", s.id === scId && "ring-2 ring-primary")} onClick={() => { if (s.id !== scId) { setScId(s.id); setRevealed(0); setChoices({}); setPlaying(false); } }}>
               <CardContent className="flex h-full flex-col gap-2 p-3">
-                <div className="flex items-center gap-2"><Badge variant="outline" className="font-mono">{s.code}</Badge><Badge variant={DIFF_CLS[s.difficulty]} className="text-[10px]">{s.difficulty}</Badge><span className="ml-auto font-mono text-xs text-muted-foreground">{s.deadlineHours}h</span></div>
-                <div className="text-sm font-semibold leading-snug">{s.title}</div>
+                <div className="flex items-center gap-2"><Badge variant="outline" className="font-mono">{s.code}</Badge><Badge variant={DIFF_CLS[s.difficulty]} className="text-xs">{s.difficulty}</Badge><span className="ml-auto font-mono text-xs text-muted-foreground">{s.deadlineHours}h</span></div>
+                <button type="button" className="text-left text-sm font-semibold leading-snug hover:underline focus-visible:underline focus-visible:outline-none" aria-pressed={s.id === scId} onClick={(e) => { e.stopPropagation(); if (s.id !== scId) { setScId(s.id); setRevealed(0); setChoices({}); setPlaying(false); } }}>{s.title}</button>
                 <div className="line-clamp-3 text-xs text-muted-foreground">{s.description}</div>
-                <div className="mt-auto text-[11px] text-muted-foreground">{s.regulatory}</div>
+                <div className="mt-auto text-xs text-muted-foreground">{s.regulatory}</div>
                 <div className="flex items-center justify-between">
                   {last ? <span className="text-xs">Last: <span className="font-mono font-semibold">{last.result.score}</span></span> : <span className="text-xs text-muted-foreground">Not run</span>}
                   <Button size="sm" className="h-7" onClick={(e) => { e.stopPropagation(); start(s.id); }}><Play className="h-3 w-3" />Run</Button>
@@ -221,8 +221,8 @@ function Simulate() {
                       <TableCell className="font-mono text-xs">v{r.modelVersion}</TableCell>
                       <TableCell className="max-w-64 truncate text-xs text-muted-foreground" title={labels}>{labels}</TableCell>
                       <TableCell className={cn("font-mono text-xs", r.result.totalHours > r.result.deadlineHours && "text-destructive")}>{r.result.totalHours}/{r.result.deadlineHours}h</TableCell>
-                      <TableCell><span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", RISK_CLS[r.result.regulatoryRisk])}>{r.result.regulatoryRisk}</span></TableCell>
-                      <TableCell><Badge variant={outcomeVariant(r.result)} className="text-[10px]">{outcomeLabel(r.result)}</Badge></TableCell>
+                      <TableCell><span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", RISK_CLS[r.result.regulatoryRisk])}>{r.result.regulatoryRisk}</span></TableCell>
+                      <TableCell><Badge variant={outcomeVariant(r.result)} className="text-xs">{outcomeLabel(r.result)}</Badge></TableCell>
                       <TableCell className="text-right font-mono font-semibold">{r.result.score}</TableCell>
                     </TableRow>
                   );
@@ -245,7 +245,7 @@ function RunReplay({ run, onClose }: { run: SimulationRun; onClose: () => void }
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
         <div>
           <CardTitle>Replay: {s?.code} {s?.title}</CardTitle>
-          <div className="text-xs text-muted-foreground">{fmtDayTime(run.date)} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-[10px]">{outcomeLabel(r)}</Badge></div>
+          <div className="text-xs text-muted-foreground">{fmtDayTime(run.date)} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-xs">{outcomeLabel(r)}</Badge></div>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
       </CardHeader>

@@ -18,7 +18,7 @@ export function QuickSearch() {
   return (
     <>
       <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs text-muted-foreground" aria-label="Search pages and the model" data-testid="quick-search-open" onClick={() => { setUsed(true); setOpen(true); }}>
-        <Search className="h-3.5 w-3.5" /><span className="hidden lg:inline">Search</span><kbd className="hidden rounded border bg-muted px-1 font-mono text-[10px] lg:inline">Ctrl K</kbd>
+        <Search className="h-3.5 w-3.5" /><span className="hidden lg:inline">Search</span><kbd className="hidden rounded border bg-muted px-1 font-mono text-xs lg:inline">Ctrl K</kbd>
       </Button>
       {used && <Suspense fallback={null}><QuickSearchDialog open={open} setOpen={setOpen} /></Suspense>}
     </>

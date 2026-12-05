@@ -124,7 +124,7 @@ function AiRulesPage() {
                     <li key={r.id} className="space-y-1.5 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <button type="button" className="text-left text-sm font-medium underline underline-offset-2" onClick={() => openEdit(r.id)}>{r.source}</button>
-                        <Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="shrink-0 text-[11px]">{r.sensitivity}</Badge>
+                        <Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="shrink-0 text-xs">{r.sensitivity}</Badge>
                       </div>
                       <div className="text-xs text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
                       <Select value={r.permission ?? "none"} onValueChange={(v) => setPermission(r.id, v === "none" ? null : (v as AiPermission))}>
@@ -138,8 +138,8 @@ function AiRulesPage() {
               <Table className="min-w-[960px]" aria-label="AI data rules matrix">
                 <TableHeader><TableRow>
                   <TableHead className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">Source</TableHead><TableHead>Sensitivity</TableHead>
-                  {AI_PERMISSIONS.map((p) => <TableHead key={p} className="w-24 text-center text-[11px] leading-tight">{p}</TableHead>)}
-                  <TableHead className="w-24 text-center text-[11px] leading-tight">No decision</TableHead>
+                  {AI_PERMISSIONS.map((p) => <TableHead key={p} className="w-24 text-center text-xs leading-tight">{p}</TableHead>)}
+                  <TableHead className="w-24 text-center text-xs leading-tight">No decision</TableHead>
                   <TableHead className="w-20" />
                 </TableRow></TableHeader>
                 <TableBody>
@@ -147,11 +147,11 @@ function AiRulesPage() {
                     <TableRow key={r.id}>
                       <TableCell className="sticky left-0 z-10 min-w-52 max-w-60 bg-card print:static">
                         <button type="button" className="text-left text-sm font-medium underline-offset-2 hover:underline" onClick={() => openEdit(r.id)}>{r.source}</button>
-                        <div className="text-[11px] text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
-                        <div className="text-[11px] text-muted-foreground">Data elements: {linkedCdeIds(m, r).length ? linkedCdeIds(m, r).map((id) => m.cdes.find((c) => c.id === id)!.name).join(", ") : <span className={cn(permits(r) && (r.sensitivity === "Personal data" || r.sensitivity === "Confidential") && "text-destructive")}>none linked</span>}</div>
-                        <div className="text-[11px] text-muted-foreground">Risk: {AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.label ?? "Not assessed"}</div>
+                        <div className="text-xs text-muted-foreground">Owner: {ownerMissing(m, r) === null ? roleLabel(m, r.ownerRoleId!) : <span className="text-destructive">{ownerMissing(m, r) === "vacant" ? roleLabel(m, r.ownerRoleId!) : "none"}</span>}</div>
+                        <div className="text-xs text-muted-foreground">Data elements: {linkedCdeIds(m, r).length ? linkedCdeIds(m, r).map((id) => m.cdes.find((c) => c.id === id)!.name).join(", ") : <span className={cn(permits(r) && (r.sensitivity === "Personal data" || r.sensitivity === "Confidential") && "text-destructive")}>none linked</span>}</div>
+                        <div className="text-xs text-muted-foreground">Risk: {AI_ACT_RISKS.find((x) => x.id === r.aiActRisk)?.label ?? "Not assessed"}</div>
                       </TableCell>
-                      <TableCell><Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="text-[10px]">{r.sensitivity}</Badge></TableCell>
+                      <TableCell><Badge variant={r.sensitivity === "Personal data" ? "destructive" : "outline"} className="text-xs">{r.sensitivity}</Badge></TableCell>
                       {[...AI_PERMISSIONS, null].map((p) => {
                         const on = r.permission === p;
                         const label = p ?? "No decision";
@@ -291,20 +291,20 @@ function ToolsManager() {
               const risky = t.dpa !== "signed" || t.training !== "no";
               return (
                 <li key={t.id} className="grid gap-2 p-2 text-xs sm:grid-cols-[minmax(10rem,1fr)_11rem_12rem_minmax(8rem,1fr)_auto] sm:items-center" data-testid={`ai-tool-${t.id}`}>
-                  <div className="font-medium">{t.name}{risky && <span className="ml-1.5 text-[10px] font-normal text-warning-foreground">· terms to check</span>}</div>
-                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Data processing agreement</span>
+                  <div className="font-medium">{t.name}{risky && <span className="ml-1.5 text-xs font-normal text-warning-foreground">· terms to check</span>}</div>
+                  <label className="grid gap-0.5"><span className="text-xs text-muted-foreground">Data processing agreement</span>
                     <Select value={t.dpa ?? "unknown"} onValueChange={(v) => setTool({ dpa: v as ToolDpa })}>
                       <SelectTrigger className="h-8 text-xs" aria-label={`Data processing agreement for ${t.name}`}><SelectValue /></SelectTrigger>
                       <SelectContent>{TOOL_DPA.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
                     </Select>
                   </label>
-                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Vendor trains on our inputs</span>
+                  <label className="grid gap-0.5"><span className="text-xs text-muted-foreground">Vendor trains on our inputs</span>
                     <Select value={t.training ?? "unknown"} onValueChange={(v) => setTool({ training: v as ToolTraining })}>
                       <SelectTrigger className="h-8 text-xs" aria-label={`Vendor trains on inputs to ${t.name}`}><SelectValue /></SelectTrigger>
                       <SelectContent>{TOOL_TRAINING.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}</SelectContent>
                     </Select>
                   </label>
-                  <label className="grid gap-0.5"><span className="text-[10px] text-muted-foreground">Vendor keeps prompts for</span>
+                  <label className="grid gap-0.5"><span className="text-xs text-muted-foreground">Vendor keeps prompts for</span>
                     <Input className="h-8 text-xs" maxLength={60} aria-label={`How long the vendor of ${t.name} keeps prompts`} placeholder="e.g. 30 days" defaultValue={t.retention ?? ""} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (t.retention ?? "")) setTool({ retention: v }); }} />
                   </label>
                   <Button type="button" size="icon" variant="ghost" className="h-8 w-8 justify-self-end" aria-label={`Remove ${t.name}`} disabled={used.has(t.id)}
@@ -514,7 +514,7 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
                 <Input id="ar-rev" type="date" max={new Date().toISOString().slice(0, 10)} value={r.reviewed ?? ""} onChange={(e) => set({ reviewed: e.target.value || null })} className="h-9" />
                 <Button type="button" size="sm" variant="outline" onClick={() => set({ reviewed: new Date().toISOString().slice(0, 10) })}>Today</Button>
               </div>
-              <p className={cn("text-[11px]", reviewOverdue(r) ? "text-destructive" : "text-muted-foreground")}>{d === null ? "Never reviewed." : d < 0 ? "That date is in the future." : reviewOverdue(r) ? `${d} days ago. Reviews are due every ${REVIEW_DAYS} days.` : `${d} days ago.`}</p>
+              <p className={cn("text-xs", reviewOverdue(r) ? "text-destructive" : "text-muted-foreground")}>{d === null ? "Never reviewed." : d < 0 ? "That date is in the future." : reviewOverdue(r) ? `${d} days ago. Reviews are due every ${REVIEW_DAYS} days.` : `${d} days ago.`}</p>
               <FieldError>{err("reviewed")}</FieldError>
             </div>
           </div>

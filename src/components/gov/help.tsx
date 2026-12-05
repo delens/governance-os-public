@@ -109,7 +109,7 @@ export function FieldHelp({ children }: { children: ReactNode }) {
 /** Inline validation message. */
 export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
-  return <p id={id} role="alert" className="text-[11px] leading-relaxed text-destructive">{children}</p>;
+  return <p id={id} role="alert" className="text-xs leading-relaxed text-destructive">{children}</p>;
 }
 
 /** A small picture for an empty list, chosen from the words in its title so each page gets a fitting one. */

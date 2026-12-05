@@ -74,7 +74,7 @@ function NavGroup({ label, items, path, defaultOpen }: { label: string; items: r
       <SidebarGroupLabel asChild>
         <button type="button" onClick={toggle} aria-expanded={shown} className="flex w-full items-center justify-between hover:text-sidebar-foreground">
           <span>{label}</span>
-          <span className="flex items-center gap-1 text-[10px] font-normal">{!shown && items.length}<ChevronRight className={cn("!h-3 !w-3 transition-transform", shown && "rotate-90")} /></span>
+          <span className="flex items-center gap-1 text-xs font-normal">{!shown && items.length}<ChevronRight className={cn("!h-3 !w-3 transition-transform", shown && "rotate-90")} /></span>
         </button>
       </SidebarGroupLabel>
       <SidebarGroupContent className={cn(!shown && "hidden group-data-[collapsible=icon]:block")}><SidebarMenu>
@@ -91,7 +91,7 @@ function NavLink({ f, path }: { f: NavItem; path: string }) {
   const locked = showProUi() && feature !== null && !canUse(plan, feature);
   return (
     <SidebarMenuItem><SidebarMenuButton asChild isActive={path === f.to} tooltip={locked ? `${f.title} (Pro)` : f.title}>
-      <Link to={f.to}><f.icon /><span>{f.title}</span>{locked && <span className="ml-auto flex items-center gap-0.5 rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground" aria-label="Part of Pro"><Lock className="!h-2.5 !w-2.5" />Pro</span>}</Link>
+      <Link to={f.to}><f.icon /><span>{f.title}</span>{locked && <span className="ml-auto flex items-center gap-0.5 rounded bg-muted px-1 text-xs font-medium text-muted-foreground" aria-label="Part of Pro"><Lock className="!h-2.5 !w-2.5" />Pro</span>}</Link>
     </SidebarMenuButton></SidebarMenuItem>
   );
 }
@@ -152,7 +152,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
           {plan === "demo" && !own && <DropdownMenuItem onClick={() => setResetOpen(true)}>Reset demo</DropdownMenuItem>}
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild><Link to="/about">About Governance OS</Link></DropdownMenuItem>
-          <div className="px-2 py-1.5 font-mono text-[10px] text-muted-foreground">Model v{model.version}</div>
+          <div className="px-2 py-1.5 font-mono text-xs text-muted-foreground">Model v{model.version}</div>
         </DropdownMenuContent>
       </DropdownMenu>
       <OpenModelFileDialog open={openFile} onOpenChange={setOpenFile} workspaceName={workspaceName} />
@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="shrink-0 whitespace-nowrap text-sm font-semibold">Governance OS</span>
             <span className="ml-2 hidden min-w-0 truncate text-xs text-muted-foreground sm:inline">{subtitle}</span>
           </div>
-          {plan !== "demo" && showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
+          {plan !== "demo" && showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
           <QuickSearch />
           {own && !user && canExport && <BackupNudge model={model} />}
           <WorkspaceSwitcher />

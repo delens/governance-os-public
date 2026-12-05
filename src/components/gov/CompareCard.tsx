@@ -77,7 +77,7 @@ export function CompareCard() {
               <div className="rounded border p-2"><dt className="text-muted-foreground">Open findings</dt><dd className="font-mono text-sm">{diff.before.findings} → {diff.now.findings}</dd></div>
             </dl>
             <div className="grid gap-2 lg:grid-cols-2">{diff.groups.map((g) => <Group key={g.label} g={g} />)}</div>
-            <p className="text-[11px] text-muted-foreground">Compared: glossary terms, critical data elements, roles and people, processes, systems, issues, quality rules, AI rules, master data, reports and documents. Records are matched by id, so a rename shows as one change.</p>
+            <p className="text-xs text-muted-foreground">Compared: glossary terms, critical data elements, roles and people, processes, systems, issues, quality rules, AI rules, master data, reports and documents. Records are matched by id, so a rename shows as one change.</p>
           </div>
         )}
       </CardContent>

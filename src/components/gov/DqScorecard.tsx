@@ -155,7 +155,7 @@ function CostTrend({ points }: { points: ExposurePoint[] }) {
       </div>
       <ol className="flex items-end gap-2" aria-label="Monthly cost of poor data quality">
         {points.map((p) => (
-          <li key={`${p.month}-${p.current}`} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-[11px]">
+          <li key={`${p.month}-${p.current}`} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs">
             <span className="font-mono">{money(p.exposure)}</span>
             <div className={cn("w-full max-w-16 rounded-t", p.current ? "bg-[var(--chart-4)]" : "bg-muted-foreground/30")} style={{ height: `${Math.max(6, (p.exposure / max) * 64)}px` }} />
             <span className="text-muted-foreground">{p.label}</span>

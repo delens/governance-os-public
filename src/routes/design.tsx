@@ -100,7 +100,7 @@ function BodyNode({ m, b, onEdit, onEditBody }: { m: ModelState; b: GovernanceBo
     <div className="flex flex-col items-center">
       <div className="w-56 rounded-lg border bg-card p-2.5 shadow-sm">
         <button type="button" className="text-left text-sm font-semibold leading-tight hover:underline" onClick={() => onEditBody(b.id)} title="Edit body">{b.name}</button>
-        <div className="mb-1.5 text-[11px] text-muted-foreground">{b.cadence}{roles.length ? ` · ${roles.length} role${roles.length === 1 ? "" : "s"}` : ""}</div>
+        <div className="mb-1.5 text-xs text-muted-foreground">{b.cadence}{roles.length ? ` · ${roles.length} role${roles.length === 1 ? "" : "s"}` : ""}</div>
         <div className="space-y-1">{roles.map((r) => <RoleChip key={r.id} m={m} r={r} onEdit={onEdit} />)}</div>
       </div>
       {children.length > 0 && (
@@ -159,7 +159,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
                     className="print-keep-button flex flex-1 flex-col rounded-t-lg p-4 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex w-full items-center justify-between gap-2">
                       <span className="text-sm font-semibold">{o.name}</span>
-                      {on ? <Badge className="text-[10px]">Selected</Badge> : <span className="h-4 w-4 rounded-full border" aria-hidden />}
+                      {on ? <Badge className="text-xs">Selected</Badge> : <span className="h-4 w-4 rounded-full border" aria-hidden />}
                     </span>
                     <span className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{o.summary}</span>
                   </button>
@@ -169,8 +169,8 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
                       <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", fitOpen && "rotate-180")} />When does this fit?
                     </button>
                     <div id={`fit-${o.id}`} className={cn("mt-2 space-y-2 text-xs", fitOpen ? "block" : "hidden print:block")}>
-                      <div><div className="text-[10px] font-medium uppercase tracking-wide text-success">Fits when</div><p className="mt-0.5 leading-relaxed">{o.bestWhen}</p></div>
-                      <div><div className="text-[10px] font-medium uppercase tracking-wide text-warning-foreground">Watch out</div><p className="mt-0.5 leading-relaxed">{o.watchOut}</p></div>
+                      <div><div className="text-xs font-medium uppercase tracking-wide text-success">Fits when</div><p className="mt-0.5 leading-relaxed">{o.bestWhen}</p></div>
+                      <div><div className="text-xs font-medium uppercase tracking-wide text-warning-foreground">Watch out</div><p className="mt-0.5 leading-relaxed">{o.watchOut}</p></div>
                     </div>
                   </div>
                 </div>
@@ -237,7 +237,7 @@ function ModelTab({ onEdit }: { onEdit: (id: string) => void }) {
                 const unowned = !c.ownerRoleId || isVacant(getRole(m, c.ownerRoleId));
                 return (
                   <TableRow key={c.id} className={cn(unowned && "bg-destructive/5")}>
-                    <TableCell data-sc="title" className="font-medium">{c.name}{unowned && <Badge variant="destructive" className="ml-2 text-[10px]">No owner</Badge>}</TableCell>
+                    <TableCell data-sc="title" className="font-medium">{c.name}{unowned && <Badge variant="destructive" className="ml-2 text-xs">No owner</Badge>}</TableCell>
                     <TableCell data-label="Domain" className="text-xs">{c.domain}</TableCell>
                     <TableCell data-label="Reports" className="text-xs text-muted-foreground">{c.regulatoryReports.join(", ")}</TableCell>
                     <TableCell data-label="Owner"><RoleSelect m={m} value={c.ownerRoleId} allowNone onChange={(v) => edit((x) => { const t = x.cdes.find((y) => y.id === c.id)!; t.ownerRoleId = v ?? null; })} /></TableCell>
@@ -379,7 +379,7 @@ function TeamView({ m, onEdit }: { m: ModelState; onEdit: (id: string) => void }
                   <TableRow key={r.roleId} data-testid="team-view-row">
                     <TableCell className="whitespace-nowrap">
                       <button type="button" className="print-keep-button text-left font-medium text-primary underline-offset-2 hover:underline" onClick={() => onEdit(r.roleId)}>{r.role}</button>
-                      <div className="text-[11px] text-muted-foreground">{r.person || "No person named"}</div>
+                      <div className="text-xs text-muted-foreground">{r.person || "No person named"}</div>
                     </TableCell>
                     {v.kinds.map((k) => <TableCell key={k} className="text-right tabular-nums">{cellBtn(r.roleId, k, r.counts[k] ?? 0)}</TableCell>)}
                     <TableCell className="text-right font-semibold tabular-nums">{cellBtn(r.roleId, null, r.total)}</TableCell>
@@ -551,10 +551,10 @@ function RolesTab({ onEdit }: { onEdit: (id: string) => void }) {
                   <TableCell data-label="Availability %"><CommitInput type="number" className="w-20" value={r.capacity} onCommit={(v) => edit((x) => { x.roles.find((y) => y.id === r.id)!.capacity = Math.max(0, Math.min(100, Number(v) || 0)); })} /></TableCell>
                   <TableCell data-label="Backup"><RoleSelect m={m} value={r.backupRoleId} allowNone onChange={(v) => edit((x) => { const t = x.roles.find((y) => y.id === r.id)!; if (v && v !== r.id) t.backupRoleId = v; else delete t.backupRoleId; })} /></TableCell>
                   <TableCell data-label="Status">
-                    {vacant ? <Badge variant="destructive" className="text-[10px]">{backupOk ? "Vacant · backup" : "Vacant · no backup"}</Badge>
-                      : r.capacity < 50 ? <Badge variant="outline" className="border-warning text-[10px]">Low capacity</Badge>
-                      : !r.backupRoleId ? <Badge variant="outline" className="text-[10px]">No backup</Badge>
-                      : <Badge variant="secondary" className="text-[10px]">OK</Badge>}
+                    {vacant ? <Badge variant="destructive" className="text-xs">{backupOk ? "Vacant · backup" : "Vacant · no backup"}</Badge>
+                      : r.capacity < 50 ? <Badge variant="outline" className="border-warning text-xs">Low capacity</Badge>
+                      : !r.backupRoleId ? <Badge variant="outline" className="text-xs">No backup</Badge>
+                      : <Badge variant="secondary" className="text-xs">OK</Badge>}
                   </TableCell>
                   <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" title="Remove role" aria-label={`Remove ${r.name}`} onClick={() => tryRemove(r.id, r.name)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
@@ -625,7 +625,7 @@ function RaciTab() {
         </div>
         <p className="text-xs text-muted-foreground">R does the work, A answers for it, C is consulted, I is told. Each process needs exactly one A.</p>
         {(m.processes.length > 6 || procQ) && <FilterBox value={procQ} onChange={setProcQ} label="Search processes" placeholder="Search processes" />}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Legend">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Legend">
           {([["R", "Does the work"], ["A", "Answers for it"], ["C", "Consulted"], ["I", "Told"]] as const).map(([k, l]) => (
             <span key={k} className="inline-flex items-center gap-1 rounded-full border bg-background py-0.5 pl-0.5 pr-2"><span className={cn("rounded-full px-1.5 font-mono", RACI_CLS[k])}>{k}</span>{l}</span>
           ))}
@@ -685,13 +685,13 @@ function RaciTab() {
                       <CommitInput className="h-7 w-44 font-medium" value={p.name} onCommit={(v) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t && v.trim()) t.name = v.trim(); })} />
                       <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${p.name}`} onClick={() => removeProcess(p.id, p.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </div>
-                    <label className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
+                    <label className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
                   </td>
                   <td className="p-1">
-                    {c.issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : (
+                    {c.issues.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : (
                       <Popover>
                         <PopoverTrigger asChild>
-                          <button type="button" className="inline-flex flex-col items-start gap-0.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-left text-[10px] font-medium text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${c.issues.join(", ")} on ${p.name}. Why does it need attention?`}>
+                          <button type="button" className="inline-flex flex-col items-start gap-0.5 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1 text-left text-xs font-medium text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${c.issues.join(", ")} on ${p.name}. Why does it need attention?`}>
                             {c.issues.map((i) => <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap"><span className="h-1.5 w-1.5 rounded-full bg-destructive" aria-hidden />{i}</span>)}
                             <span className="font-normal underline underline-offset-2">Why?</span>
                           </button>
@@ -702,7 +702,7 @@ function RaciTab() {
                         </PopoverContent>
                       </Popover>
                     )}
-                    {c.issues.length > 0 && <span className="hidden text-[10px] text-destructive print:block">{c.issues.join("; ")}</span>}
+                    {c.issues.length > 0 && <span className="hidden text-xs text-destructive print:block">{c.issues.join("; ")}</span>}
                   </td>
                   {matrixRoles.map((r) => {
                     const v = m.raci[p.id]?.[r.id] ?? null;
@@ -752,7 +752,7 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
         <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 print:hidden" aria-label={`Delete ${p.name}`} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
+        {issues.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
         <label className="flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
       </div>
       {issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-destructive">{issues.map((i) => <li key={i}>{RACI_WHY[i]}</li>)}</ul>}
