@@ -331,7 +331,7 @@ function OwnerCost() {
   const key = (id: string | null) => id ?? "none";
   return (
     <Section title="Cost of poor data quality by owner" desc="Monthly estimates from open issues and failing rules, under the person accountable for the data. Pick an owner to see everything that sits with them." aside={<Button asChild variant="link" size="sm" className="h-auto px-0 text-xs"><Link to="/dq-issues" search={{ tab: "scorecard" }}>Quality scorecard →</Link></Button>}>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="owner-cost">
+      <ul className={cn("grid gap-2 sm:grid-cols-2", owners.length === 4 || owners.length >= 7 ? "xl:grid-cols-4" : "lg:grid-cols-3")} data-testid="owner-cost">
         {owners.map((o) => {
           const on = picked !== undefined && key(picked) === key(o.ownerRoleId);
           return (

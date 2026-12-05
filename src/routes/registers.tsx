@@ -277,7 +277,7 @@ function ProcessingTab() {
               <div className="min-w-0 space-y-1.5">
                 <CardTitle className="text-base">{a.name}</CardTitle>
                 <p className={cn("text-sm", a.purpose.trim() ? "text-muted-foreground" : "text-warning-foreground")}>{a.purpose.trim() || "No purpose written yet"}</p>
-                <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 lg:grid-cols-3">
                   <ReadField label="Role">{PROCESSING_ROLES.find((r) => r.id === (a.role ?? "controller"))?.label}</ReadField>
                   <ReadField label="Lawful basis" warn={a.lawfulBasis === "not-set"}>{LAWFUL_BASES.find((b) => b.id === a.lawfulBasis)?.label ?? "Not set"}</ReadField>
                   <ReadField label="Owner" warn={!a.ownerRoleId}>{a.ownerRoleId ? who(a.ownerRoleId)[0] : "None"}</ReadField>

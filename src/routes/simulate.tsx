@@ -15,6 +15,7 @@ import { comparisonBaseline, defaultChoices, outcomeLabel, outcomeVariant, simul
 import type { RiskLevel, SimEventKind, SimulationRun } from "@/domain/types";
 import { toast } from "sonner";
 import { StackTable } from "@/components/gov/StackTable";
+import { fmtDayTime } from "@/lib/dates";
 
 export const Route = createFileRoute("/simulate")({
   head: () => ({ meta: [
@@ -215,7 +216,7 @@ function Simulate() {
                   const labels = s?.decisionPoints.map((d) => d.options.find((o) => o.id === r.choices[d.id])?.label).filter(Boolean).join(" → ");
                   return (
                     <TableRow key={r.id} className={cn("cursor-pointer hover:bg-muted/50", replay?.id === r.id && "bg-primary/5")} onClick={() => openReplay(r)}>
-                      <TableCell className="whitespace-nowrap text-xs"><button type="button" className="underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); openReplay(r); }}>{new Date(r.date).toLocaleString()}</button></TableCell>
+                      <TableCell className="whitespace-nowrap text-xs"><button type="button" className="underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); openReplay(r); }}>{fmtDayTime(r.date)}</button></TableCell>
                       <TableCell className="text-xs"><Badge variant="outline" className="mr-1 font-mono">{s?.code}</Badge>{s?.title}</TableCell>
                       <TableCell className="font-mono text-xs">v{r.modelVersion}</TableCell>
                       <TableCell className="max-w-64 truncate text-xs text-muted-foreground" title={labels}>{labels}</TableCell>
@@ -244,7 +245,7 @@ function RunReplay({ run, onClose }: { run: SimulationRun; onClose: () => void }
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
         <div>
           <CardTitle>Replay: {s?.code} {s?.title}</CardTitle>
-          <div className="text-xs text-muted-foreground">{new Date(run.date).toLocaleString()} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-[10px]">{outcomeLabel(r)}</Badge></div>
+          <div className="text-xs text-muted-foreground">{fmtDayTime(run.date)} · model v{run.modelVersion} · score <span className="font-mono font-semibold">{r.score}</span> · {r.totalHours}h / {r.deadlineHours}h · <Badge variant={outcomeVariant(r)} className="text-[10px]">{outcomeLabel(r)}</Badge></div>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
       </CardHeader>

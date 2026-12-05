@@ -15,7 +15,7 @@ export function Field({ label, children, className }: { label: string; children:
 
 export function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="contents min-w-0 sm:block">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("break-words font-medium", warn && "font-medium text-warning-foreground")}>{children}</dd>
     </div>
@@ -28,7 +28,7 @@ export function ReadFirstCard({ title, badge, lead, menu, facts, gaps, descripti
   const missing = gaps.filter(Boolean) as string[];
   return (
     <Card data-testid={testId}>
-      <CardContent className={cn("grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start", dense ? "gap-2 px-4 py-2 sm:items-center" : "gap-3 p-4")}>
+      <CardContent className={cn("grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start", dense ? "gap-2 px-4 py-2 sm:items-center" : "gap-2 p-3 sm:gap-3 sm:p-5 sm:pt-0")}>
         <div className={cn("min-w-0", dense ? "space-y-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-5 lg:space-y-0" : "space-y-1.5")}>
           <div className={cn("flex flex-wrap items-center gap-2", dense && "lg:min-w-[18rem] lg:max-w-[26rem]")}>{lead}<CardTitle className={dense ? "text-sm" : "text-base"}>{title}</CardTitle>{badge}</div>
           {sub}
@@ -42,7 +42,7 @@ export function ReadFirstCard({ title, badge, lead, menu, facts, gaps, descripti
               ))}
             </dl>
           ) : (
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+            <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]" data-testid="record-facts">
               {facts.map(([label, value, warn]) => <ReadField key={label} label={label} warn={!!warn}>{value}</ReadField>)}
             </dl>
           )}

@@ -27,6 +27,7 @@ import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAU
 import { toast } from "sonner";
 import { DqScorecard } from "@/components/gov/DqScorecard";
 import { StackTable } from "@/components/gov/StackTable";
+import { fmtDay, fmtDayTime } from "@/lib/dates";
 
 export const Route = createFileRoute("/dq-issues")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; owner?: string; open?: true; issue?: string } => ({
@@ -216,8 +217,8 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
                 </span></div>
               {i.stage === "Validation" && closeBlocker(i) && <p className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">{closeBlocker(i)}</p>}
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div><div className="text-muted-foreground">Opened</div>{new Date(i.opened).toLocaleDateString()}</div>
-                <div><div className="text-muted-foreground">SLA due</div>{new Date(i.slaDue).toLocaleDateString()}</div>
+                <div><div className="text-muted-foreground">Opened</div>{fmtDay(i.opened)}</div>
+                <div><div className="text-muted-foreground">SLA due</div>{fmtDay(i.slaDue)}</div>
                 <div><div className="text-muted-foreground">CDE owner</div>{roleLabel(m, c?.ownerRoleId)}</div>
                 <div><div className="text-muted-foreground">CDE steward</div>{roleLabel(m, c?.stewardRoleId)}</div>
               </div>
@@ -237,7 +238,7 @@ function IssueSheet({ id, onClose, onAdvance }: { id: string | null; onClose: ()
               <div>
                 <Label>History</Label>
                 <ol className="mt-2 space-y-1.5 border-l pl-3">
-                  {[...i.history].reverse().map((h, k) => <li key={k} className="text-xs"><span className="font-mono text-muted-foreground">{new Date(h.at).toLocaleString()}</span> · <span className="font-medium">{h.stage}</span> — {h.note}</li>)}
+                  {[...i.history].reverse().map((h, k) => <li key={k} className="text-xs"><span className="font-mono text-muted-foreground">{fmtDayTime(h.at)}</span> · <span className="font-medium">{h.stage}</span> — {h.note}</li>)}
                 </ol>
               </div>
             </div>
