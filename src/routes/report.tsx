@@ -68,19 +68,24 @@ function Contents({ items }: { items: [n: number, title: string][] }) {
   );
 }
 
-function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
+/** Long tables show the first CAP rows on screen with "Show all N"; paper always gets every row. */
+const CAP = 5;
+function T({ head, rows, empty, cap = CAP }: { head: string[]; rows: ReactNode[][]; empty: string; cap?: number }) {
+  const [all, setAll] = useState(false);
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  const capped = !all && rows.length > cap;
+  const over = (i: number) => capped && i >= cap;
   return (
     <>
       <div className="hidden overflow-x-auto sm:block print:block print:overflow-visible">
         <table className="w-full border-collapse text-left text-sm">
           <thead><tr>{head.map((h) => <th key={h} className="border-b py-1.5 pr-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={i} className="break-inside-avoid align-top">{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
+          <tbody>{rows.map((r, i) => <tr key={i} data-over={over(i) ? "1" : undefined} className={cn("break-inside-avoid align-top", over(i) && "hidden print:table-row")}>{r.map((c, j) => <td key={j} className="border-b border-border/60 py-1.5 pr-3">{c}</td>)}</tr>)}</tbody>
         </table>
       </div>
       {/* Phones: one card per row, first column as the title, the others as labelled lines. */}
       <ul className="space-y-2 sm:hidden print:hidden" data-testid="report-cards">
-        {rows.map((r, i) => (
+        {rows.map((r, i) => over(i) ? null : (
           <li key={i} className="rounded-md border p-3 text-sm">
             <div className="font-medium">{r[0]}</div>
             <dl className="mt-1 space-y-0.5">
@@ -94,6 +99,13 @@ function T({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: 
           </li>
         ))}
       </ul>
+      {rows.length > cap && (
+        <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground print:hidden">
+          <span>{all ? `All ${rows.length} rows` : `Showing ${cap} of ${rows.length}`}</span>
+          <Button type="button" size="sm" variant="outline" data-testid="report-show-all" onClick={() => setAll((v) => !v)}>{all ? `Show first ${cap}` : `Show all ${rows.length}`}</Button>
+          <span className="hidden sm:inline">Printing always includes every row.</span>
+        </div>
+      )}
     </>
   );
 }
@@ -143,7 +155,7 @@ function ReportPage() {
           <p className="mt-3 text-sm leading-relaxed">{healthReadiness(m).scored
             ? <>Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}.</>
             : <>Model health is <strong>not scored yet</strong>: add {healthReadiness(m).missing.join(" and ")} first, because an empty model would score high for no reason. {r.gaps.length ? `The ${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} so far ${r.gaps.length > 1 ? "are" : "is"} listed below.` : ""}</>} {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : s.reviewedItems ? `All ${s.reviewedItems} delivered item${s.reviewedItems > 1 ? "s have" : " has"} been reviewed.` : "No mission item has been delivered yet, so nothing is waiting for review."}</p>
-          <div className="mt-3"><T head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
+          <div className="mt-3"><T cap={Infinity} head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, <span key="p" className="font-mono">{x.maturity} / {x.target}</span>])} /></div>
         </Section>
 
         <Section n={2} title="Since last period" summary={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label}` : "No period closed yet"} note={r.sincePeriod ? `Compared with ${r.sincePeriod.since.label} (${new Date(r.sincePeriod.since.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}).` : undefined}>
@@ -184,7 +196,7 @@ function ReportPage() {
         </Section>
 
         <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
-          <T head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
+          <T cap={Infinity} head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
           {r.recallDrills.length > 0 && (
             <div className="mt-3" data-testid="report-drills">
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recall drills (last {r.recallDrills.length})</h3>
@@ -202,7 +214,7 @@ function ReportPage() {
         </Section>
 
         <Section n={9} title="Next 90 days" summary={`${r.next90.length} planned action${r.next90.length === 1 ? "" : "s"}`} note={planCapped ? (fullPlan ? `All ${r.next90.length} planned actions.` : `The ${r.next90Preview.length} most important of ${r.next90.length} planned actions, two per period. The full list is on the Roadmap.`) : undefined}>
-          <T head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
+          <T cap={Infinity} head={["When", "Action", "Why"]} empty="Nothing planned: answer the diagnostic to get a plan." rows={(fullPlan ? r.next90 : r.next90Preview).map((x) => [x.when, x.title, <span key="w" className="text-muted-foreground">{x.why}</span>])} />
           {planCapped && (
             <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 print:hidden" aria-expanded={fullPlan} onClick={() => setFullPlan((v) => !v)}>
               {fullPlan ? "Show the short list" : `Show all ${r.next90.length}`}

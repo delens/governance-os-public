@@ -34,7 +34,7 @@ describe("night round B8: the report is easy to move around", () => {
   it("on a phone sections 2 to 9 fold behind a summary and open on tap; print still shows them", () => {
     setWidth(390); show();
     const s5 = screen.getByTestId("report-section-5");
-    const btn = within(s5).getByRole("button");
+    const btn = within(s5).getByRole("button", { expanded: false });
     expect(btn.getAttribute("aria-expanded")).toBe("false");
     expect(btn.textContent).toMatch(/red, \d+ amber, \d+ open issue/);
     const body = s5.querySelector("h2 + div")!;

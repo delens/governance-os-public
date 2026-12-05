@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/gov/PublicShell";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useState } from "react";
 import { FRAMEWORKS } from "@/domain/frameworks";
 
 const TITLE = "About Governance OS";
@@ -30,6 +32,8 @@ const DOES: { title: string; body: string }[] = [
 const REFS = ["ai-act", "gdpr", "nis2", "iso-25012", "iso-8000", "iso-38505", "iso-42001"];
 
 function About() {
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const refs = REFS.map((id) => FRAMEWORKS[id] ?? Object.values(FRAMEWORKS).find((f) => f.id.startsWith(id))).filter((f): f is NonNullable<typeof f> => Boolean(f));
   return (
     <PublicShell>
@@ -43,9 +47,9 @@ function About() {
 
         <section className="mt-12" aria-labelledby="does">
           <h2 id="does" className="text-lg font-semibold">What it does</h2>
-          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-3 divide-y sm:mt-4 sm:grid sm:grid-cols-2 sm:gap-4 sm:divide-y-0 lg:grid-cols-3" data-testid="about-does">
             {DOES.map((d) => (
-              <li key={d.title} className="rounded-lg border bg-card p-4">
+              <li key={d.title} className="py-3 sm:rounded-lg sm:border sm:bg-card sm:p-4">
                 <div className="text-sm font-semibold">{d.title}</div>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{d.body}</p>
               </li>
@@ -79,9 +83,10 @@ function About() {
           <p className="mt-1 text-sm text-muted-foreground">Pages explain how each one applies, in plain words. This is guidance, not legal advice; the official texts prevail.</p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {refs.map((f) => (
-              <li key={f.id} className="rounded-lg border p-3">
+              <li key={f.id} className="rounded-lg border p-3" data-testid={`about-ref-${f.id}`}>
                 <a href={f.href} target="_blank" rel="noreferrer" className="text-sm font-semibold underline-offset-2 hover:underline">{f.name}</a>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{f.blurb}</p>
+                <p className={cn("mt-1 text-xs leading-relaxed text-muted-foreground sm:line-clamp-none", !open.has(f.id) && "line-clamp-2")}>{f.blurb}</p>
+                <button type="button" className="mt-1 min-h-6 text-xs font-medium text-primary underline-offset-2 hover:underline sm:hidden" aria-expanded={open.has(f.id)} onClick={() => toggle(f.id)}>{open.has(f.id) ? "Show less" : "Read more"}</button>
               </li>
             ))}
           </ul>
