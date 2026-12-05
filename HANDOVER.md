@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 05:42 CET: night rounds B37 and B38, glossary letter bar and roles on a phone (812 tests)
+1. **Glossary**: the letter bar sticks under the header (scrolls sideways on a phone) and a jump lands below it.
+2. **Roles on a phone**: one row per role (name, holder, availability, body, and the gap as a badge); tap to edit in the side panel, remove is named. Phone 2839 -> about 1110 px.
+
 ### 5 December, 05:24 CET: night rounds B35 and B36, where to start and a shorter export (808 tests)
 1. **Where to start** (Diagnose and the 3-minute check): each item names its situation, its mission and whether it is a quick win, instead of a row of mission names; long cells show four with "Show more"; the separate quick-wins list is gone because they are marked in place.
 2. **Export**: the platform mapping shows the first eight entities with "Show all"; the raw JSON preview stays on larger screens. Phone 2813 -> about 1720 px.
