@@ -1,3 +1,5 @@
+import { controlTestingSummary } from "@/domain/engine/control-testing";
+import { kpiRag } from "@/domain/engine/metrics";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Flag, Printer } from "lucide-react";
@@ -125,6 +127,8 @@ function ReportPage() {
   const closePeriod = useGov((st) => st.closePeriod);
   const r = useMemo(() => buildReport(m), [m]);
   const s = r.summary;
+  const ct = controlTestingSummary(m);
+  const kp = { green: m.kpis.filter((k) => kpiRag(m, k) === "green").length, red: m.kpis.filter((k) => kpiRag(m, k) === "red").length };
   const [fullPlan, setFullPlan] = useState(false);
   const planCapped = r.next90.length > r.next90Preview.length;
   return (
@@ -151,6 +155,10 @@ function ReportPage() {
             <Fig label="Mission coverage" value={`${s.coverage}%`} sub="average of six missions" />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
+            <Fig label="Roles with a person" value={`${m.roles.filter((x) => x.holder).length} / ${m.roles.length}`} sub={m.roles.some((x) => !x.holder) ? `${m.roles.filter((x) => !x.holder).length} vacant` : "every role held"} />
+            <Fig label="Controls working" value={`${ct.effective} / ${m.controls.length}`} sub={m.controls.length ? `${ct.partly + ct.failing} with findings, ${ct.overdue + ct.untested} overdue or untested` : "no controls yet"} />
+            <Fig label="Measures on target" value={`${kp.green} / ${m.kpis.length}`} sub={m.kpis.length ? `${kp.red} off target` : "no measures yet"} />
+            <Fig label="Past the deadline" value={m.dqIssues.filter((i) => i.stage !== "Closed" && Date.parse(i.slaDue) < Date.now()).length} sub="open issues past their deadline" />
           </div>
           <p className="mt-3 text-sm leading-relaxed">{healthReadiness(m).scored
             ? <>Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}.</>

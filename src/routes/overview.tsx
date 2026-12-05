@@ -34,6 +34,7 @@ import type { Severity } from "@/domain/types";
 import { kpiCurrent, kpiRag, pctOwned } from "@/domain/engine/metrics";
 import { SCENARIOS } from "@/domain/scenarios";
 import { reviewCounts } from "@/domain/engine/delivery";
+import { controlTestingSummary } from "@/domain/engine/control-testing";
 import { outcomeLabel, outcomeVariant } from "@/domain/engine/simulation";
 
 export const Route = createFileRoute("/overview")({
@@ -357,26 +358,29 @@ function GapRow({ w }: { w: Weakness }) {
   );
 }
 
-/** Work waiting on someone: reviews to give, items sent back, and items marked done without evidence. */
+/** Work waiting on someone: reviews to give, items sent back or done without evidence, controls that failed or are overdue, and issues past their deadline. */
 function NeedsAttention() {
   const m = useModel();
   const c = useMemo(() => reviewCounts(m), [m]);
+  const ct = useMemo(() => controlTestingSummary(m), [m]);
+  const late = m.dqIssues.filter((i) => i.stage !== "Closed" && Date.parse(i.slaDue) < Date.now()).length;
+  const ctl = ct.failing + ct.overdue;
+  type Item = { n: number; text: string; tone: string; to: "/missions" | "/configure" | "/dq-issues"; tab?: string };
   const items = [
-    c.awaiting ? { n: c.awaiting, text: `${c.awaiting === 1 ? "item is" : "items are"} awaiting review`, tone: "text-primary" } : null,
-    c.sentBack ? { n: c.sentBack, text: `${c.sentBack === 1 ? "item was" : "items were"} sent back by a reviewer`, tone: "text-destructive" } : null,
-    c.evidenceMissing ? { n: c.evidenceMissing, text: `${c.evidenceMissing === 1 ? "item is" : "items are"} marked done without evidence`, tone: "text-warning-foreground" } : null,
-  ].filter((x): x is { n: number; text: string; tone: string } => x !== null);
+    c.awaiting ? { n: c.awaiting, text: `${c.awaiting === 1 ? "item is" : "items are"} awaiting review`, tone: "text-primary", to: "/missions" } : null,
+    c.sentBack ? { n: c.sentBack, text: `${c.sentBack === 1 ? "item was" : "items were"} sent back by a reviewer`, tone: "text-destructive", to: "/missions" } : null,
+    c.evidenceMissing ? { n: c.evidenceMissing, text: `${c.evidenceMissing === 1 ? "item is" : "items are"} marked done without evidence`, tone: "text-warning-foreground", to: "/missions" } : null,
+    ctl ? { n: ctl, text: `${ctl === 1 ? "control" : "controls"} not effective or overdue for a test`, tone: "text-destructive", to: "/configure", tab: "controls" } : null,
+    late ? { n: late, text: `${late === 1 ? "issue is" : "issues are"} past the deadline`, tone: "text-destructive", to: "/dq-issues" } : null,
+  ].filter((x): x is Item => x !== null);
   if (!items.length) return null;
   return (
     <Card data-testid="needs-attention">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div>
-          <div className="text-sm font-semibold">Needs attention</div>
-          <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {items.map((i) => <li key={i.text}><span className={cn("font-mono font-semibold", i.tone)}>{i.n}</span> <span className="text-muted-foreground">{i.text}</span></li>)}
-          </ul>
-        </div>
-        <Button asChild size="sm" variant="outline"><Link to="/missions">Open Missions</Link></Button>
+      <CardContent className="p-4">
+        <div className="text-sm font-semibold">Needs attention</div>
+        <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {items.map((i) => <li key={i.text}><Link to={i.to} search={i.tab ? { tab: i.tab } : {}} className="rounded hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><span className={cn("font-mono font-semibold", i.tone)}>{i.n}</span> <span className="text-muted-foreground underline decoration-dotted underline-offset-2">{i.text}</span></Link></li>)}
+        </ul>
       </CardContent>
     </Card>
   );
