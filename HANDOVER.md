@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 01:25 CET: night rounds B11 and B12, AI data rules and Review read as decision lists (745 tests)
+1. **AI data rules** read in decision order: decisions, then gaps (worst first, five at a time, "Track it" on one line), then approved tools (read view first, edit on request). On a phone each source is one line with a decision picker instead of a sideways matrix.
+2. **Review** is a triage list: each finding shows title, fix and owner; evidence and impact fold under "Why it matters". Printing still includes the full text. Desktop height 3036 -> 2276 px, phone 3423 -> 2847 px.
+3. Test fix: the time-of-day findings test used a pinned date and failed from 5 December; it now uses the real day.
+
 ### 5 December, 00:50 CET: night rounds B9 and B10, systems and lineage hops from a spreadsheet (740 tests)
 1. **Import > Systems**: Name, Layer, Kind, Technology, Owner, Classification, Personal data, Recovery tested, NIS2. Same preview, notes, "create missing owners" and opt-in update in place as the registers (`engine/register-import.ts`). Download spreadsheet on Catalogue > Systems; the export round-trips.
 2. **Import > Data flows**: one row per lineage hop (From, To, Mode, Controlled, Data elements). New hops are added, existing ones unchanged or updated on request, unknown systems skipped with a pointer to import them first, unknown data elements noted (never wiping links). Download all hops on Catalogue > Lineage. With systems imported first, the Halvard export rebuilds the lineage in an empty model.
