@@ -90,25 +90,51 @@ export interface RoadmapItem {
   kind: "maturity" | "artefact" | "accountability";
 }
 
-/** Builds a phased roadmap from maturity gaps, missing artefacts and vacant accountable roles. Pure. */
+/** Lower-cases the first letter of a name unless it starts an acronym ("DQ scorecard" stays as written). */
+const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s);
+
+/** How many items each phase can hold: about what one data office can carry at once. Later items move to the next phase. */
+export const PHASE_CAPACITY = [10, 14] as const;
+
+/**
+ * Builds a phased roadmap from maturity gaps, missing artefacts and vacant accountable roles. Pure.
+ * Items are ranked (vacant accountable roles, serious practice gaps, outputs that only need a review or sign-off,
+ * then outputs to create, weakest missions first) and poured into the phases up to each phase's capacity, so signing
+ * off an existing draft never waits a year and the first quarter is not overloaded. Drafts are signed off per mission.
+ */
 export function buildRoadmap(m: ModelState): RoadmapItem[] {
-  const out: RoadmapItem[] = [];
-  const phaseFor = (s: Severity): Phase => (s === "critical" || s === "high" ? PHASES[0]! : s === "medium" ? PHASES[1]! : PHASES[2]!);
+  const ranked: { item: Omit<RoadmapItem, "phase">; tier: number }[] = [];
+  const gapTier = (s: Severity) => (s === "critical" || s === "high" ? 1 : s === "medium" ? 6 : 8);
   for (const sc of missionCoverage(m)) {
     const areas = areasForMission(sc.mission.id);
     const owner = areas[0]?.activities[0]?.A ?? "r-hodg";
+    const weak = sc.status === "Weak";
     for (const name of sc.vacantAccountable)
-      out.push({ id: `acc-${sc.mission.id}-${out.length}`, phase: PHASES[0]!, area: sc.mission.name, title: `Staff the accountable role for "${name}"`, why: "The accountable role is vacant, so decisions in this mission have no owner.", ownerRoleId: "r-hodg", effort: "S", kind: "accountability" });
+      ranked.push({ tier: 0, item: { id: `acc-${sc.mission.id}-${ranked.length}`, area: sc.mission.name, title: `Staff the accountable role for "${name}"`, why: "The accountable role is vacant, so decisions in this mission have no owner.", ownerRoleId: "r-hodg", effort: "S", kind: "accountability" } });
+    const drafts: string[] = [];
     for (const art of areas.flatMap((a) => a.artefacts)) {
       const st = effectiveArtefact(m, art.id);
       if (st === "Approved") continue;
-      out.push({ id: `art-${art.id}`, phase: st === "Missing" && sc.status === "Weak" ? PHASES[0]! : st === "Missing" ? PHASES[1]! : PHASES[2]!, area: sc.mission.name, title: `${st === "Missing" ? "Create" : artefactApprovedWithoutEvidence(m, art.id) ? "Add evidence for" : isAwaitingReview(m, art.id) ? "Review" : "Approve"} the ${art.name.toLowerCase()}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" });
+      const evidence = artefactApprovedWithoutEvidence(m, art.id);
+      const review = !evidence && isAwaitingReview(m, art.id);
+      // Drafts that only need sign-off are approved together, one item per mission.
+      if (st !== "Missing" && !evidence && !review) { drafts.push(lowerFirst(art.name)); continue; }
+      const verb = st === "Missing" ? "Create" : evidence ? "Add evidence for" : "Review";
+      const tier = st === "Missing" ? (weak ? 3 : 7) : 2;
+      ranked.push({ tier, item: { id: `art-${art.id}`, area: sc.mission.name, title: `${verb} the ${lowerFirst(art.name)}`, why: art.purpose, ownerRoleId: owner, effort: st === "Missing" ? "M" : "S", kind: "artefact" } });
     }
+    if (drafts.length === 1) ranked.push({ tier: 2, item: { id: `appr-${sc.mission.id}`, area: sc.mission.name, title: `Approve the ${drafts[0]}`, why: "The draft exists; it needs a named approver and linked evidence.", ownerRoleId: owner, effort: "S", kind: "artefact" } });
+    else if (drafts.length > 1) ranked.push({ tier: 2, item: { id: `appr-${sc.mission.id}`, area: sc.mission.name, title: `Approve ${drafts.length} drafted outputs`, why: `Drafts exist for the ${drafts.slice(0, -1).join(", ")} and ${drafts[drafts.length - 1]}; each needs a named approver and linked evidence.`, ownerRoleId: owner, effort: drafts.length > 3 ? "M" : "S", kind: "artefact" } });
   }
   for (const g of gapList(m)) {
     const areas = areasForMission(g.missionId);
-    out.push({ id: `gap-${g.missionId}`, phase: phaseFor(g.severity), area: g.domain, title: `${g.domain}: lift practice from ${g.current} to ${g.target}`, why: g.action, ownerRoleId: areas[0]?.activities[0]?.A ?? "r-hodg", effort: g.gap >= 1.5 ? "L" : "M", kind: "maturity" });
+    ranked.push({ tier: gapTier(g.severity), item: { id: `gap-${g.missionId}`, area: g.domain, title: `${g.domain}: lift practice from ${g.current} to ${g.target}`, why: g.action, ownerRoleId: areas[0]?.activities[0]?.A ?? "r-hodg", effort: g.gap >= 1.5 ? "L" : "M", kind: "maturity" } });
   }
+  ranked.sort((a, b) => a.tier - b.tier || a.item.area.localeCompare(b.item.area));
+  // Each phase holds at most its capacity, and the first two together never take more than three quarters of the plan.
+  const p1 = Math.min(PHASE_CAPACITY[0], Math.ceil(ranked.length * 0.4));
+  const p2 = Math.min(PHASE_CAPACITY[1], Math.ceil(ranked.length * 0.35));
+  const out = ranked.map((r, i): RoadmapItem => ({ ...r.item, phase: i < p1 ? PHASES[0]! : i < p1 + p2 ? PHASES[1]! : PHASES[2]! }));
   return out.sort((a, b) => PHASES.indexOf(a.phase) - PHASES.indexOf(b.phase) || a.area.localeCompare(b.area));
 }
 

@@ -26,7 +26,7 @@ describe("registers page", () => {
   it("lists the demo master entities and adds a new one", () => {
     page.tab = "master";
     render(<Registers />);
-    expect(screen.getByRole("tab", { name: "Master data (5)" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Master data \(5\)/ })).toBeTruthy();
     expect(screen.getByText("Material / SKU")).toBeTruthy();
     const before = useGov.getState().model.version;
     fireEvent.click(screen.getAllByRole("button", { name: /Add master entity/ })[0]!);

@@ -56,7 +56,7 @@ function Roadmap() {
               </CardContent>
             </Card>
           )}
-          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-medium">Twelve-month roadmap</h3><Button variant="outline" size="sm" onClick={() => download(`${fileSlug(m)}-roadmap-v${m.version}.md`, roadmapMarkdown(items, (id) => roleLabel(m, id), companyLabel(m)), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button></div>
+          <div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-medium">Twelve-month roadmap</h3><p className="text-xs text-muted-foreground" data-testid="roadmap-rule">Ranked by urgency: vacant accountable roles, serious practice gaps and drafts waiting for sign-off first. Each phase is capped so the first quarter fits one data office.</p></div><Button variant="outline" size="sm" onClick={() => download(`${fileSlug(m)}-roadmap-v${m.version}.md`, roadmapMarkdown(items, (id) => roleLabel(m, id), companyLabel(m)), "text/markdown")}><FileDown className="h-4 w-4" />Markdown</Button></div>
           {items.length === 0 ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Nothing to plan: every target is met and all outputs are approved.</CardContent></Card> : (
             <div className="grid gap-3 lg:grid-cols-3">
               {PHASES.map((p) => (

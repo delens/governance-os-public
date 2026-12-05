@@ -19,6 +19,7 @@ import {
   personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "@/domain/engine/registers";
 import { flowLineage } from "@/domain/engine/lineage";
+import { codeListGaps, documentGaps, flowContractGaps, masterGaps, recordGaps, registerGapCounts, reportGaps, retentionGaps } from "@/domain/engine/register-gaps";
 import { documentHistory, documentReviewOverdue, documents, newDocument } from "@/domain/engine/documents";
 import { changeLogCsv, changesSince, summarizeChanges } from "@/domain/engine/audit";
 import { lastPeriod } from "@/domain/engine/periods";
@@ -157,7 +158,7 @@ function MasterTab() {
               ["Key attributes", attr.total ? (attr.settled === attr.total ? `${attr.total}, each with a survivorship rule` : `${attr.total}, ${attr.total - attr.settled} without a winning system`) : "None listed", !attr.total || attr.settled < attr.total],
               ["Complete golden records", e.completePct === undefined ? "Not measured" : `${e.completePct}%`, e.completePct === undefined],
               ["Waiting for a steward", e.stewardQueue === undefined ? "Not counted" : `${e.stewardQueue.toLocaleString("en-GB")} possible duplicate${e.stewardQueue === 1 ? "" : "s"}`]]}
-            gaps={[!e.ownerRoleId && "owner", !e.systemOfRecordId && "system of record", !e.matchRule.trim() && "match rule", !e.survivorship.trim() && "survivorship rule", over && "duplicates above tolerance", !attr.total && "key attributes", attr.settled < attr.total && `winning system for ${attr.total - attr.settled} attribute${attr.total - attr.settled === 1 ? "" : "s"}`]} description="Master data entity. Each field saves when you leave it.">
+            gaps={masterGaps(e)} description="Master data entity. Each field saves when you leave it.">
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of master entity ${e.id}`} value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Domain">
                 <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
@@ -217,7 +218,7 @@ function ReferenceTab() {
           <ReadFirstCard key={c.id} testId="code-list-row" title={c.name} badge={<Badge variant={late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />}
             facts={[["Standard", c.standard || "Internal"], ["Owner", roleName(c.ownerRoleId), !c.ownerRoleId], ["Maintained in", sysName(c.systemId), !c.systemId], ["Values", c.values.toLocaleString("en-GB")], ["Next review", c.reviewDue.slice(0, 10) || "Not set", late], ["Change process", c.changeProcess.trim() || "Not written", !c.changeProcess.trim()]]}
-            gaps={[!c.ownerRoleId && "owner", !c.changeProcess.trim() && "change process", late && "review"]} description="Code list. Each field saves when you leave it.">
+            gaps={codeListGaps(c)} description="Code list. Each field saves when you leave it.">
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of code list ${c.id}`} value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Standard"><CommitInput label={`Standard for ${c.name}`} placeholder="e.g. ISO 4217, or Internal" value={c.standard} onCommit={(v) => upd(c.id, (t) => { t.standard = v || "Internal"; })} /></Field>
               <Field label="Owner"><RoleSelect m={m} value={c.ownerRoleId} allowNone label={`Owner of ${c.name}`} onChange={(v) => upd(c.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
@@ -304,15 +305,6 @@ function ProcessingTab() {
       <ListMore f={f} noun="processing records" />
     </div>
   );
-}
-
-/** What an Article 30 record still lacks, in plain words (the same checks Review runs). */
-function recordGaps(a: ProcessingActivity): string[] {
-  return [
-    !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "people concerned", !a.dataCategories.trim() && "personal data",
-    !a.retention.trim() && "how long it is kept", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
-    !!a.specialCategories?.trim() && !a.art9Condition?.trim() && "Article 9 condition", hasTransfer(a) && (a.transferSafeguard ?? "not-set") === "not-set" && "transfer safeguard",
-  ].filter(Boolean) as string[];
 }
 
 /** Plain names for ids on a read-first card. */
@@ -439,7 +431,7 @@ function RetentionTab() {
           <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.legalHold ? "Legal hold" : late ? "Disposal not evidenced" : `Disposed ${r.lastDisposal.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], ["Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
-            gaps={[!r.ownerRoleId && "owner", !r.basis.trim() && "why this period", !r.trigger.trim() && "what starts the clock", late && !r.legalHold && "disposal evidence"]} description="Retention rule. Each field saves when you leave it.">
+            gaps={retentionGaps(r)} description="Retention rule. Each field saves when you leave it.">
               <Field label="Record class" className="sm:col-span-2"><CommitInput label={`Record class ${r.id}`} value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} /></Field>
               <Field label="Kept for (months)"><CommitInput type="number" min={0} label={`Months kept for ${r.recordClass}`} value={r.months} onCommit={(v) => upd(r.id, (t) => { t.months = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
               <Field label="Clock starts at"><CommitInput label={`Trigger for ${r.recordClass}`} placeholder="e.g. end of the contract" value={r.trigger} onCommit={(v) => upd(r.id, (t) => { t.trigger = v; })} /></Field>
@@ -506,7 +498,7 @@ function ReportsTab() {
           <ReadFirstCard key={r.id} testId="report-row" title={r.name} badge={<><Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-xs">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>{failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-xs">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}</>}
             menu={<OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Audience", AUDIENCES.find((a) => a.id === r.audience)?.label ?? r.audience], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Built in", sysName(r.systemId), !r.systemId], ["Recertify by", r.recertifyDue.slice(0, 10) || "Not set", expired], ["Critical data", r.cdeIds.length ? `${r.cdeIds.length} linked: ${r.cdeIds.slice(0, 3).map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}${r.cdeIds.length > 3 ? ` and ${r.cdeIds.length - 3} more` : ""}` : "None linked", !r.cdeIds.length]]}
-            gaps={[!r.ownerRoleId && "owner", !r.cdeIds.length && "critical data it uses", exposed && "certification"]} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
+            gaps={reportGaps(r)} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of report ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Audience">
                 <Select value={r.audience} onValueChange={(v) => upd(r.id, (t) => { t.audience = v as ReportAsset["audience"]; })}>
@@ -602,7 +594,7 @@ function ContractsTab() {
               ["Version", c.version || "Not set", !c.version],
               ["Quality rules on delivery", ruleNames.length ? ruleNames.join(", ") : "None", !ruleNames.length],
             ] : []}
-            gaps={c?.status === "agreed" ? gaps : crit.has(f.id) && !on ? ["a contract for this critical flow"] : []}
+            gaps={flowContractGaps(c, crit.has(f.id))}
             description="Data contract for this hop. Each field saves when you leave it.">
             <Field label="Contract">
               <Select value={c?.status ?? "none"} onValueChange={(v) => updContract(f.id, (t) => { t.status = v as DataContract["status"]; })}>
@@ -658,7 +650,7 @@ function DocumentsTab() {
           <ReadFirstCard key={d.id} testId="document-row" title={d.title} badge={<Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />}
             facts={[["Type", d.kind.charAt(0).toUpperCase() + d.kind.slice(1)], ["Owner", roleName(d.ownerRoleId), !d.ownerRoleId], ["Approver", roleName(d.approverRoleId), !d.approverRoleId || selfApproved], ["Approved on", d.approvedOn.slice(0, 10) || "Not yet"], ["Next review", d.reviewDue.slice(0, 10) || "Not set", late], ["Where it lives", d.location.trim() || "Not recorded", !d.location.trim()]]}
-            gaps={[!d.ownerRoleId && "owner", (!d.approverRoleId || selfApproved) && "a different approver", !d.location.trim() && "where it lives", late && "review"]} description="Document. Each field saves when you leave it.">
+            gaps={documentGaps(d)} description="Document. Each field saves when you leave it.">
               <Field label="Title" className="sm:col-span-2"><CommitInput label={`Title of ${d.id}`} value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} /></Field>
               <Field label="Type">
                 <Select value={d.kind} onValueChange={(v) => upd(d.id, (t) => { t.kind = v as DocumentRecord["kind"]; })}>
@@ -777,12 +769,12 @@ function DocumentHistory({ m, d }: { m: ModelState; d: DocumentRecord }) {
 type RegisterTab = (typeof TABS)[number];
 
 /** The registers in three groups of three: the data you share, privacy and records, and the proof you can show. */
-function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab; name: string; n?: number }[] }[] {
+function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab; name: string; n?: number; of?: number }[] }[] {
   return [
     { label: "Shared data", tabs: [
       { id: "master", name: "Master data", n: masterEntities(m).length },
       { id: "reference", name: "Code lists", n: codeLists(m).length },
-      { id: "contracts", name: "Data contracts", n: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length },
+      { id: "contracts", name: "Data contracts", n: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length, of: (m.flows ?? []).length },
     ] },
     { label: "Privacy and records", tabs: [
       { id: "processing", name: "Processing records", n: processingActivities(m).length },
@@ -799,7 +791,12 @@ function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab
 
 function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; onPick: (v: RegisterTab) => void }) {
   const groups = registerGroups(m);
-  const label = (t: { name: string; n?: number }) => (t.n === undefined ? t.name : `${t.name} (${t.n})`);
+  const gaps = registerGapCounts(m) as Partial<Record<RegisterTab, number>>;
+  const label = (t: { name: string; n?: number; of?: number }) => (t.n === undefined ? t.name : t.of !== undefined && t.of !== t.n ? `${t.name} (${t.n}/${t.of})` : `${t.name} (${t.n})`);
+  const phoneLabel = (t: { id: RegisterTab; name: string; n?: number; of?: number }) => `${label(t)}${gaps[t.id] ? ` · ${gaps[t.id]} to complete` : ""}`;
+  const gapBadge = (t: { id: RegisterTab }) => (gaps[t.id] ? <span data-testid="register-gap-count" title={`${gaps[t.id]} to complete`} aria-label={`${gaps[t.id]} to complete`} className="ml-1 rounded-full bg-destructive/10 px-1.5 font-mono text-xs font-semibold leading-4 text-destructive">{gaps[t.id]}</span> : null);
+  const total = Object.values(gaps).reduce((a, b) => a + (b ?? 0), 0);
+  const registersWithGaps = Object.values(gaps).filter((x) => x).length;
   return (
     <>
       <div className="sm:hidden">
@@ -809,7 +806,7 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
             {groups.map((g) => (
               <SelectGroup key={g.label}>
                 <SelectLabel className="text-xs uppercase tracking-wide text-muted-foreground">{g.label}</SelectLabel>
-                {g.tabs.map((t) => <SelectItem key={t.id} value={t.id}>{label(t)}</SelectItem>)}
+                {g.tabs.map((t) => <SelectItem key={t.id} value={t.id}>{phoneLabel(t)}</SelectItem>)}
               </SelectGroup>
             ))}
           </SelectContent>
@@ -819,10 +816,13 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
         {groups.map((g, i) => (
           <div key={g.label} role="presentation" className={cn("flex items-center gap-0.5", i > 0 && "border-l border-border pl-2 ml-1")}>
             <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
-            {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{label(t)}</TabsTrigger>)}
+            {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{label(t)}{gapBadge(t)}</TabsTrigger>)}
           </div>
         ))}
       </TabsList>
+      <p data-testid="register-gap-summary" className="mt-1 text-xs text-muted-foreground">
+        {total ? <><span className="font-mono font-semibold text-destructive">{total}</span> {total === 1 ? "entry has" : "entries have"} something to complete, across {registersWithGaps} register{registersWithGaps === 1 ? "" : "s"}.<span className="hidden sm:inline"> The red number on each register is its count.</span></> : "Every register entry is complete."}
+      </p>
     </>
   );
 }
