@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 02:08 CET: night rounds B15 and B16, legibility and export mapping (754 tests)
+1. **Legible text on phones**: data contracts details, the RACI phone section of Design and the export preview are 12 px. Lineage systems off the selected path are dashed and muted instead of faded (contrast; Lighthouse accessibility 100 on Lineage).
+2. **Export > platform mapping**: pick Collibra, OpenMetadata or Microsoft Purview and read that platform's mapping in one three-column table.
+
 ### 5 December, 01:47 CET: night rounds B13 and B14, roadmap and systems catalogue (749 tests)
 1. **Roadmap**: the 90-day plan shows three items per 30-day window with the rest under "Show all" (all printed); long explanations clamp to two lines; three items per phase on a phone.
 2. **Catalogue > Systems on a phone**: one line per system (name, layer and product, owner, check) with Edit and Delete icon buttons, instead of a sideways table. Field help text is 12 px.
