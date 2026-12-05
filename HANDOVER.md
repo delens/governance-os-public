@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 04:39 CET: night rounds B29 and B30, compact stats and the health tile (798 tests)
+1. **Adoption, change and protection**: stats sit two or three per row on a phone and communications are a list. Change phone 2491 -> 2038 px, protection 2094 -> 1882.
+2. **Start here on a phone**: the model health tile spans the full width so the number and its explanation read together.
+
 ### 5 December, 04:21 CET: night rounds B27 and B28, board and data contracts (793 tests)
 1. **Data quality board**: the Closed column shows the latest three with "Show all closed"; labels at 12 px and on one line. Desktop 3022 -> 942 px, phone 3963 -> 2441.
 2. **Data contracts**: each contract reads first (dataset, producer, consumer, terms on one line) and opens in a side panel to edit. Desktop 4050 -> 2398 px, phone 5501 -> 3665.
