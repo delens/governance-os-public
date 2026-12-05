@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, CET late morning: day rounds D5 and D6, a credible roadmap and register gaps at a glance (830 tests)
+1. **Roadmap** (D5): the twelve-month roadmap is ranked by urgency (vacant accountable roles, serious practice gaps, outputs waiting for review or sign-off, then outputs to create, weakest missions first) and each phase is capped, so the first quarter fits one data office. Drafts are signed off per mission ("Approve 5 drafted outputs", with the list in the line below) instead of one card each. Halvard goes from 18 / 1 / 22 items to 10 / 9 / 6, and signing off an existing draft no longer waits until months 6 to 12. Acronyms keep their case ("DQ scorecard").
+2. **Registers** (D6): each register tab carries a red count of entries that still have something to complete, and one line under the tabs gives the total (17 entries across 6 registers for Halvard). The cards and the counts use one shared set of checks. Data contracts read as contracts out of flows (5/16).
+
 ### 5 December, CET morning: day rounds D3 and D4, key figures on the Operating model and Quality pages (825 tests)
 1. **Operating model** (D3): a key-figure strip leads the page: organisation model, governance bodies, roles with a person (vacant in red), roles without a backup and critical data with an owner. On a phone the folded sections show their summary in red when something needs a person (vacant roles, critical data without an owner).
 2. **Quality** (D4): five figures above the issue list: open issues with the critical and high mix, past the deadline (plus how many fall due in the next 36 hours), open with no owner, estimated cost per month while open, and closed with the median days from logged to closed. The duplicate "open" and "SLA breached" chips are gone; the "without owner" filter link stays.
