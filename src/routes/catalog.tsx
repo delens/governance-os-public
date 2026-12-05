@@ -239,7 +239,7 @@ function Lineage() {
           <div key={layer} className="space-y-2" role="listitem">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{layer}</div>
             {m.systems.filter((s) => s.layer === layer).map((s) => (
-              <div key={s.id} className={cn("rounded-md border p-2 text-xs", path.has(s.id) ? "border-primary bg-primary/10" : "opacity-50")}>
+              <div key={s.id} className={cn("rounded-md border p-2 text-xs", path.has(s.id) ? "border-primary bg-primary/10" : "border-dashed text-muted-foreground")} data-on-path={path.has(s.id) ? "yes" : "no"}>
                 <div className="font-medium">{s.name}</div><div className="text-muted-foreground">{s.tech}</div>
               </div>
             ))}

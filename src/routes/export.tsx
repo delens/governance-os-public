@@ -14,6 +14,7 @@ import type { ModelState } from "@/domain/types";
 import { toast } from "sonner";
 import { recordBackup } from "@/lib/backup";
 import { CompareCard } from "@/components/gov/CompareCard";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/export")({
   head: () => ({ meta: [
@@ -25,6 +26,10 @@ export const Route = createFileRoute("/export")({
   component: ExportPage,
 });
 
+type Platform = "collibra" | "openmetadata" | "purview";
+const PLATFORMS: { id: Platform; label: string }[] = [
+  { id: "collibra", label: "Collibra" }, { id: "openmetadata", label: "OpenMetadata" }, { id: "purview", label: "Microsoft Purview / Fabric" },
+];
 type Row = { entity: string; count: (m: ModelState) => number; collibra: string; openmetadata: string; purview: string };
 const MAPPING: Row[] = [
   { entity: "Governance bodies", count: (m) => m.bodies.length, collibra: "Communities / sub-communities", openmetadata: "Teams (Business Unit, Division, Group)", purview: "Governance domains" },
@@ -52,6 +57,7 @@ function ExportPage() {
   const m = useModel();
   const importModel = useGov((s) => s.importModel);
   const file = useRef<HTMLInputElement>(null);
+  const [platform, setPlatform] = useState<Platform>("collibra");
   const [error, setError] = useState<string | null>(null);
   const json = JSON.stringify(m, null, 2);
 
@@ -98,31 +104,35 @@ function ExportPage() {
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle>Preview</CardTitle></CardHeader>
-          <CardContent><pre className="h-40 overflow-auto rounded bg-muted p-2 font-mono text-[10px] leading-tight">{json.slice(0, 3000)}{json.length > 3000 && "\n…"}</pre></CardContent>
+          <CardContent><pre className="h-40 overflow-auto rounded bg-muted p-2 font-mono text-xs leading-snug">{json.slice(0, 3000)}{json.length > 3000 && "\n…"}</pre></CardContent>
         </Card>
       </div>
       <CompareCard />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle>Platform mapping</CardTitle>
+          <div><CardTitle>Platform mapping</CardTitle><p className="text-xs text-muted-foreground">Pick your catalogue; the CSV holds all three.</p></div>
           <Button size="sm" variant="outline" onClick={() => download("governance-os-platform-mapping.csv", csv(), "text/csv")}><FileDown className="h-4 w-4" />CSV</Button>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader><TableRow><TableHead>Governance OS entity</TableHead><TableHead className="text-right">Count</TableHead><TableHead>Collibra</TableHead><TableHead>OpenMetadata</TableHead><TableHead>Microsoft Purview / Fabric</TableHead></TableRow></TableHeader>
+          <div role="radiogroup" aria-label="Target platform" className="mb-3 flex flex-wrap gap-1.5">
+            {PLATFORMS.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={platform === p.id} data-testid={`mapping-${p.id}`} onClick={() => setPlatform(p.id)}
+                className={cn("rounded-md border px-3 py-1.5 text-sm", platform === p.id ? "border-primary bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>{p.label}</button>
+            ))}
+          </div>
+          <Table aria-label={`Mapping to ${PLATFORMS.find((p) => p.id === platform)!.label}`}>
+            <TableHeader><TableRow><TableHead>Governance OS entity</TableHead><TableHead className="text-right">Count</TableHead><TableHead>{PLATFORMS.find((p) => p.id === platform)!.label}</TableHead></TableRow></TableHeader>
             <TableBody>
               {MAPPING.map((r) => (
                 <TableRow key={r.entity}>
                   <TableCell className="font-medium">{r.entity}</TableCell>
                   <TableCell className="text-right font-mono">{r.count(m)}</TableCell>
-                  <TableCell className="text-xs">{r.collibra}</TableCell>
-                  <TableCell className="text-xs">{r.openmetadata}</TableCell>
-                  <TableCell className="text-xs">{r.purview}</TableCell>
+                  <TableCell className="text-xs">{r[platform]}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          <p className="mt-2 text-[11px] text-muted-foreground">Indicative mapping for planning an import; object names vary by platform version and configuration.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Indicative mapping for planning an import; object names vary by platform version and configuration.</p>
         </CardContent>
       </Card>
     </div>

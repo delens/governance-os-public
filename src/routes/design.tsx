@@ -751,11 +751,11 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
         </div>
         <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 print:hidden" aria-label={`Delete ${p.name}`} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         {issues.length === 0 ? <Badge variant="secondary" className="text-[10px]">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
         <label className="flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
       </div>
-      {issues.length > 0 && <ul className="mt-1 space-y-0.5 text-[11px] text-destructive">{issues.map((i) => <li key={i}>{RACI_WHY[i]}</li>)}</ul>}
+      {issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-destructive">{issues.map((i) => <li key={i}>{RACI_WHY[i]}</li>)}</ul>}
       {list.length === 0 ? <p className="mt-3 text-xs text-muted-foreground">Nobody is assigned yet. Add the role that does the work and the one that answers for it.</p> : (
         <ul className="mt-3 divide-y">
           {list.map((a) => (
@@ -771,9 +771,9 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
               <div className="min-w-0">
                 <div className="text-sm font-medium">{a.roleName}</div>
                 <div className="mt-0.5 flex flex-wrap gap-1">
-                  {a.reasons.map((r) => <span key={r} className={cn("rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground", !r.startsWith("Held by") && "hidden sm:inline-block print:inline-block")}>{r}</span>)}
+                  {a.reasons.map((r) => <span key={r} className={cn("rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground", !r.startsWith("Held by") && "hidden sm:inline-block print:inline-block")}>{r}</span>)}
                 </div>
-                {a.warning && <div className="mt-1 text-[11px] text-destructive">{a.warning}</div>}
+                {a.warning && <div className="mt-1 text-xs text-destructive">{a.warning}</div>}
               </div>
             </li>
           ))}

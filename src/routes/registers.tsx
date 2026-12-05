@@ -584,10 +584,10 @@ function ContractsTab() {
           <Card key={f.id}>
             <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 pb-2">
               <CardTitle>{sys(f.from)} → {sys(f.to)}</CardTitle>
-              <span className="text-[11px] text-muted-foreground">{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · {f.cdeIds.length} CDE{f.cdeIds.length === 1 ? "" : "s"}</span>
+              <span className="text-xs text-muted-foreground">{f.mode}{f.controlled ? ", reconciled" : ", no reconciliation"} · {f.cdeIds.length} CDE{f.cdeIds.length === 1 ? "" : "s"}</span>
               <div className="ml-auto flex gap-1">
-                {crit.has(f.id) && <Badge variant="outline" className="text-[11px]">Critical data</Badge>}
-                <Badge variant={c?.status === "agreed" ? (gaps.length ? "destructive" : "secondary") : crit.has(f.id) ? "destructive" : "outline"} className="text-[11px]">{c?.status === "agreed" ? (gaps.length ? "Agreed, incomplete" : "Agreed") : c?.status === "draft" ? "Draft" : "No contract"}</Badge>
+                {crit.has(f.id) && <Badge variant="outline" className="text-xs">Critical data</Badge>}
+                <Badge variant={c?.status === "agreed" ? (gaps.length ? "destructive" : "secondary") : crit.has(f.id) ? "destructive" : "outline"} className="text-xs">{c?.status === "agreed" ? (gaps.length ? "Agreed, incomplete" : "Agreed") : c?.status === "draft" ? "Draft" : "No contract"}</Badge>
               </div>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -608,7 +608,7 @@ function ContractsTab() {
                   <Field label="Version"><CommitInput label={`Version ${sys(f.from)} to ${sys(f.to)}`} value={c.version} onCommit={(v) => updContract(f.id, (t) => { t.version = v; })} /></Field>
                 </>
               )}
-              <div className="text-[11px] text-muted-foreground sm:col-span-2 lg:col-span-4">
+              <div className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
                 Carries: {f.cdeIds.map((id) => { const cde = m.cdes.find((x) => x.id === id); const l = flowLineage(m, id); return cde ? `${cde.name}${l ? ` (lineage ${l.coverage}%)` : ""}` : id; }).join(", ") || "no CDEs"}
                 {gaps.length > 0 && <span className="text-destructive"> · Missing: {gaps.join(", ")}</span>}
               </div>
