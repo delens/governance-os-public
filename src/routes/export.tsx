@@ -91,7 +91,7 @@ function ExportPage() {
             <div className="text-sm text-muted-foreground">Schema <span className="font-mono">{m.schemaVersion}</span> · model v{m.version} · {(json.length / 1024).toFixed(1)} KB</div>
             <div className="flex flex-wrap gap-1.5 text-xs">
               <Badge variant="outline">{m.bodies.length} bodies</Badge><Badge variant="outline">{m.roles.length} roles</Badge><Badge variant="outline">{m.processes.length} processes</Badge>
-              <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{(m.aiRules ?? []).length} AI rules</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} runs</Badge>
+              <Badge variant="outline">{m.workflows.length} workflows</Badge><Badge variant="outline">{m.cdes.length} CDEs</Badge><Badge variant="outline">{(m.aiRules ?? []).length} AI rules</Badge><Badge variant="outline">{m.dqIssues.length} DQ issues</Badge><Badge variant="outline">{m.runs.length} stress-test run{m.runs.length === 1 ? "" : "s"}</Badge>
             </div>
             <Button className="w-full" onClick={() => { download(`${fileSlug(m)}-governance-model-v${m.version}.json`, json); recordBackup(m); window.dispatchEvent(new Event("govos-backup")); }}><FileJson className="h-4 w-4" />Download JSON</Button>
           </CardContent>

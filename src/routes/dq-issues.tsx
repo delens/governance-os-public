@@ -17,7 +17,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { CostField } from "@/components/gov/CostField";
-import { applyCost, formatMoney } from "@/domain/engine/cost";
+import { applyCost, dqExposure, formatMoney } from "@/domain/engine/cost";
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { bandStatus, closeBlocker, effectivePassRate, linkBands, rulesForCde, suggestedRemediation } from "@/domain/engine/dq";
@@ -75,6 +75,7 @@ function issueFigures(m: ModelState, now = Date.now()) {
     dueSoon: open.filter((i) => slaStatus(i, now).tone === "warn").length,
     cost: est.reduce((a, i) => a + (i.costPerMonth ?? 0), 0),
     estimated: est.length,
+    rulesCost: dqExposure(m).items.filter((x) => x.kind === "rule").reduce((t, x) => t + x.cost, 0),
     closed: closed.length,
     medianDays: mid === null ? null : Math.max(1, Math.round(mid)),
   };
@@ -122,7 +123,7 @@ function DqIssues() {
         <Stat label="Open issues" value={openCount} sub={`${figures.critical} critical, ${figures.high} high`} tone={figures.critical ? "bad" : openCount ? "warn" : "good"} />
         <Stat label="Past the deadline" value={breached} sub={figures.dueSoon ? `${figures.dueSoon} more due in the next 36 hours` : "none due in the next 36 hours"} tone={breached ? "bad" : figures.dueSoon ? "warn" : "good"} />
         <Stat label="Open with no owner" value={unowned} sub={unowned ? "nobody is answerable yet" : "every open issue has an owner"} tone={unowned ? "bad" : "good"} />
-        <Stat label="Cost while open" value={figures.estimated ? `${formatMoney(m, figures.cost)}` : "—"} sub={figures.estimated ? figures.estimated === openCount ? `per month, all ${openCount} open issues estimated` : `per month, ${figures.estimated} of ${openCount} open issues estimated` : "no estimates yet"} />
+        <Stat label="Cost while open" value={figures.estimated ? `${formatMoney(m, figures.cost)}` : "—"} sub={figures.estimated ? <>{figures.estimated === openCount ? `per month from all ${openCount} open issues` : `per month from ${figures.estimated} of ${openCount} open issues`}{figures.rulesCost > 0 && <span data-testid="rules-cost" className="block">failing rules add {formatMoney(m, figures.rulesCost)} (<Link to="/missions" className="text-primary underline underline-offset-2">{formatMoney(m, figures.cost + figures.rulesCost)} in all</Link>)</span>}</> : "no estimates yet"} />
         <div className="col-span-2 lg:col-span-1 [&>*]:h-full"><Stat label="Closed" value={figures.closed} sub={figures.medianDays !== null ? `median ${figures.medianDays} day${figures.medianDays === 1 ? "" : "s"} from logged to closed` : "none closed yet"} /></div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
