@@ -120,6 +120,10 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 5 December, 03:50 CET: night rounds B23 and B24, issues and AI rules on a phone (783 tests)
+1. **Data quality issues on a phone**: a compact list (title, severity, owner, status on two lines) replaces the wide table. Phone 3237 -> 1937 px.
+2. **AI rules on a phone**: the primer lead shows two lines and the GDPR note stays on larger screens. Phone 3940 -> 3750 px.
+
 ### 5 December, 03:16 CET: night rounds B21 and B22, rule facts on a phone and one date format (777 tests)
 1. **Data quality rules, registers and retention on a phone**: the facts under each row read as label | value lines instead of a wrapped paragraph. Rules phone 4653 -> 4373 px, registers 2287 -> 2101, retention 2238 -> 2114.
 2. **Dates**: simulations and data quality issues use one shared day and day-time format; the Missions owner cost grid no longer leaves a lonely card on the last row.
