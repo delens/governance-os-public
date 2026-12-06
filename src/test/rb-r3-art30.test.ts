@@ -5,7 +5,7 @@ import { art9Letter, lifecycleWeaknesses, newProcessingActivity } from "@/domain
 
 describe("review-b R3: Article 30(2) for processors, Article 9(2) conditions, an HR record", () => {
   it("a processor record asks for the controllers it acts for and what it does for each, not a purpose or lawful basis", () => {
-    const a = { ...newProcessingActivity(), role: "processor" as const, controllerContact: "Us, privacy@us.example", security: "Encryption" };
+    const a = { ...newProcessingActivity(), role: "processor" as const, controllerContact: "Us, privacy@us.example", security: "Encryption", systemIds: ["s-erp"] };
     expect(recordGaps(a)).toEqual(["controllers we act for", "processing done for each controller"]);
     a.controllersServed = "Customer AB, privacy@customer.example"; a.processingForControllers = "Hosting of their order data";
     expect(recordGaps(a)).toEqual([]);

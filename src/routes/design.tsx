@@ -830,7 +830,7 @@ function ProcessRaciCard({ m, processId, issues, onDelete }: { m: ModelState; pr
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {issues.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : issues.map((i) => <span key={i} className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 font-medium text-destructive" title={RACI_WHY[i]}>{i}</span>)}
+        {issues.length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : issues.map((i) => <Badge key={i} variant="danger" title={RACI_WHY[i]}>{i}</Badge>)}
         <label className="flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={p.regulatory} onChange={(e) => edit((x) => { const t = x.processes.find((y) => y.id === p.id); if (t) t.regulatory = e.target.checked; })} />Compliance-critical</label>
       </div>
       {issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-destructive">{issues.map((i) => <li key={i}>{RACI_WHY[i]}</li>)}</ul>}
@@ -961,7 +961,7 @@ function RightsTab() {
                   <TableCell data-label="Decision owner"><RoleSelect m={m} value={d.ownerRoleId} className={ownerVacant ? "border-destructive" : undefined} onChange={(v) => v && upd(d.id, (t) => { t.ownerRoleId = v; })} /></TableCell>
                   <TableCell data-label="Escalates to"><RoleSelect m={m} value={d.escalationRoleId} onChange={(v) => v && upd(d.id, (t) => { t.escalationRoleId = v; })} /></TableCell>
                   <TableCell data-label="Threshold" className="min-w-48"><CommitInput value={d.threshold} label={`Threshold for ${d.decision}`} onCommit={(v) => upd(d.id, (t) => { t.threshold = v; })} /></TableCell>
-                  <TableCell data-label="Check">{flagsOf(d).length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="outline" data-testid="right-flag" className="whitespace-nowrap border-warning/40 bg-warning/15 text-xs text-warning-foreground" title={flagsOf(d).join("; ")}>{flagsOf(d)[0]}{flagsOf(d).length > 1 && ` +${flagsOf(d).length - 1}`}</Badge>}</TableCell>
+                  <TableCell data-label="Check">{flagsOf(d).length === 0 ? <Badge variant="secondary" className="text-xs">OK</Badge> : <Badge variant="warning" data-testid="right-flag" className="whitespace-nowrap text-xs" title={flagsOf(d).join("; ")}>{flagsOf(d)[0]}{flagsOf(d).length > 1 && ` +${flagsOf(d).length - 1}`}</Badge>}</TableCell>
                   <TableCell data-sc="action"><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Delete ${d.decision}`} onClick={() => remove(d.id)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
                 </TableRow>
               );

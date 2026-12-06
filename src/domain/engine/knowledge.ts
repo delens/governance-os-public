@@ -40,7 +40,8 @@ export function areaScores(m: ModelState): AreaScore[] {
     const target = m.targets[area.missionId] ?? 4;
     const artefactPct = Math.round(avg(area.artefacts.map((a) => ART_WEIGHT[effectiveArtefact(m, a.id)])) * 100);
     const actPct = activityPct(m, area.id);
-    const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
+    // An unanswered area adds nothing for maturity: the default level 1 is a placeholder, not something done.
+    const coverage = Math.round(((assessed ? maturity : 0) / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
     const vacantAccountable = area.activities.filter((a) => isVacant(getRole(m, a.A))).map((a) => a.name);
     const status = coverage >= 70 ? "Strong" : coverage >= 50 ? "Developing" : "Weak";
     return { area, maturity, assessed, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
@@ -73,7 +74,8 @@ export function missionCoverage(m: ModelState): MissionScore[] {
     const target = Math.round(avg(own.map((s) => s.target)) * 10) / 10;
     const artefactPct = Math.round(avg(own.map((s) => s.artefactPct)));
     const actPct = Math.round(avg(own.map((s) => s.activityPct)));
-    const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
+    // An unanswered area adds nothing for maturity: the default level 1 is a placeholder, not something done.
+    const coverage = Math.round(((assessed ? maturity : 0) / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
     const vacantAccountable = [...new Set(own.flatMap((s) => s.vacantAccountable))];
     const status = coverage >= 70 ? "Strong" as const : coverage >= 50 ? "Developing" as const : "Weak" as const;
     return { mission, maturity, assessed, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };

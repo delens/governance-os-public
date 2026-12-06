@@ -3,7 +3,8 @@ import { maturityFigure, seatCounts } from "@/domain/engine/maturity";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { GitCompare, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/gov/ui";
+import { PageHeader, StatFigure } from "@/components/gov/ui";
+import { healthTone, issuesTone, ownedTone, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { useModel } from "@/store/model";
 import { buildReport } from "@/domain/engine/report";
@@ -44,14 +45,8 @@ function Section({ n, title, children, note, breakBefore }: { n: number; title: 
   );
 }
 
-function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: string | undefined }) {
-  return (
-    <div className="min-w-0 px-3 py-3 sm:px-4 print:px-3 print:py-2">
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 font-mono text-2xl font-semibold tabular-nums print:text-xl">{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
+function Fig({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: string | undefined; tone?: Tone }) {
+  return <StatFigure className="px-3 py-3 sm:px-4 print:px-3 print:py-2" label={label} value={value} sub={sub} tone={tone} />;
 }
 
 function PackPage() {
@@ -108,7 +103,6 @@ function PackPage() {
             [data-testid="pack"] .pack-matrix td, [data-testid="pack"] .pack-matrix th { padding-top: 2px; padding-bottom: 2px; }
             [data-testid="pack-findings"] th:first-child,
             [data-testid="pack-findings"] td:first-child { white-space: nowrap; }
-            [data-testid="pack"] .pack-first-page { break-inside: avoid; }
             [data-testid="pack"] .pack-first-page .report-section { margin-top: 20px; }
             [data-testid="pack"] .pack-decisions > li { padding-top: 6px; padding-bottom: 6px; }
           }
@@ -126,10 +120,10 @@ function PackPage() {
           </header>
 
           <div className="mt-6 grid grid-cols-2 divide-x divide-border border-y bg-muted/30 sm:grid-cols-5 print:mt-4 print:grid-cols-5">
-            <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? undefined : "add " + ready.missing.join(" and ")} />
+            <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? undefined : "add " + ready.missing.join(" and ")} tone={ready.scored ? healthTone(s.health) : undefined} />
             <Fig label="Maturity" {...maturityFigure(m, s.maturity, s.maturityName)} />
-            <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
-            <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
+            <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" tone={ownedTone(s.owned)} />
+            <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} tone={issuesTone(s.openIssues, s.criticalIssues)} />
             <Fig label="Cost of poor quality" value={r.exposure ? money(r.exposure.total) : "—"} sub={r.exposure ? (sp?.exposure && sp.exposure.before !== sp.exposure.now ? `a month, was ${money(sp.exposure.before)}` : "a month, estimated") : "no estimates yet"} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground" data-testid="pack-asof">
@@ -163,17 +157,6 @@ function PackPage() {
                 </ul>
               </div>
             )}
-            {diff && (
-              <div className="mt-5 break-inside-avoid print:mt-3">
-                <h3 className="text-sm font-semibold">What changed</h3>
-                <p className="mt-1 text-xs text-muted-foreground">Saved file → current model</p>
-                <dl className="mt-2 grid grid-cols-1 divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 print:grid-cols-3 print:divide-x print:divide-y-0">
-                  <div className="py-2 sm:pr-3"><dt className="text-xs text-muted-foreground">Model health</dt><dd className="mt-1 font-mono text-sm">{health(diff.before.health)} → {health(diff.now.health)}</dd></div>
-                  <div className="py-2 sm:px-3"><dt className="text-xs text-muted-foreground">Maturity</dt><dd className="mt-1 font-mono text-sm">{diff.before.maturity} → {diff.now.maturity}</dd></div>
-                  <div className="py-2 sm:pl-3"><dt className="text-xs text-muted-foreground">Open findings</dt><dd className="mt-1 font-mono text-sm">{diff.before.findings} → {diff.now.findings}</dd></div>
-                </dl>
-              </div>
-            )}
           </Section>
 
         </div>
@@ -189,7 +172,7 @@ function PackPage() {
             </ul>
           </Section>
 
-        {sp && (
+        {sp && !diff && (
           <Section n={++section} title={`What changed since ${sp.since.label}`} note={`Compared with the period closed on ${sp.since.at.slice(0, 10)}.`}>
             <div data-testid="pack-since">
               <dl className="grid grid-cols-2 divide-y border-y sm:grid-cols-4 sm:divide-x sm:divide-y-0 print:grid-cols-4 print:divide-x print:divide-y-0">
@@ -228,6 +211,11 @@ function PackPage() {
         {diff && (
           <Section n={++section} title={`What changed since ${fileName}`} note={`Saved model version ${diff.before.version}, compared with now (version ${diff.now.version}). ${diff.total === 0 ? "No differences in the records compared." : `${diff.total} difference${diff.total === 1 ? "" : "s"}.`}`} breakBefore>
             <div data-testid="pack-changed">
+              <dl className="mb-3 grid grid-cols-1 divide-y border-y sm:grid-cols-3 sm:divide-x sm:divide-y-0 print:grid-cols-3 print:divide-x print:divide-y-0">
+                <div className="py-2 sm:pr-3"><dt className="text-xs text-muted-foreground">Model health</dt><dd className="mt-1 font-mono text-sm">{health(diff.before.health)} → {health(diff.now.health)}</dd></div>
+                <div className="py-2 sm:px-3"><dt className="text-xs text-muted-foreground">Maturity</dt><dd className="mt-1 font-mono text-sm">{diff.before.maturity} → {diff.now.maturity}</dd></div>
+                <div className="py-2 sm:pl-3"><dt className="text-xs text-muted-foreground">Open findings</dt><dd className="mt-1 font-mono text-sm">{diff.before.findings} → {diff.now.findings}</dd></div>
+              </dl>
               <ul className="divide-y text-sm">
                 {diff.groups.filter((g) => g.added.length + g.removed.length + g.changed.length > 0).map((g) => {
                   const lines = [...g.added.map((t) => `Added: ${t}`), ...g.removed.map((t) => `Removed: ${t}`), ...g.changed.map((c) => `Changed: ${c.name} (${c.what.join("; ")})`)];

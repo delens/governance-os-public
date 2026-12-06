@@ -70,6 +70,32 @@ export const effectivePassRate = (m: ModelState, r: DQRule): number => rollup(m,
 
 export interface BandSummary { green: number; amber: number; red: number; onTarget: number; total: number }
 
+export interface StakesPass { rate: number | null; results: number; red: number }
+
+/**
+ * Pass rate over business-rule-to-CDE results, split by whether the CDE feeds a report for the board, a regulator
+ * or outsiders (from the certified reports register; without one, from the reports named on the CDE) or only
+ * operational use. A red result on board or external data matters more than the same number on a stock screen.
+ */
+export function passRateByStakes(m: ModelState): { external: StakesPass; operational: StakesPass } {
+  const reports = m.reports ?? [];
+  const ext = new Set(reports.length
+    ? reports.filter((r) => r.audience === "board" || r.audience === "regulator" || r.audience === "external").flatMap((r) => r.cdeIds)
+    : m.cdes.filter((c) => c.regulatoryReports.length).map((c) => c.id));
+  const acc = { external: { sum: 0, n: 0, red: 0 }, operational: { sum: 0, n: 0, red: 0 } };
+  for (const r of businessRules(m)) {
+    const p = effectivePassRate(m, r);
+    for (const l of r.links) {
+      if (!m.cdes.some((c) => c.id === l.cdeId)) continue;
+      const a = ext.has(l.cdeId) ? acc.external : acc.operational;
+      a.sum += p; a.n++;
+      if (bandStatus(p, linkBands(r, l)) === "red") a.red++;
+    }
+  }
+  const out = (a: { sum: number; n: number; red: number }): StakesPass => ({ rate: a.n ? Math.round((a.sum / a.n) * 10) / 10 : null, results: a.n, red: a.red });
+  return { external: out(acc.external), operational: out(acc.operational) };
+}
+
 /** Green / amber / red count over every business-rule-to-CDE link, using rolled-up results. */
 export function bandSummary(m: ModelState): BandSummary {
   const out: BandSummary = { green: 0, amber: 0, red: 0, onTarget: 0, total: 0 };

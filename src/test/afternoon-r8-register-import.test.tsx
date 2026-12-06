@@ -103,7 +103,7 @@ describe("round 9: processing, retention, contracts and grouped notes", () => {
     expect(dest.retentionRules!.map((r) => r.processingActivityIds.length)).toEqual(src.retentionRules!.map((r) => r.processingActivityIds.length));
   });
 
-  it("data contracts set on existing flows round-trip; flows with a contract are skipped", () => {
+  it("data contracts set on existing flows round-trip; a second run finds them unchanged (review C B2)", () => {
     const src = createSeed();
     const withContract = src.flows.filter((f) => f.contract && f.contract.status !== "none");
     expect(withContract.length).toBeGreaterThan(0);
@@ -120,7 +120,9 @@ describe("round 9: processing, retention, contracts and grouped notes", () => {
     // a second run finds them all already done
     const again = previewRegister(dest, "contracts", exportContractsCsv(src));
     expect(again.items.length).toBe(0);
-    expect(again.skipped.length).toBeGreaterThanOrEqual(withContract.length);
+    expect(again.updates).toEqual([]);
+    expect(again.skipped).toEqual([]);
+    expect(again.unchanged).toBe(dest.flows.length);
   });
 
   it("a contract row for a flow that is not in the model is skipped with a reason", () => {

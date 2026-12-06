@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, R
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { bandSummary, businessRules, dimensionScorecard, issueTrend, technicalRules } from "@/domain/engine/dq";
+import { bandSummary, businessRules, dimensionScorecard, issueTrend, passRateByStakes, technicalRules, type StakesPass } from "@/domain/engine/dq";
 import type { ModelState } from "@/domain/types";
 import { Stat } from "./ui";
 import { currencyNote, dqExposure, exposureTrend, formatMoney, hasCostEstimates, type Exposure, type ExposurePoint } from "@/domain/engine/cost";
@@ -14,11 +14,16 @@ import { usePhoneWidth } from "@/lib/paging";
 /** Money in the open model's currency (read at render; components here re-render when the model changes). */
 const money = (n: number): string => formatMoney(useGov.getState().model, n);
 
+function StakesStat({ label, p }: { label: string; p: StakesPass }) {
+  return <Stat label={label} value={p.rate === null ? "—" : `${p.rate}%`} sub={p.results ? `${p.results} rule result${p.results === 1 ? "" : "s"}${p.red ? ` · ${p.red} below minimum` : " · none below minimum"}` : "No rule checks this data yet"} tone={p.rate === null ? undefined : p.red ? "bad" : p.rate >= 97 ? "good" : "warn"} />;
+}
+
 /** Data quality scorecard: pass rate by dimension against threshold, breaches and issue trend. */
 export function DqScorecard({ m }: { m: ModelState }) {
   const dims = useMemo(() => dimensionScorecard(m), [m]);
   const trend = useMemo(() => issueTrend(m), [m]);
   const bands = useMemo(() => bandSummary(m), [m]);
+  const stakes = useMemo(() => passRateByStakes(m), [m]);
   const exposure = useMemo(() => (hasCostEstimates(m) ? dqExposure(m) : undefined), [m]);
   const costTrend = useMemo(() => exposureTrend(m), [m]);
   const overall = dims.length ? Math.round((dims.reduce((a, d) => a + d.passRate * d.rules, 0) / dims.reduce((a, d) => a + d.rules, 0)) * 10) / 10 : 0;
@@ -31,6 +36,10 @@ export function DqScorecard({ m }: { m: ModelState }) {
         <Stat label="Dimensions below minimum" value={`${below} / ${dims.length}`} tone={below ? "bad" : "good"} />
         <Stat label="Rule-CDE results: green · amber · red" value={`${bands.green} · ${bands.amber} · ${bands.red}`} sub={bands.red ? `${bands.red} below minimum` : bands.amber ? `${bands.amber} below acceptable` : `${bands.onTarget} of ${bands.total} on target`} tone={bands.red ? "bad" : bands.amber ? "warn" : "good"} />
         <Stat label="Open issues (this month)" value={trend[trend.length - 1]?.open ?? 0} sub={`${trend[trend.length - 1]?.opened ?? 0} opened · ${trend[trend.length - 1]?.closed ?? 0} closed`} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="scorecard-stakes">
+        <StakesStat label="Data in board, regulator and external reports" p={stakes.external} />
+        <StakesStat label="Data for day-to-day operations" p={stakes.operational} />
       </div>
       <CostCard e={exposure} trend={costTrend} />
       <div className="grid gap-4 lg:grid-cols-2">

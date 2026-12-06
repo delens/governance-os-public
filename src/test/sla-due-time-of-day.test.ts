@@ -11,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 // so pinning a fixed date made this test fail on every later day (seen on 5 December).
 const DAY = new Date().toISOString().slice(0, 10);
 describe("demo findings do not depend on the time of day", () => {
-  it.each(["00:30", "08:59", "09:30", "12:00", "18:00", "23:30"])("50 findings at %s UTC", (hm) => {
+  it.each(["00:30", "08:59", "09:30", "12:00", "18:00", "23:30"])("49 findings at %s UTC", (hm) => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(`${DAY}T${hm}:00Z`));
     const ws = findWeaknesses(createSeed());

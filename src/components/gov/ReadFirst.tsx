@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 
 export type Fact = [label: string, value: ReactNode, warn?: boolean];
 
-/** A label above an editor, used inside the side drawer. */
+/** A labelled field in an editor: the caption names the group, so screen readers announce it with the control inside. */
 export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
-  return <div className={cn("space-y-1 text-xs", className)}><div className="font-medium text-muted-foreground">{label}</div>{children}</div>;
+  const id = useId();
+  return <div role="group" aria-labelledby={id} className={cn("space-y-1 text-xs", className)}><div id={id} className="font-medium text-muted-foreground">{label}</div>{children}</div>;
 }
 
 export function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
@@ -53,15 +54,22 @@ export function ReadFirstCard({ title, badge, lead, menu, facts, gaps, descripti
           {menu}
         </div>
       </CardContent>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
-          <SheetHeader>
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
-        </SheetContent>
-      </Sheet>
+      <RecordSheet open={open} onOpenChange={setOpen} title={title} description={description}>{children}</RecordSheet>
     </Card>
+  );
+}
+
+/** The side drawer that edits one record; the card view and the table view open the same one. */
+export function RecordSheet({ open, onOpenChange, title, description, children }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; description: ReactNode; children: ReactNode }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
+        </SheetHeader>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">{children}</div>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -30,9 +30,9 @@ describe("review-b R12: policy exceptions register", () => {
     expect(xs.every((x) => x.processId === "p-policy")).toBe(true);
     expect(openExceptionsPastExpiry(m)).toHaveLength(1);
     expect(xs.filter((x) => exceptionChecks(x).includes("awaiting-approval"))).toHaveLength(1);
-    // Complete entries: they add nothing to the "to complete" counts.
-    expect(xs.every((x) => exceptionGaps(x).length === 0)).toBe(true);
-    expect(registerGapCounts(m).exceptions).toBe(0);
+    // The expired one and the one waiting for a decision count as open in the register (review C, N2); fields are all filled.
+    expect(xs.filter((x) => exceptionGaps(x).length > 0).map((x) => x.status).sort()).toEqual(["approved", "requested"]);
+    expect(registerGapCounts(m).exceptions).toBe(2);
     expect(JSON.stringify(xs).toLowerCase()).not.toMatch(new RegExp(["ba", "nk"].join("")));
   });
   it("flags self-approval, approval without approver, no end date and over a year; closed ones need nothing", () => {

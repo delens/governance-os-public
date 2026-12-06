@@ -30,6 +30,6 @@ describe("a shorter menu", () => {
     expect(shell).toContain('<NavGroup label="Help" items={HELP} path={path} defaultOpen={false} />');
     expect(shell).toContain('<NavGroup label="Plan" items={PLAN} path={path} defaultOpen={false} />');
     expect(shell).toContain("const shown = open || active;");
-    expect(shell).toContain("window.localStorage.setItem(key");
+    expect(shell).toContain("storageSet(key");
   });
 });

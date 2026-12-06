@@ -4,6 +4,7 @@ import type { ModelState } from "@/domain/types";
 import { getSupabase } from "./client";
 import type { Json } from "./database.types";
 import { parsePlan, type PlanId } from "./plans";
+import { storageGet, storageRemove, storageSet } from "@/lib/safe-storage";
 
 export const WORKSPACE_ID_KEY = "govos-workspace-id";
 
@@ -30,13 +31,13 @@ export function modelFromWorkspace(raw: unknown): ModelState {
 
 export function rememberWorkspaceId(id: string | null): void {
   if (typeof window === "undefined") return;
-  if (id) localStorage.setItem(WORKSPACE_ID_KEY, id);
-  else localStorage.removeItem(WORKSPACE_ID_KEY);
+  if (id) storageSet(WORKSPACE_ID_KEY, id);
+  else storageRemove(WORKSPACE_ID_KEY);
 }
 
 export function rememberedWorkspaceId(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(WORKSPACE_ID_KEY);
+  return storageGet(WORKSPACE_ID_KEY);
 }
 
 /** Turns a cloud save/create error into a short sentence a person can act on. */

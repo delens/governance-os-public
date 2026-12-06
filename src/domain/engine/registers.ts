@@ -3,8 +3,7 @@ import { SURVIVORSHIP_RULES } from "../types";
 import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
-import { documentReviewOverdue, documentWeaknesses } from "./documents";
-import { recallDrillLine, traceabilityWeaknesses, traceChains } from "./traceability";
+import { traceabilityWeaknesses } from "./traceability";
 
 const DAY = 86400000;
 
@@ -72,7 +71,8 @@ export function activitiesBySystem(m: ModelState): Map<string, ProcessingActivit
   return out;
 }
 
-const owned = (m: ModelState, id: string | null | undefined) => !!id && !!getRole(m, id) && !isVacant(getRole(m, id));
+/** A role is set, exists and has a person in it. */
+export const owned = (m: ModelState, id: string | null | undefined) => !!id && !!getRole(m, id) && !isVacant(getRole(m, id));
 
 /** Checks on the master data, reference data and processing registers. */
 export function registerWeaknesses(m: ModelState, now = Date.now()): Omit<Weakness, "id">[] {
@@ -105,7 +105,7 @@ export function registerWeaknesses(m: ModelState, now = Date.now()): Omit<Weakne
       ? [!a.controllerContact?.trim() && "our name and contact", !a.controllersServed?.trim() && "controllers we act for", !a.processingForControllers?.trim() && "processing done for each controller", !a.security.trim() && "security measures"]
       : [
         !a.purpose.trim() && "purpose", a.lawfulBasis === "not-set" && "lawful basis", !a.dataSubjects.trim() && "data subjects", !a.dataCategories.trim() && "data categories",
-        !a.retention.trim() && "retention", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact",
+        !a.retention.trim() && "retention", !a.security.trim() && "security measures", !a.controllerContact?.trim() && "controller contact", !a.recipients.trim() && "recipients",
       ]).filter(Boolean) as string[];
     if (missing.length)
       out.push({ category: "Personal data", severity: missing.some((x) => ["lawful basis", "purpose", "controllers we act for"].includes(x)) ? "high" : "medium", title: `Processing record "${a.name}" is incomplete`, evidence: `Missing: ${missing.join(", ")}.`, impact: processor ? "A processor's record under Article 30(2) must name each controller it acts for and what it does for each." : "An Article 30 record without these fields will not satisfy a supervisory authority.", fix: "Complete the record with its owner.", link: { to: "/registers", tab: "processing" } });
@@ -284,32 +284,3 @@ export function dropFromRegisters(m: ModelState, ref: { systemId?: string; cdeId
   }
 }
 
-export interface RegisterSummaryRow { register: string; entries: number; openGaps: number; headline: string }
-
-/** One line per register for the steering report and the blueprint. */
-export function registerSummary(m: ModelState, now = Date.now()): RegisterSummaryRow[] {
-  const ws = [...registerWeaknesses(m, now), ...lifecycleWeaknesses(m, now)];
-  const count = (cats: string[], pred: (t: string) => boolean = () => true) => ws.filter((w) => cats.includes(w.category) && pred(w.title)).length;
-  const crit = criticalFlows(m);
-  const agreed = crit.filter((f) => f.contract?.status === "agreed").length;
-  const reports = reportAssets(m);
-  const certified = reports.filter((r) => r.status === "certified" && !recertificationOverdue(r, now)).length;
-  const pd = (m.systems ?? []).filter((s) => s.personalData);
-  const listed = pd.length - personalDataSystemsWithoutRecord(m).length;
-  return [
-    { register: "Master data", entries: masterEntities(m).length, openGaps: count(["Master data"]), headline: `${masterEntities(m).filter((e) => owned(m, e.ownerRoleId) && e.matchRule.trim() && e.survivorship.trim()).length} of ${masterEntities(m).length} entities with a named owner, match and survivorship rules` },
-    { register: "Reference code lists", entries: codeLists(m).length, openGaps: count(["Reference data"]), headline: `${codeLists(m).filter((c) => !codeListOverdue(c, now)).length} of ${codeLists(m).length} reviewed on time` },
-    { register: "Processing records (GDPR Art. 30)", entries: processingActivities(m).length, openGaps: count(["Personal data"]), headline: `${listed} of ${pd.length} systems with personal data listed in a record` },
-    { register: "Retention schedule", entries: retentionRules(m).length, openGaps: count(["Retention"]), headline: `${retentionRules(m).filter((r) => !disposalOverdue(r, now)).length} of ${retentionRules(m).length} rules with evidenced disposal or on hold` },
-    { register: "Certified reports", entries: reports.length, openGaps: count(["Certified reports"]), headline: certifiedHeadline(certified, reports.length, reports.filter((r) => r.status === "certified" && failingCdesOf(m, r).length).length) },
-    { register: "Traceability", entries: traceChains(m).length, openGaps: count(["Traceability"]), headline: traceChains(m).length ? `${traceChains(m).filter((t) => t.status === "ready").length} of ${traceChains(m).length} batch, lot or material elements traceable end to end without an unchecked manual step; ${recallDrillLine(m)}` : "No batch, lot or material element is marked critical" },
-    { register: "Documents", entries: (m.documents ?? []).length, openGaps: documentWeaknesses(m, now).length, headline: `${(m.documents ?? []).filter((d) => d.status === "approved" && !documentReviewOverdue(d, now)).length} of ${(m.documents ?? []).filter((d) => d.status !== "retired").length} documents approved and within their review date` },
-    { register: "Data contracts", entries: (m.flows ?? []).filter((f) => f.contract && f.contract.status !== "none").length, openGaps: count(["Data contracts"]), headline: `${agreed} of ${crit.length} flows carrying critical data under an agreed contract` },
-  ];
-}
-
-function certifiedHeadline(certified: number, total: number, onRed: number): string {
-  const base = `${certified} of ${total} reports with a valid certificate`;
-  if (!onRed) return `${base}; none uses red data`;
-  return `${base}; ${onRed} certified ${onRed === 1 ? "report uses" : "reports use"} red data`;
-}

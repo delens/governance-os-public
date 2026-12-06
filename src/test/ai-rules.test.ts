@@ -57,8 +57,12 @@ describe("AI data rules: gaps", () => {
   it("keeps personal-data internal rules with written conditions out of the gap list", () => {
     expect(kinds(withRules([rule({ sensitivity: "Personal data", conditions: "Summaries only; exclude names and contact details." })]))).toEqual([]);
   });
-  it.each(["Internal", "Confidential", "Public"] as const)("does not require conditions for %s data restricted to internal tools", (sensitivity) => {
+  it.each(["Internal", "Public"] as const)("does not require conditions for %s data restricted to internal tools", (sensitivity) => {
     expect(kinds(withRules([rule({ sensitivity, conditions: "" })]))).toEqual([]);
+  });
+  it("requires conditions for Confidential data restricted to internal tools (review C D1)", () => {
+    expect(kinds(withRules([rule({ sensitivity: "Confidential", conditions: "" })]))).toEqual(["conditions"]);
+    expect(kinds(withRules([rule({ sensitivity: "Confidential", conditions: "Order totals only" })]))).toEqual([]);
   });
   it("preserves the demo’s completed personal-data internal-tool examples", () => {
     const examples = AI_RULES.filter((r) => r.sensitivity === "Personal data" && r.permission === "Internal AI tools only");
@@ -79,9 +83,9 @@ describe("AI data rules: gaps", () => {
   it("flags missing tools and missing logging only where they matter", () => {
     expect(kinds(withRules([rule({ tools: "" })]))).toEqual(["tools"]);
     expect(kinds(withRules([rule({ tools: "", permission: "Not allowed" })]))).toEqual([]);
-    expect(kinds(withRules([rule({ sensitivity: "Confidential", logged: false })]))).toEqual(["logging"]);
+    expect(kinds(withRules([rule({ sensitivity: "Confidential", conditions: "Order totals only", logged: false })]))).toEqual(["logging"]);
     expect(kinds(withRules([rule({ sensitivity: "Public", logged: false })]))).toEqual([]);
-    const m = withRules([rule({ sensitivity: "Confidential", logged: false })]);
+    const m = withRules([rule({ sensitivity: "Confidential", conditions: "Order totals only", logged: false })]);
     applyAiGap(m, aiRuleGaps(m)[0]!);
     expect(m.aiRules[0]!.logged).toBe(true);
   });
@@ -228,7 +232,7 @@ describe("AI data rules: Review auto-fix and import", () => {
     const old = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
     const m = withRules([
       rule({ id: "a", sensitivity: "Personal data", permission: "Allowed", conditions: "Remove names first" }),
-      rule({ id: "b", sensitivity: "Confidential", logged: false }),
+      rule({ id: "b", sensitivity: "Confidential", conditions: "Order totals only", logged: false }),
       rule({ id: "c", reviewed: old }),
     ]);
     expect(kinds(m).sort()).toEqual(["logging", "personal_allowed", "review"]);
@@ -278,7 +282,8 @@ describe("ruleNeedsDetails (matrix toast nudge)", () => {
   });
   it("does not nudge when conditions are written or not needed", () => {
     expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Internal AI tools only", conditions: "Names removed" }))).toBe(false);
-    expect(ruleNeedsDetails(m, base({ sensitivity: "Confidential", permission: "Internal AI tools only" }))).toBe(false);
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Confidential", permission: "Internal AI tools only", conditions: "Order totals only" }))).toBe(false);
+    expect(ruleNeedsDetails(m, base({ sensitivity: "Confidential", permission: "Internal AI tools only" }))).toBe(true);
     expect(ruleNeedsDetails(m, base({ sensitivity: "Personal data", permission: "Not allowed", tools: "" }))).toBe(false);
   });
 

@@ -4,7 +4,7 @@
  * Pure: parse, preview, then apply. Rows whose name already exists are skipped; unknown owners, systems
  * and data elements become notes, never new records.
  */
-import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
+import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
 import type { Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
@@ -227,6 +227,17 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
       systemsCol(["systems"], "Systems", (r, ids) => { r.systemIds = ids; }),
       roleCol(["owner", "data owner"], "Owner", (r, id) => { r.ownerRoleId = id; }),
       enumCol(["dpia"], "DPIA", ["done", "needed", "not-needed", "not-assessed"] as const, (r, v) => { r.dpia = v; }),
+      {
+        headers: ["role", "our role", "gdpr role"], label: "Role",
+        set: (r, v, c) => {
+          if (!v.trim()) return;
+          const n = norm(v);
+          const hit = PROCESSING_ROLES.find((x) => norm(x.id) === n || norm(x.label) === n || norm(x.label.replace(/\s*\(.*\)\s*$/, "")) === n);
+          if (!hit) c.warn(`Role "${v}" is not one of ${PROCESSING_ROLES.map((x) => x.label).join(", ")}, so it is left as it was.`); else r.role = hit.id;
+        },
+      },
+      textCol(["controllers served", "controllers we act for"], "Controllers served", (r, v) => { if (v) r.controllersServed = v; }),
+      textCol(["processing for controllers", "processing done for each controller"], "Processing for controllers", (r, v) => { if (v) r.processingForControllers = v; }),
     ],
     template: "Name,Purpose,Lawful basis,Data subjects,Data categories,Recipients,Transfers,Retention,Security,Systems,Owner,DPIA\nCustomer orders,Fulfil and invoice orders,Contract (Art. 6(1)(b)),Customers,Name; address; order history,Carrier,None,10 years,Access control; encryption,,Sales Data Owner,not-assessed\n",
   },
@@ -333,9 +344,12 @@ export interface RegisterPreview {
 
 /**
  * Data contracts belong to a flow, so a row names the flow (From and To systems) and the contract is set on it.
- * A flow that already has a contract, or that is not in the model, is skipped.
+ * A flow that is not in the model is skipped. A flow that already has a contract counts as unchanged, or as an
+ * update of the fields the row fills in when they differ and updating is on (the same as the other registers).
  */
-function previewContracts(m: ModelState, text: string): RegisterPreview {
+const CONTRACT_LABEL: Record<string, string> = { status: "Contract status", producerRoleId: "Producer", consumerRoleId: "Consumer", schema: "Schema", freshnessHours: "Freshness hours", ruleIds: "Rules", version: "Version", changeNotice: "Change notice" };
+
+function previewContracts(m: ModelState, text: string, opts: { update?: boolean } = {}): RegisterPreview {
   const out: RegisterPreview = { kind: "contracts", items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };
   const rows = parseTable(text);
   if (!rows.length) return { ...out, skipped: [{ row: 1, reason: "Nothing to import: paste a table with a header row." }] };
@@ -363,18 +377,25 @@ function previewContracts(m: ModelState, text: string): RegisterPreview {
     const a = sysId(m, from), b = sysId(m, to);
     const flow = a && b ? (m.flows ?? []).find((f) => f.from === a && f.to === b) : undefined;
     if (!flow) { out.skipped.push({ row: rowNo, reason: `No flow from "${from}" to "${to}" in the model. Add the hop in the Catalogue first.` }); return; }
-    if (flow.contract && flow.contract.status !== "none") { out.skipped.push({ row: rowNo, reason: `The flow "${from}" to "${to}" already has a contract.` }); return; }
     if (seen.has(flow.id)) { out.skipped.push({ row: rowNo, reason: `"${from}" to "${to}" appears earlier in the sheet.` }); return; }
     seen.add(flow.id);
-    if (stAt >= 0 && norm(r[stAt] ?? "") === "none") { out.skipped.push({ row: rowNo, reason: "No contract in this row (status none)." }); return; }
-    const c = emptyContract();
-    const ctx: Ctx = { m, warn: (message) => out.warnings.push({ row: rowNo, message }) };
+    const existing = flow.contract && flow.contract.status !== "none" ? flow.contract : undefined;
+    // No contract in the row and none on the flow: the same as the model, so nothing to add or skip.
+    if (!existing && stAt >= 0 && norm(r[stAt] ?? "") === "none") { out.unchanged++; return; }
+    const c = existing ? structuredClone(existing) : emptyContract();
+    // Warnings only matter for rows that will change something: new contracts, or updates the person opted in to.
+    const ctx: Ctx = { m, warn: (message) => { if (!existing || opts.update) out.warnings.push({ row: rowNo, message }); } };
     if (stAt >= 0 && (r[stAt] ?? "").trim()) {
       const hit = (["none", "draft", "agreed"] as const).find((o) => norm(o) === norm(r[stAt]!));
-      if (!hit) ctx.warn(`Contract status "${r[stAt]}" is not none, draft or agreed, so draft is used.`); else c.status = hit;
+      if (!hit) ctx.warn(`Contract status "${r[stAt]}" is not none, draft or agreed, so ${existing ? "the status is left as it is" : "draft is used"}.`); else c.status = hit;
     }
     for (const { d, at } of cols) { const v = (r[at] ?? "").trim(); if (v) d.set(c, v, ctx); }
-    out.items.push({ id: flow.id, contract: c } as Rec);
+    if (!existing) { out.items.push({ id: flow.id, contract: c } as Rec); return; }
+    const exRec = existing as unknown as Record<string, unknown>, nwRec = c as unknown as Record<string, unknown>;
+    const keys = changedKeys(exRec, nwRec);
+    if (!keys.length) { out.unchanged++; return; }
+    if (!opts.update) out.skipped.push({ row: rowNo, reason: EXISTING_REASON });
+    out.updates.push({ id: flow.id, name: `${from} → ${to}`, row: rowNo, changes: keys.map((k) => ({ column: CONTRACT_LABEL[k] ?? k, from: describeValue(m, exRec[k]), to: describeValue(m, nwRec[k]) })), patch: { contract: c } });
   });
   return out;
 }
@@ -440,7 +461,7 @@ function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
     case "retention": return retentionRules(m);
     case "exceptions": return policyExceptions(m);
     case "systems": return m.systems;
-    case "flows": return m.flows as unknown as Rec[];
+    case "flows": case "contracts": return m.flows as unknown as Rec[];
     default: return [];
   }
 }
@@ -477,7 +498,7 @@ function planRegisterUpdate(m: ModelState, spec: Spec<Rec & Record<string, unkno
 }
 
 export function previewRegister(m: ModelState, kind: RegisterKind, text: string, opts: { update?: boolean } = {}): RegisterPreview {
-  if (kind === "contracts") return previewContracts(m, text);
+  if (kind === "contracts") return previewContracts(m, text, opts);
   if (kind === "flows") return previewFlows(m, text, opts);
   const spec = SPECS[kind] as unknown as Spec<Rec & Record<string, unknown>>;
   const empty: RegisterPreview = { kind, items: [], skipped: [], warnings: [], columns: [], updates: [], unchanged: 0 };

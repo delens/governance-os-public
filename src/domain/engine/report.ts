@@ -14,7 +14,7 @@ import { itemOwnerRoleId, reviewCounts, reviewerOptions, reviewQueue } from "./d
 import { missionForArea } from "../missions";
 import { horizonLabel, ninetyDayPlan, planAction, planReason } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
-import { registerSummary, type RegisterSummaryRow } from "./registers";
+import { registerSummary, type RegisterSummaryRow } from "./register-gaps";
 import { recallDrills } from "./traceability";
 import { ownerOfFinding, ownerParam } from "./owner-focus";
 import type { Weakness } from "../types";

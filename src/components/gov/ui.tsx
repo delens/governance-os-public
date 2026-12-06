@@ -48,12 +48,24 @@ export const GapBadge = ({ gap }: { gap: number }) => (
   </Badge>
 );
 
-export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
+import type { Tone } from "@/lib/tone";
+const toneText = (tone: Tone) => cn(tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive");
+
+/** The label, number and note of a Stat card without the card, for bands of figures (committee pack, steering report). */
+export function StatFigure({ label, value, sub, tone, className }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone; className?: string }) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <div className="text-xs font-semibold uppercase leading-4 tracking-[0.045em] text-muted-foreground">{label}</div>
+      <div className={cn("mt-1.5 font-mono text-2xl font-semibold leading-none tabular-nums print:text-xl", toneText(tone))}>{value}</div>
+      {sub && <div className="mt-2 text-xs leading-relaxed text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
   return (
     <Card><CardContent className="p-3 sm:p-5 sm:pt-0">
-      <div className="text-xs font-semibold uppercase leading-4 tracking-[0.045em] text-muted-foreground">{label}</div>
-      <div className={cn("mt-1.5 font-mono text-2xl font-semibold leading-none tabular-nums", tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")}>{value}</div>
-      {sub && <div className="mt-2 text-xs leading-relaxed text-muted-foreground">{sub}</div>}
+      <StatFigure label={label} value={value} sub={sub} tone={tone} />
     </CardContent></Card>
   );
 }

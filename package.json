@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:static": "GOVOS_STATIC=1 vite build"
+    "build:static": "GOVOS_STATIC=1 vite build",
+    "typecheck": "tsc --noEmit -p ."
   },
   "overrides": {
     "rolldown": "1.2.1",

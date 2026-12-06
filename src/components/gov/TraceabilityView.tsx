@@ -8,12 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/gov/help";
 import { cn } from "@/lib/utils";
-import { recallCallList, recallDrills, recallPrintHtml, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
+import { recallCallList, recallDrills, traceChains, type TraceChain, type TraceHop } from "@/domain/engine/traceability";
 import { recallCsv } from "@/domain/engine/audit";
 import { download } from "@/lib/gov-utils";
 import { companyLabel } from "@/domain/engine/helpers";
 import { useGov } from "@/store/model";
 import type { ModelState } from "@/domain/types";
+import { printOnly } from "@/lib/print-only";
 
 const STATUS: Record<TraceChain["status"], { label: string; tone: string; Icon: typeof CircleCheck }> = {
   ready: { label: "Recall-ready", tone: "border-success/40 bg-success/10 text-success", Icon: CircleCheck },
@@ -124,26 +125,20 @@ function RecallDrill({ m, chain }: { m: ModelState; chain: TraceChain }) {
   const last = drills[0];
   const file = `recall-drill-${(lot.trim() || chain.cdeName).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
   return (
-    <Card data-testid="recall-drill">
+    <Card data-testid="recall-drill" data-print-card>
       <CardHeader className="pb-2">
         <CardTitle>Recall drill</CardTitle>
+        <p className="hidden text-sm print:block" data-testid="recall-print-heading">{companyLabel(m)} · call list for {chain.cdeName}{lot.trim() ? `, lot ${lot.trim()}` : ""}{since ? `, produced or received since ${since}` : ""}. Printed {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</p>
         <p className="text-xs text-muted-foreground">Practise a recall before you need one: name a lot and a date, and get the systems to query in order, who to call for each and what to ask.</p>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3 print:hidden">
           <label className="space-y-1 text-xs"><span className="block font-medium">Lot or batch</span>
             <input value={lot} onChange={(e) => setLot(e.target.value)} placeholder="e.g. L-2026-1142" className="h-8 w-48 rounded-md border bg-background px-2 text-sm" aria-label="Lot or batch number" /></label>
           <label className="space-y-1 text-xs"><span className="block font-medium">Produced or received since</span>
             <input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm" aria-label="Since date" /></label>
           <Button size="sm" variant="outline" onClick={() => download(file, recallCsv(rows), "text/csv;charset=utf-8")}><Download className="h-4 w-4" />Download call list (CSV)</Button>
-          <Button size="sm" variant="outline" data-testid="print-call-list" onClick={() => {
-            const w = window.open("", "_blank");
-            if (!w) { toast.error("Allow pop-ups for this site to print the call list."); return; }
-            w.document.write(recallPrintHtml({ company: companyLabel(m), cdeName: chain.cdeName, lot, since, rows }));
-            w.document.close();
-            w.focus();
-            w.print();
-          }}><Printer className="h-4 w-4" />Print call list</Button>
+          <Button size="sm" variant="outline" data-testid="print-call-list" onClick={() => printOnly(document.querySelector('[data-testid="recall-drill"]'))}><Printer className="h-4 w-4" />Print call list</Button>
           <Button size="sm" onClick={() => { record(chain.cdeId, lot, since); toast.success("Drill recorded", { description: "It is in the change log, and the steering report and blueprint show the last drill." }); }}><ClipboardCheck className="h-4 w-4" />Record this drill</Button>
         </div>
         <p className="text-xs text-muted-foreground" data-testid="last-drill">{last ? <>Last recorded drill: {new Date(last.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, {last.label} ({last.detail}). {drills.length > 1 ? `${drills.length} drills on record.` : ""}</> : "No drill recorded yet. Record one after you have walked through the list, so the report can show it was practised."}</p>

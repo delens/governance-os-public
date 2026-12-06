@@ -16,10 +16,10 @@ describe("evening E10: a mission nobody has assessed is not reported as a maturi
     expect(answered.size).toBe(1);
     expect(gaps[0]!.title).toMatch(/^Maturity gap in Decide/);
   });
-  it("Halvard stays at 38 with 50 findings, 7 critical", () => {
+  it("Halvard is at 39 with 49 findings since review C (no Never reviewed on an undecided AI rule), 7 critical", () => {
     const ws = findWeaknesses(createSeed());
-    expect(healthScore(ws)).toBe(38);
-    expect(ws.length).toBe(50);
+    expect(healthScore(ws)).toBe(39);
+    expect(ws.length).toBe(49);
     expect(ws.filter((w) => w.severity === "critical").length).toBe(7);
   });
 });

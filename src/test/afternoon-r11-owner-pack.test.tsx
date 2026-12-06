@@ -135,8 +135,11 @@ describe("committee pack", () => {
     const file = new File([modelFileText(saved)], "saved.json", { type: "application/json" });
     fireEvent.change(screen.getByTestId("pack-file"), { target: { files: [file] } });
     await waitFor(() => expect(screen.getByTestId("pack-changed")).toBeTruthy());
-    expect(screen.getByTestId("pack-section-5").textContent).toMatch(/What changed since saved\.json/);
-    expect(screen.getByTestId("pack-section-6").textContent).toMatch(/Gaps in ownership/);
+    // One comparison only (review C B5): the chosen file replaces the last-period section and the page-one summary.
+    expect(screen.getByTestId("pack-section-4").textContent).toMatch(/What changed since saved\.json/);
+    expect(screen.getByTestId("pack-section-5").textContent).toMatch(/Gaps in ownership/);
+    expect((screen.getByTestId("pack").textContent ?? "").match(/What changed/g)?.length).toBe(1);
+    expect(screen.queryByTestId("pack-since")).toBeNull();
     expect(screen.getByTestId("pack-changed").textContent).toMatch(/1 added/);
   });
   it("a file that is not a model shows a message and no section", async () => {

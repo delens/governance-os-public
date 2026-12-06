@@ -180,6 +180,7 @@ export interface Gap { to: string; label: string; why: string }
 /** Everything above the fold: the workspace bar and one card saying what to do next. */
 export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?: boolean }) {
   const m = useModel();
+  const own = useIsOwn();
   const visited = useVisited();
   const j = computeJourney(m, visited);
   const { plan } = useAuth();
@@ -191,7 +192,9 @@ export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?:
   return (
     <section aria-label="Start here" className="space-y-3">
       <PendingDiagnosticCard />
-      <ModeChooser compact={fresh} />
+      {/* On the demo the biggest gap and the figures lead; the three ways in wait behind "Switch model" (review C U3). */}
+      <ModeChooser compact={fresh || (!own && !m.example)} />
+      <FirstSteps />
       {gap ? (
         <Card variant="highlighted" className="border-l-4 border-l-primary">
           <CardContent className="grid items-center gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
@@ -231,6 +234,40 @@ export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?:
         </Card>
       )}
     </section>
+  );
+}
+
+/** Your own model, just started (from the 3-minute check or empty): the first two things to put in, in plain steps. No AI. */
+export function FirstSteps() {
+  const m = useModel();
+  const own = useIsOwn();
+  if (!own || m.example) return null;
+  const systems = (m.systems ?? []).length;
+  const named = m.roles.filter((r) => r.holder).length;
+  if (systems >= 3 && named >= 3) return null;
+  type StepLink = { to: string; label: string; search?: Record<string, string> };
+  const steps: { id: string; done: boolean; title: string; body: string; links: StepLink[] }[] = [
+    { id: "systems", done: systems >= 3, title: "Add your 3 main systems", body: "Usually the ERP, the CRM and wherever the reports are built. Already keep a list in Excel? Import it instead.", links: [{ to: "/catalog", label: "Add systems" }, { to: "/import", label: "Import a CSV" }] },
+    { id: "roles", done: named >= 3, title: "Put names in the starter roles", body: "The data owner, steward and custodian seats are ready. Type the person who holds each; nobody needs an account.", links: [{ to: "/design", label: "Name the roles", search: { tab: "roles" } }] },
+  ];
+  return (
+    <Card data-testid="first-steps" className="shadow-none">
+      <CardContent className="p-4 sm:p-5">
+        <div className="text-xs font-semibold text-primary">Your first two steps</div>
+        <ol className="mt-2 space-y-3 text-sm">
+          {steps.map((st, i) => (
+            <li key={st.id} data-testid={`first-step-${st.id}`} data-done={st.done} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+              {st.done ? <Check className="mt-0.5 h-4 w-4 text-success" aria-label="Done" /> : <span className="mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border text-xs font-semibold" aria-hidden>{i + 1}</span>}
+              <div className="min-w-0">
+                <div className={cn("font-medium", st.done && "text-muted-foreground line-through")}>{st.title}</div>
+                {!st.done && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{st.body}</p>}
+                {!st.done && <div className="mt-1.5 flex flex-wrap gap-2">{st.links.map((l, k) => <Button key={l.to} asChild size="sm" variant={k === 0 ? "default" : "outline"} className="h-10 sm:h-8"><Link to={l.to} {...(l.search ? { search: l.search as never } : {})}>{l.label}</Link></Button>)}</div>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }
 

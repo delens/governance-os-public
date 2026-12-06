@@ -10,7 +10,7 @@ import { RACI_MEANING, raciAssignments } from "@/domain/engine/raci";
 import { findWeaknesses } from "@/domain/engine/validation";
 import type { AiRule, ModelState } from "@/domain/types";
 
-const rule = (patch: Partial<AiRule>): AiRule => ({ ...newAiRule(), id: "x", source: "Test source", ownerRoleId: "r-hodg", sensitivity: "Internal", permission: "Internal AI tools only", tools: "Tool A", logged: true, reviewed: new Date().toISOString().slice(0, 10), ...patch });
+const rule = (patch: Partial<AiRule>): AiRule => ({ ...newAiRule(), id: "x", source: "Test source", ownerRoleId: "r-hodg", sensitivity: "Internal", permission: "Internal AI tools only", tools: "Tool A", logged: true, conditions: "Totals only", reviewed: new Date().toISOString().slice(0, 10), ...patch });
 const withRules = (rules: AiRule[]): ModelState => { const m = createSeed(); m.aiRules = rules; return m; };
 const kinds = (m: ModelState) => aiRuleGaps(m).map((g) => g.kind);
 const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createSeed } from "../domain/seed";
-import { registerSummary } from "../domain/engine/registers";
+import { registerSummary } from "../domain/engine/register-gaps";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 

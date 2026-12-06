@@ -27,7 +27,7 @@ describe("day round D6: each register shows how many entries still need work", (
   it("counts entries to complete per register with the same checks the cards use", () => {
     const m = useGov.getState().model;
     const c = registerGapCounts(m);
-    expect(c.master).toBe(masterEntities(m).filter((e) => masterGaps(e).length).length);
+    expect(c.master).toBe(masterEntities(m).filter((e) => masterGaps(m, e).length).length);
     expect(c.master).toBeGreaterThan(0);
     expect(flowContractGaps(undefined, true)).toEqual(["a contract for this critical flow"]);
     expect(flowContractGaps(undefined, false)).toEqual([]);

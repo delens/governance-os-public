@@ -165,7 +165,7 @@ function MasterTab() {
               ["Key attributes", attr.total ? (attr.settled === attr.total ? `${attr.total}, each with a survivorship rule` : `${attr.total}, ${attr.total - attr.settled} without a winning system`) : "None listed", !attr.total || attr.settled < attr.total],
               ["Complete golden records", e.completePct === undefined ? "Not measured" : `${e.completePct}%`, e.completePct === undefined],
               ["Waiting for a steward", e.stewardQueue === undefined ? "Not counted" : `${e.stewardQueue.toLocaleString("en-GB")} possible duplicate${e.stewardQueue === 1 ? "" : "s"}`]]}
-            gaps={masterGaps(e)} description="Master data entity. Each field saves when you leave it.">
+            gaps={masterGaps(m, e)} description="Master data entity. Each field saves when you leave it.">
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of master entity ${e.id}`} value={e.name} onCommit={(v) => upd(e.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Domain">
                 <Select value={e.domain} onValueChange={(v) => upd(e.id, (t) => { t.domain = v as Domain; })}>
@@ -225,7 +225,7 @@ function ReferenceTab() {
           <ReadFirstCard key={c.id} testId="code-list-row" title={c.name} badge={<Badge variant={late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `Review due ${c.reviewDue.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${c.name}`} items={[{ label: "Delete code list", destructive: true, onClick: () => remove(c.id) }]} />}
             facts={[["Standard", c.standard || "Internal"], ["Owner", roleName(c.ownerRoleId), !c.ownerRoleId], ["Maintained in", sysName(c.systemId), !c.systemId], ["Values", c.values.toLocaleString("en-GB")], ["Next review", c.reviewDue.slice(0, 10) || "Not set", late], ["Change process", c.changeProcess.trim() || "Not written", !c.changeProcess.trim()]]}
-            gaps={codeListGaps(c)} description="Code list. Each field saves when you leave it.">
+            gaps={codeListGaps(m, c)} description="Code list. Each field saves when you leave it.">
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of code list ${c.id}`} value={c.name} onCommit={(v) => upd(c.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="Standard"><CommitInput label={`Standard for ${c.name}`} placeholder="e.g. ISO 4217, or Internal" value={c.standard} onCommit={(v) => upd(c.id, (t) => { t.standard = v || "Internal"; })} /></Field>
               <Field label="Owner"><RoleSelect m={m} value={c.ownerRoleId} allowNone label={`Owner of ${c.name}`} onChange={(v) => upd(c.id, (t) => { t.ownerRoleId = v ?? null; })} /></Field>
@@ -457,7 +457,7 @@ function RetentionTab() {
           <ReadFirstCard key={r.id} testId="retention-row" title={r.recordClass} badge={<Badge variant={r.legalHold ? "secondary" : late ? "destructive" : "secondary"} className="whitespace-nowrap text-xs">{r.legalHold ? "Legal hold" : late ? (r.action === "archive" ? "Archive run not evidenced" : "Disposal not evidenced") : `${r.action === "archive" ? "Archived" : "Disposed"} ${r.lastDisposal.slice(0, 10)}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${r.recordClass}`} items={[{ label: "Delete retention rule", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Kept for", `${r.months} months`], ["Clock starts at", r.trigger.trim() || "Not set", !r.trigger.trim()], ["At the end", ACTIONS.find((a) => a.id === r.action)?.label ?? r.action], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Why this period", r.basis.trim() || "Not written", !r.basis.trim()], [r.action === "archive" ? "Last archive run" : "Last disposal run", r.lastDisposal.slice(0, 10) || "Never", late && !r.legalHold]]}
-            gaps={retentionGaps(r)} description="Retention rule. Each field saves when you leave it.">
+            gaps={retentionGaps(m, r)} description="Retention rule. Each field saves when you leave it.">
               <Field label="Record class" className="sm:col-span-2"><CommitInput label={`Record class ${r.id}`} value={r.recordClass} onCommit={(v) => upd(r.id, (t) => { t.recordClass = v || t.recordClass; })} /></Field>
               <Field label="Kept for (months)"><CommitInput type="number" min={0} label={`Months kept for ${r.recordClass}`} value={r.months} onCommit={(v) => upd(r.id, (t) => { t.months = Math.max(0, Math.round(Number(v) || 0)); })} /></Field>
               <Field label="Clock starts at"><CommitInput label={`Trigger for ${r.recordClass}`} placeholder="e.g. end of the contract" value={r.trigger} onCommit={(v) => upd(r.id, (t) => { t.trigger = v; })} /></Field>
@@ -525,7 +525,7 @@ function ReportsTab() {
           <ReadFirstCard key={r.id} testId="report-row" title={r.name} badge={<><Badge variant={r.status === "certified" && !expired ? "secondary" : exposed || expired ? "destructive" : "outline"} className="whitespace-nowrap text-xs">{expired ? "Certificate expired" : STATUSES.find((x) => x.id === r.status)!.label}</Badge>{failing.length > 0 && <Badge variant="destructive" className="whitespace-nowrap text-xs">{failing.length} red CDE{failing.length === 1 ? "" : "s"}</Badge>}</>}
             menu={<OverflowMenu label={`Actions for ${r.name}`} items={[{ label: "Delete report", destructive: true, onClick: () => remove(r.id) }]} />}
             facts={[["Audience", AUDIENCES.find((a) => a.id === r.audience)?.label ?? r.audience], ["Owner", roleName(r.ownerRoleId), !r.ownerRoleId], ["Built in", sysName(r.systemId), !r.systemId], ["Recertify by", r.recertifyDue.slice(0, 10) || "Not set", expired], ["Critical data", r.cdeIds.length ? `${r.cdeIds.length} linked: ${r.cdeIds.slice(0, 3).map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}${r.cdeIds.length > 3 ? ` and ${r.cdeIds.length - 3} more` : ""}` : "None linked", !r.cdeIds.length]]}
-            gaps={reportGaps(r)} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
+            gaps={reportGaps(m, r)} description="Report and its certification. Each field saves when you leave it." sub={failing.length > 0 ? <p className="text-xs text-destructive">Below the quality minimum: {failing.map((id) => m.cdes.find((c) => c.id === id)?.name ?? id).join(", ")}.</p> : null}>
               <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of report ${r.id}`} value={r.name} onCommit={(v) => upd(r.id, (t) => { t.name = v || t.name; })} /></Field>
               <Field label="History" className="sm:col-span-2"><AssetTrend points={reportHistory(m, r.id)} testId="report-trend" /></Field>
               <Field label="Audience">
@@ -678,7 +678,7 @@ function DocumentsTab() {
           <ReadFirstCard key={d.id} testId="document-row" title={d.title} badge={<Badge variant={late ? "destructive" : d.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">{late ? "Review overdue" : `${STATUS_LABEL[d.status]} · v${d.version}`}</Badge>}
             menu={<OverflowMenu label={`Actions for ${d.title}`} items={[{ label: "Delete document", destructive: true, onClick: () => remove(d.id) }]} />}
             facts={[["Type", d.kind.charAt(0).toUpperCase() + d.kind.slice(1)], ["Owner", roleName(d.ownerRoleId), !d.ownerRoleId], ["Approver", roleName(d.approverRoleId), !d.approverRoleId || selfApproved], ["Approved on", d.approvedOn.slice(0, 10) || "Not yet"], ["Next review", d.reviewDue.slice(0, 10) || "Not set", late], ["Where it lives", d.location.trim() || "Not recorded", !d.location.trim()]]}
-            gaps={documentGaps(d)} description="Document. Each field saves when you leave it.">
+            gaps={documentGaps(m, d)} description="Document. Each field saves when you leave it.">
               <Field label="Title" className="sm:col-span-2"><CommitInput label={`Title of ${d.id}`} value={d.title} onCommit={(v) => upd(d.id, (t) => { t.title = v || t.title; })} /></Field>
               <Field label="Type">
                 <Select value={d.kind} onValueChange={(v) => upd(d.id, (t) => { t.kind = v as DocumentRecord["kind"]; })}>

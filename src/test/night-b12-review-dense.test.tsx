@@ -36,6 +36,6 @@ describe("night round B12: Review reads as a triage list", () => {
   });
   it("Halvard stays deliberately messy: the same findings as before", () => {
     const ws = findWeaknesses(useGov.getState().model);
-    expect(ws.length).toBe(50);
+    expect(ws.length).toBe(49);
   });
 });

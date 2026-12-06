@@ -1,7 +1,8 @@
 import { registersMd } from "./registers-doc";
 import { changesMd } from "./audit";
 import type { ModelState } from "../types";
-import { overallMaturity, gapList, missionScores } from "./maturity";
+import { overallMaturity, gapList, missionScores, answeredMissionIds } from "./maturity";
+import { healthReadiness } from "./health-readiness";
 import { findWeaknesses, healthScore } from "./validation";
 import { checkRaciRow } from "./raci";
 import { kpiCurrent, kpiRag, pctOwned } from "./metrics";
@@ -22,6 +23,15 @@ export interface Blueprint { title: string; subtitle: string; sections: Blueprin
 const table = (head: string[], rows: (string | number)[][]) =>
   [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "/")).join(" | ")} |`)].join("\n");
 
+/** The opening line's figures: maturity only once something is answered, health only once the model can be scored (as on Overview, the pack and the report). */
+function headline(m: ModelState, health: number): string {
+  const n = answeredMissionIds(m).length;
+  const r = healthReadiness(m);
+  const mat = n === 0 ? "has not been assessed yet" : `has an overall maturity of **${overallMaturity(m)} / 5**${n < 6 ? ` (${n} of 6 missions assessed)` : ""}`;
+  const h = r.scored ? `a model health score of **${health} / 100**` : `no model health score yet (add ${r.missing.join(" and ")} first)`;
+  return `${mat}, and ${n === 0 ? "has " : ""}${h}`;
+}
+
 export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
   const ws = findWeaknesses(m, now);
   const health = healthScore(ws);
@@ -31,7 +41,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
   const high = ws.filter((w) => w.severity === "high");
   const sections: BlueprintSection[] = [
     { id: "exec", title: "1. Executive summary", md: [
-      `${companyLabel(m)}'s governance operating model (version ${m.version}) has an overall maturity of **${overallMaturity(m)} / 5** and a model health score of **${health} / 100**.`,
+      `${companyLabel(m)}'s governance operating model (version ${m.version}) ${headline(m, health)}.`,
       `${pctOwned(m)}% of the ${m.cdes.length} critical data elements have a named owner. ${crit.length} critical and ${high.length} high weaknesses remain open.`,
       last ? `The most recent stress-test scored ${last.result.score}/100 (${outcomeLabel(last.result).toLowerCase()}, ${last.result.totalHours}h vs ${last.result.deadlineHours}h deadline).` : "No stress-test has been run yet.",
       "Top priorities:", ...ws.slice(0, 5).map((w) => `- ${w.title} — ${w.fix}`),
@@ -131,7 +141,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
         `Practice progress across all missions: ${activityPct(m)}%.`,
       ].join("\n\n");
     })() },
-    { id: "registers", title: "16. Registers: master data, records, retention, reports and contracts", md: registersMd(m) },
+    { id: "registers", title: "16. Registers: master data, records, retention, reports, contracts and exceptions", md: registersMd(m) },
     { id: "risks", title: "17. Open risks", md: ws.length ? table(["Severity", "Weakness", "Governance impact"], ws.map((w) => [w.severity.toUpperCase(), w.title, w.impact])) : "No open risks." },
     { id: "changes", title: "18. Changes since the last period", md: changesMd(m, now) },
   ];

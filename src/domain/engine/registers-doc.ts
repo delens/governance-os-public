@@ -3,8 +3,9 @@ import { roleLabel } from "./helpers";
 import { flowLineage } from "./lineage";
 import { documentReviewOverdue } from "./documents";
 import {
-  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, failingCdesOf, masterEntities, processingActivities, recertificationOverdue, registerSummary, reportAssets, retentionRules,
+  codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, failingCdesOf, masterEntities, policyExceptions, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "./registers";
+import { exceptionGaps, registerSummary } from "./register-gaps";
 
 const table = (head: string[], rows: (string | number)[][]) =>
   rows.length ? [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\|/g, "/")).join(" | ")} |`)].join("\n") : "_None recorded yet._";
@@ -33,6 +34,8 @@ export function registersMd(m: ModelState, now = Date.now()): string {
     table(["Document", "Type", "Version", "Owner", "Approver", "Status", "Next review"], (m.documents ?? []).map((d) => [d.title, d.kind, d.version, roleLabel(m, d.ownerRoleId), roleLabel(m, d.approverRoleId), d.status === "approved" ? `approved ${d.approvedOn.slice(0, 10)}` : d.status, d.reviewDue ? `${d.reviewDue.slice(0, 10)}${documentReviewOverdue(d, now) ? " (overdue)" : ""}` : "not set"])),
     "### Data contracts",
     table(["Flow", "Contract", "Producer", "Consumer", "Fresh within", "Gaps"], criticalFlows(m).map((f) => [`${sys(f.from)} → ${sys(f.to)}`, f.contract?.status ?? "none", roleLabel(m, f.contract?.producerRoleId ?? null), roleLabel(m, f.contract?.consumerRoleId ?? null), f.contract?.freshnessHours != null ? `${f.contract.freshnessHours} h` : "—", contractGaps(f.contract).join(", ") || "—"])),
+    "### Policy exceptions",
+    table(["Exception", "Policy", "Requested by", "Approved by", "Status", "Ends", "Still to do"], policyExceptions(m).map((e) => [e.title, e.policy || "not set", roleLabel(m, e.requesterRoleId), roleLabel(m, e.approverRoleId), e.status, e.expiresOn ? e.expiresOn.slice(0, 10) : "no end date", exceptionGaps(e, now).join(", ") || "nothing"])),
     "### Lineage of critical data, from the documented flows",
     "Coverage: 60 points when the hops carrying a CDE reach from a source system to a report (30 when the chain is broken), plus up to 40 points for the share of those hops with a reconciliation control. A CDE no documented flow carries keeps its estimate.",
     table(["CDE", "Coverage", "How it is worked out"], lineageRows),

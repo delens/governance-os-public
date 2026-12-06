@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
 import { CommitInput, MissionSelect, OverflowMenu, PageHeader, RagDot, RoleSelect, SevBadge } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
 import { Sparkline } from "@/components/gov/charts";
@@ -29,12 +29,12 @@ import { totalSla, workflowWarnings } from "@/domain/engine/workflow";
 import { kpiCurrent, kpiRag, kpiTrend } from "@/domain/engine/metrics";
 import { derivedMissionForControl, derivedMissionForKpi, missionForControl, missionForKpi } from "@/domain/engine/links";
 import { defaultRoleIds, getRole, isVacant, needsPerson, COMPLIANCE_WINDOW_HOURS } from "@/domain/engine/helpers";
-import type { Control, ModelState, Workflow, WorkflowStep } from "@/domain/types";
+import type { Control, Kpi, ModelState, Workflow, WorkflowStep } from "@/domain/types";
 import { CONTROL_FREQUENCIES, CONTROL_RESULTS, type ControlResult } from "@/domain/types";
 import { controlStatus, controlTestingSummary } from "@/domain/engine/control-testing";
 import { ownershipFindings } from "@/domain/engine/dq";
 import { newId } from "@/domain/engine/ids";
-import { Field, ReadFirstCard } from "@/components/gov/ReadFirst";
+import { Field, ReadFirstCard, RecordSheet } from "@/components/gov/ReadFirst";
 
 export const Route = createFileRoute("/configure")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string } => ({ ...tabSearch(s), ...urlQuery(s) }),
@@ -216,7 +216,7 @@ function WorkflowsTab({ q }: { q?: string | undefined }) {
                           ]} />
                         </div>
                       </div>
-                      {vacant && <span className="inline-flex rounded-full border border-destructive/30 bg-destructive/5 px-2 py-0.5 text-xs font-medium text-destructive">Vacant owner</span>}
+                      {vacant && <Badge variant="danger">Vacant owner</Badge>}
                       {unnamed && !vacant && <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Assign a person</span>}
                       <div><Label className="text-xs text-muted-foreground">Owner</Label><RoleSelect m={m} value={s.roleId} label={`Owner for ${s.name}`} onChange={(v) => v && updStep(s.id, (t) => { t.roleId = v; })} /></div>
                       <div className="grid grid-cols-2 gap-2">
@@ -386,6 +386,26 @@ function KpisTab({ q }: { q?: string | undefined }) {
   const rag: { green: number; amber: number; red: number } = { green: 0, amber: 0, red: 0 };
   for (const k of m.kpis) { const r = kpiRag(m, k); if (r === "green" || r === "amber" || r === "red") rag[r] += 1; }
   const [view, setView] = useViewMode("kpis");
+  const [editKpi, setEditKpi] = useState<string | null>(null);
+  const kpiDescription = (k: Kpi) => (k.metric ? "Measure computed from the model. Each field saves when you leave it." : "Measure. Each field saves when you leave it.");
+  /** The measure editor: the same fields in the card view and the table view. */
+  const kpiFields = (k: Kpi) => {
+    const mission = missionForKpi(k);
+    return (
+      <>
+                <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of measure ${k.id}`} className="font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></Field>
+                <Field label="Current">
+                  {k.metric ? <div className="font-mono text-sm">{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-xs">live</Badge></div>
+                    : <CommitInput type="number" label={`Current value of ${k.name}`} className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
+                </Field>
+                <Field label="Target"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></Field>
+                <Field label="Owner" className="sm:col-span-2"><RoleSelect m={m} value={k.ownerRoleId ?? null} allowNone label={`Owner of ${k.name}`} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t) t.ownerRoleId = v ?? null; })} /></Field>
+                <Field label="Mission" className="sm:col-span-2"><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!mission ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></Field>
+                <Field label="How it is calculated" className="sm:col-span-2"><p className="text-xs">{k.formula}</p></Field>
+      </>
+    );
+  };
+  const kpiMenu = (k: Kpi) => <OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />;
   const phone = usePhoneWidth();
   const roleName = (id: string | null | undefined) => (id ? m.roles.find((r) => r.id === id)?.name ?? id : "None");
   const better = m.kpis.filter((k) => move(k) > 0).length;
@@ -411,8 +431,8 @@ function KpisTab({ q }: { q?: string | undefined }) {
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-2"><ListSearch f={f} noun="measures" /><ViewToggle mode={view} onChange={setView} testId="kpi-view" /></div>
         {view === "table" && !phone ? (
-          <Table className="mt-2 text-sm" data-testid="kpi-table">
-            <TableHeader><TableRow><TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Measure and formula</TableHead><TableHead className="text-right">Current</TableHead><TableHead>Target</TableHead><TableHead className="text-right">Previous</TableHead><TableHead className="text-right">Change</TableHead><TableHead>Owner</TableHead><TableHead>Mission</TableHead></TableRow></TableHeader>
+          <Table className="inline-edit-table mt-2 text-sm" data-testid="kpi-table">
+            <TableHeader><TableRow><TableHead className="w-6"><span className="sr-only">Status</span></TableHead><TableHead>Measure and formula</TableHead><TableHead className="text-right">Current</TableHead><TableHead>Target</TableHead><TableHead className="text-right">Previous</TableHead><TableHead className="text-right">Change</TableHead><TableHead>Owner</TableHead><TableHead>Mission</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
             <TableBody>{f.paged.shown.map((k) => {
               const tr = kpiTrend(m, k);
               const prev = tr.length >= 2 ? tr[tr.length - 2] : undefined;
@@ -429,6 +449,10 @@ function KpisTab({ q }: { q?: string | undefined }) {
                   <TableCell className={cn("text-right font-mono text-xs", move(k) > 0 && "text-success", move(k) < 0 && "text-destructive")}>{delta === null ? "—" : `${delta > 0 ? "+" : ""}${delta}`}</TableCell>
                   <TableCell className="min-w-40"><RoleSelect m={m} value={k.ownerRoleId ?? null} allowNone label={`Owner of ${k.name}`} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t) t.ownerRoleId = v ?? null; })} /></TableCell>
                   <TableCell className={cn("text-xs", !mission && "text-warning-foreground")}>{mission?.short ?? "None"}</TableCell>
+                  <TableCell><div className="flex items-center gap-1">
+                    <Button size="sm" variant="outline" aria-label={`Edit ${k.name}`} onClick={() => setEditKpi(k.id)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
+                    {kpiMenu(k)}
+                  </div></TableCell>
                 </TableRow>
               );
             })}</TableBody>
@@ -445,25 +469,21 @@ function KpisTab({ q }: { q?: string | undefined }) {
                 lead={<RagDot rag={kpiRag(m, k)} />}
                 badge={<span className="font-mono text-xs">{cur} {k.unit} <span className="text-muted-foreground">/ {k.direction === "higher" ? "≥" : "≤"} {k.target}</span>{k.metric && <Badge variant="secondary" className="ml-1 text-xs">live</Badge>}</span>}
                 sub={<div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="min-w-0 text-xs text-muted-foreground">{k.formula}</span><Sparkline values={tr} />{prev !== undefined && <span data-testid="kpi-move" className={cn("text-xs", move(k) < 0 ? "text-destructive" : "text-muted-foreground")}>{move(k) > 0 ? "Better" : move(k) < 0 ? "Worse" : "No change"} than before ({prev})</span>}</div>}
-                menu={<OverflowMenu label={`Actions for ${k.name}`} items={[{ label: "Delete measure", onClick: () => edit((x) => { x.kpis = x.kpis.filter((y) => y.id !== k.id); }), destructive: true }]} />}
+                menu={kpiMenu(k)}
                 facts={[["Owner", roleName(k.ownerRoleId), !k.ownerRoleId], ["Mission", mission?.short ?? "None", !mission]]}
                 gaps={[!mission && "mission", !k.ownerRoleId && "owner"]}
-                description={k.metric ? "Measure computed from the model. Each field saves when you leave it." : "Measure. Each field saves when you leave it."}>
-                <Field label="Name" className="sm:col-span-2"><CommitInput label={`Name of measure ${k.id}`} className="font-medium" value={k.name} onCommit={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t && v.trim()) t.name = v.trim(); })} /></Field>
-                <Field label="Current">
-                  {k.metric ? <div className="font-mono text-sm">{kpiCurrent(m, k)} <span className="text-xs text-muted-foreground">{k.unit}</span> <Badge variant="secondary" className="ml-1 text-xs">live</Badge></div>
-                    : <CommitInput type="number" label={`Current value of ${k.name}`} className="w-24" value={k.current} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.current = Number(v) || 0; })} />}
-                </Field>
-                <Field label="Target"><div className="flex items-center gap-1"><span className="text-xs text-muted-foreground">{k.direction === "higher" ? "≥" : "≤"}</span><CommitInput type="number" label={`Target of ${k.name}`} className="w-20" value={k.target} onCommit={(v) => edit((x) => { x.kpis.find((y) => y.id === k.id)!.target = Number(v) || 0; })} /><span className="text-xs text-muted-foreground">{k.unit}</span></div></Field>
-                <Field label="Owner" className="sm:col-span-2"><RoleSelect m={m} value={k.ownerRoleId ?? null} allowNone label={`Owner of ${k.name}`} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (t) t.ownerRoleId = v ?? null; })} /></Field>
-                <Field label="Mission" className="sm:col-span-2"><MissionSelect label={`Mission for ${k.name}`} value={k.missionId} autoLabel={derivedMissionForKpi(k)?.short} className={!mission ? "border-warning" : undefined} onChange={(v) => edit((x) => { const t = x.kpis.find((y) => y.id === k.id); if (!t) return; if (v) t.missionId = v; else delete t.missionId; })} /></Field>
-                <Field label="How it is calculated" className="sm:col-span-2"><p className="text-xs">{k.formula}</p></Field>
+                description={kpiDescription(k)}>
+                {kpiFields(k)}
               </ReadFirstCard>
             );
           })}
         </div>
         )}
         <ListMore f={f} noun="measures" />
+        {(() => {
+          const k = editKpi ? m.kpis.find((x) => x.id === editKpi) : undefined;
+          return k ? <RecordSheet open onOpenChange={(v) => { if (!v) setEditKpi(null); }} title={k.name} description={kpiDescription(k)}>{kpiFields(k)}</RecordSheet> : null;
+        })()}
         {unlinked.length > 0 && <section aria-label="Measures without a mission" className="mt-3 space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
           <h3 className="text-sm font-medium">Measures without a mission</h3>
           <p className="text-xs text-muted-foreground">Pick a mission for each measure so it appears in Mission coverage.</p>

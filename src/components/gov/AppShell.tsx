@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, ChevronRight, MoreHorizontal, Presentation, Info, Layers } from "lucide-react";
+import { Lock, ClipboardCheck, Network, Settings2, PlayCircle, ShieldCheck, FileText, AlertTriangle, LayoutGrid, BookOpen, Route as RouteIcon, Megaphone, Shield, Bot, LogIn, LogOut, Compass, ChevronRight, MoreHorizontal, Presentation, Info, Layers, ClipboardList } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { DEMO_EDITION_LABEL, demoIsStale, markDemoCurrent } from "@/lib/demo-fre
 import { useGov, useIsOwn } from "@/store/model";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { isQuotaError, onStorageWriteFail, storageGet, storageSet } from "@/lib/safe-storage";
 import { useAuth } from "@/lib/cloud/session";
 import type { ModelState } from "@/domain/types";
 import { canUse, featureForPath, planLabel, showProUi } from "@/lib/cloud/plans";
@@ -35,18 +36,22 @@ const DATA = [
   { to: "/catalog", title: "Catalogue", icon: BookOpen },
   { to: "/registers", title: "Registers", icon: Layers },
   { to: "/dq-issues", title: "Quality", icon: AlertTriangle },
+  { to: "/ai-rules", title: "AI data rules", icon: Bot },
+] as const;
+/** What a data office takes to its committee: always in view, never folded (review C U5). */
+const COMMITTEE = [
+  { to: "/validate", title: "Review", icon: ShieldCheck },
+  { to: "/pack", title: "Committee pack", icon: ClipboardList },
+  { to: "/report", title: "Report", icon: Presentation },
 ] as const;
 const USAGE = [
   { to: "/protect", title: "Responsible use", icon: Shield },
-  { to: "/ai-rules", title: "AI data rules", icon: Bot },
   { to: "/change", title: "Adoption", icon: Megaphone },
 ] as const;
 const PLAN = [
   { to: "/roadmap", title: "Roadmap", icon: RouteIcon },
   { to: "/simulate", title: "Stress-test", icon: PlayCircle },
-  { to: "/validate", title: "Review", icon: ShieldCheck },
   { to: "/implement", title: "Blueprint", icon: FileText },
-  { to: "/report", title: "Report", icon: Presentation },
 ] as const;
 
 type NavItem = { to: string; title: string; icon: typeof Lock };
@@ -64,11 +69,11 @@ function NavGroup({ label, items, path, defaultOpen }: { label: string; items: r
   const active = items.some((f) => f.to === path);
   const [open, setOpen] = useState(defaultOpen);
   useEffect(() => {
-    const saved = window.localStorage.getItem(key);
+    const saved = storageGet(key);
     if (saved !== null) setOpen(saved === "1");
   }, [key]);
   const shown = open || active;
-  const toggle = () => { const v = !shown; setOpen(v); window.localStorage.setItem(key, v ? "1" : "0"); };
+  const toggle = () => { const v = !shown; setOpen(v); storageSet(key, v ? "1" : "0"); };
   return (
     <SidebarGroup>
       <SidebarGroupLabel asChild>
@@ -121,6 +126,12 @@ function AppSidebar() {
           <SidebarGroupLabel>Data</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
             {DATA.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+          </SidebarMenu></SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Committee</SidebarGroupLabel>
+          <SidebarGroupContent><SidebarMenu>
+            {COMMITTEE.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <NavGroup label="Use & adoption" items={USAGE} path={path} defaultOpen={false} />
@@ -179,6 +190,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Only a browser-saved demo can be stale; cloud workspaces keep their own copy.
   const [staleDemo, setStaleDemo] = useState(false);
   useEffect(() => { setStaleDemo(demoIsStale(plan === "demo" && !own && !user)); }, [model, own, user, plan]);
+  // A save the browser refused (full or blocked storage): say so once a minute, with the way out.
+  useEffect(() => {
+    let last = 0;
+    return onStorageWriteFail((_key, e) => {
+      if (Date.now() - last < 60000) return;
+      last = Date.now();
+      toast.error(isQuotaError(e) ? "This browser's storage is full: your last change is not saved" : "This browser is not saving your changes", {
+        id: "storage-write-fail", duration: 12000,
+        description: "Save the model to a file now so nothing is lost, then free some space or allow site storage for this page.",
+        action: { label: "Save to file", onClick: () => saveModelFile(useGov.getState().model) },
+      });
+    });
+  }, []);
 
   const body = feature && feature !== "quick-diagnostic"
     ? <FeatureGate feature={feature}>{children}</FeatureGate>

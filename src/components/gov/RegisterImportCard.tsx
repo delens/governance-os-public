@@ -27,26 +27,28 @@ export function RegisterImportCard({ kind: fixed }: { kind?: RegisterKind } = {}
   const edit = useGov((s) => s.edit);
   const [own, setKind] = useState<RegisterKind>("documents");
   const kind = fixed ?? own;
-  const [createRoles, setCreateRoles] = useState(false);
+  // In a new model where no role has a person yet, creating the owners named in the sheet is the likely wish, so the box starts ticked.
+  const [rolesChoice, setCreateRoles] = useState<boolean | null>(null);
+  const createRoles = rolesChoice ?? !m.roles.some((r) => r.holder);
   const [text, setText] = useState("");
   const [done, setDone] = useState<{ n: number; updated: number; kind: RegisterKind } | null>(null);
   const [update, setUpdate] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const k = REGISTER_KINDS.find((x) => x.id === kind)!;
   const preview = useMemo(() => (text.trim() ? previewRegister(m, kind, text, { update }) : null), [m, kind, text, update]);
-  const otherSkipped = preview ? (kind !== "contracts" && !update ? preview.skipped.filter((x) => x.reason !== EXISTING_REASON).length : preview.skipped.length) : 0;
+  const otherSkipped = preview ? (!update ? preview.skipped.filter((x) => x.reason !== EXISTING_REASON).length : preview.skipped.length) : 0;
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setText(await f.text()); setDone(null);
     if (file.current) file.current.value = "";
   };
   const apply = () => {
-    const upd = update && kind !== "contracts" ? preview?.updates.length ?? 0 : 0;
+    const upd = update ? preview?.updates.length ?? 0 : 0;
     if (!preview || (!preview.items.length && !upd)) return;
     const n = preview.items.length;
     const roles = createRoles ? preview.newRoles?.length ?? 0 : 0;
     edit((x) => { applyRegister(x, preview, { createRoles }); if (upd) applyRegisterUpdates(x, preview); });
-    setDone({ n, updated: upd, kind }); setText(""); setUpdate(false); setCreateRoles(false);
+    setDone({ n, updated: upd, kind }); setText(""); setUpdate(false); setCreateRoles(null);
     if (roles) toast.message(`${roles} ${roles === 1 ? "role" : "roles"} created with no person yet`, { description: "Name the people in Roles." });
     toast.success(`${n} ${n === 1 ? "row" : "rows"} added${upd ? `, ${upd} updated` : ""} in ${k.label.toLowerCase()}`);
   };
@@ -74,7 +76,7 @@ export function RegisterImportCard({ kind: fixed }: { kind?: RegisterKind } = {}
         )}
         {preview && (
           <div className="space-y-2" data-testid="regimport-preview">
-            <p data-testid="regimport-summary"><span className="font-semibold">{preview.items.length}</span> to add{kind !== "contracts" && preview.updates.length + preview.unchanged > 0 ? <>, <span className="font-semibold">{preview.updates.length}</span> to update{preview.updates.length > 0 ? ` (${fieldCount(preview.updates)} ${fieldCount(preview.updates) === 1 ? "field" : "fields"} changed)` : ""}{update ? "" : " if you turn updating on"}, {preview.unchanged} unchanged</> : null}{otherSkipped ? <>, <span className="font-semibold">{otherSkipped}</span> skipped</> : null}{preview.warnings.length ? <>, {groupNotes(preview.warnings).length} {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
+            <p data-testid="regimport-summary"><span className="font-semibold">{preview.items.length}</span> to add{preview.updates.length + preview.unchanged > 0 ? <>, <span className="font-semibold">{preview.updates.length}</span> to update{preview.updates.length > 0 ? ` (${fieldCount(preview.updates)} ${fieldCount(preview.updates) === 1 ? "field" : "fields"} changed)` : ""}{update ? "" : " if you turn updating on"}, {preview.unchanged} unchanged</> : null}{otherSkipped ? <>, <span className="font-semibold">{otherSkipped}</span> skipped</> : null}{preview.warnings.length ? <>, {groupNotes(preview.warnings).length} {groupNotes(preview.warnings).length === 1 ? "note" : "notes"}</> : null}.
               {preview.columns.length > 0 && <span className="text-muted-foreground"> Columns used: {preview.columns.join(", ")}.</span>}</p>
             {(preview.skipped.length > 0 || preview.warnings.length > 0) && (
               <ul className="max-h-40 space-y-0.5 overflow-auto text-xs" data-testid="regimport-notes">
@@ -88,8 +90,8 @@ export function RegisterImportCard({ kind: fixed }: { kind?: RegisterKind } = {}
                 <span><span className="font-semibold">Also create the {preview.newRoles!.length} missing {preview.newRoles!.length === 1 ? "role" : "roles"}</span> and assign them as owners: {preview.newRoles!.slice(0, 6).join(", ")}{preview.newRoles!.length > 6 ? ` and ${preview.newRoles!.length - 6} more` : ""}. Each has no person yet; leave this off if they are typos of roles you already have.</span>
               </label>
             )}
-            {kind !== "contracts" && <UpdateOptIn testId="regimport-update" noun={k.label.toLowerCase()} updates={preview.updates} unchanged={preview.unchanged} on={update} onChange={setUpdate} />}
-            <Button data-testid="regimport-apply" disabled={!preview.items.length && !(update && kind !== "contracts" && preview.updates.length)} onClick={apply}>Add {preview.items.length} {preview.items.length === 1 ? "row" : "rows"} to {k.label.toLowerCase()}{update && kind !== "contracts" && preview.updates.length > 0 ? ` and update ${preview.updates.length}` : ""}</Button>
+            <UpdateOptIn testId="regimport-update" noun={k.label.toLowerCase()} updates={preview.updates} unchanged={preview.unchanged} on={update} onChange={setUpdate} />
+            <Button data-testid="regimport-apply" disabled={!preview.items.length && !(update && preview.updates.length)} onClick={apply}>Add {preview.items.length} {preview.items.length === 1 ? "row" : "rows"} to {k.label.toLowerCase()}{update && preview.updates.length > 0 ? ` and update ${preview.updates.length}` : ""}</Button>
           </div>
         )}
         {done && (

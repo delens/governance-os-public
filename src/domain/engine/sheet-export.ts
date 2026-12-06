@@ -9,7 +9,7 @@ import { kpiCurrent } from "./metrics";
 import type { Sheet } from "@/lib/xlsx-writer";
 import { codeLists, formatAttributes, masterEntities, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
-import { LAWFUL_BASES, NIS2_STATUSES, SYSTEM_KINDS } from "../types";
+import { LAWFUL_BASES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS } from "../types";
 import type { DataFlow, ModelState } from "../types";
 
 export const CSV_BOM = "\uFEFF";
@@ -83,11 +83,12 @@ export function exportCodeListsCsv(m: ModelState): string {
 export function exportProcessingCsv(m: ModelState): string {
   return toCsv(
     ["Name", "Purpose", "Lawful basis", "Data subjects", "Data categories", "Recipients", "Transfers", "Retention", "Security", "Systems", "Owner", "DPIA",
-      "Controller contact", "DPO contact", "Special categories", "Article 9 condition", "Transfer safeguard"],
+      "Controller contact", "DPO contact", "Special categories", "Article 9 condition", "Transfer safeguard", "Role", "Controllers served", "Processing for controllers"],
     processingActivities(m).map((a) => [
       a.name, a.purpose, basis(a.lawfulBasis), a.dataSubjects, a.dataCategories, a.recipients, a.transfers, a.retention, a.security,
       names(m.systems, a.systemIds), role(m, a.ownerRoleId), a.dpia,
       a.controllerContact ?? "", a.dpoContact ?? "", a.specialCategories ?? "", a.art9Condition ?? "", a.transferSafeguard ?? "not-set",
+      PROCESSING_ROLES.find((x) => x.id === (a.role ?? "controller"))?.label ?? "Controller", a.controllersServed ?? "", a.processingForControllers ?? "",
     ]),
   );
 }

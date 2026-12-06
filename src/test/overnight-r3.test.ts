@@ -5,7 +5,8 @@ import { SCHEMA_VERSION, createBlankModel, createSeed, upgradeModel } from "../d
 import { buildNordvik } from "../domain/examples/nordvik";
 import { findWeaknesses } from "../domain/engine/validation";
 import { flowLineage, syncLineage, withSyncedLineage } from "../domain/engine/lineage";
-import { contractGaps, emptyContract, criticalFlows, disposalOverdue, failingCdesOf, lifecycleWeaknesses, recertificationOverdue, registerSummary } from "../domain/engine/registers";
+import { contractGaps, emptyContract, criticalFlows, disposalOverdue, failingCdesOf, lifecycleWeaknesses, recertificationOverdue } from "../domain/engine/registers";
+import { registerSummary } from "../domain/engine/register-gaps";
 import { buildReport } from "../domain/engine/report";
 import { buildBlueprint } from "../domain/engine/blueprint";
 import { aiSourceOwnerHint, domainForSource } from "../domain/engine/ai-owner-hint";
@@ -117,7 +118,7 @@ describe("registers in the steering report and the blueprint", () => {
   const m = createSeed();
   it("the report lists every register with entries and gaps", () => {
     const r = buildReport(m);
-    expect(r.registers.map((x) => x.register)).toEqual(["Master data", "Reference code lists", "Processing records (GDPR Art. 30)", "Retention schedule", "Certified reports", "Traceability", "Documents", "Data contracts"]);
+    expect(r.registers.map((x) => x.register)).toEqual(["Master data", "Reference code lists", "Processing records (GDPR Art. 30)", "Retention schedule", "Certified reports", "Traceability", "Documents", "Data contracts", "Policy exceptions"]);
     expect(r.registers.find((x) => x.register === "Retention schedule")!.entries).toBe(6);
     expect(r.registers.reduce((a, x) => a + x.openGaps, 0)).toBeGreaterThan(0);
     expect(src("src/routes/report.tsx")).toContain('title="Registers"');

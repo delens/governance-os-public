@@ -86,7 +86,7 @@ function Validate() {
                 <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--muted)" strokeWidth="3" />
                 {ready.scored && <circle cx="18" cy="18" r="15.9" fill="none" stroke={health >= 75 ? "var(--success)" : health >= 50 ? "var(--warning)" : "var(--destructive)"} strokeWidth="3" strokeDasharray={`${health} 100`} strokeLinecap="round" />}
               </svg>
-              <div className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold">{ready.scored ? health : "—"}</div>
+              <div className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold">{ready.scored ? <>{health}<span className="text-sm font-normal text-muted-foreground">/100</span></> : "—"}</div>
             </div>
             {!ready.scored && <p data-testid="health-not-scored" className="mb-3 text-center text-xs text-muted-foreground">{ready.note}</p>}
             <div className="grid w-full grid-cols-2 gap-1.5 text-xs">

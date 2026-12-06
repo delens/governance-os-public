@@ -3,7 +3,8 @@ import { appendAudit, diffModels } from "@/domain/engine/audit";
 import { closePeriodInPlace } from "@/domain/engine/periods";
 import { recallDrillEntry } from "@/domain/engine/traceability";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { safeStateStorage } from "@/lib/safe-storage";
 import { createSeed, upgradeModel } from "@/domain/seed";
 import { markDemoCurrent } from "@/lib/demo-freshness";
 import { createBlankModel } from "@/domain/engine/from-answers";
@@ -123,6 +124,8 @@ export const useGov = create<Store>()(
     {
       name: "govos-state-v1",
       skipHydration: true,
+      // A full or blocked browser storage must not throw on every edit; the shell shows a toast instead.
+      storage: createJSONStorage(() => safeStateStorage),
       partialize: (s) => ({ model: s.model }),
       // Older saved models are upgraded in place so returning users keep their edits.
       merge: (persisted, current) => {

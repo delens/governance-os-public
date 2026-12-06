@@ -4,8 +4,8 @@
  */
 import type { ModelState } from "../types";
 
-/** Shipped Halvard demo: 30 critical data elements, 16 terms, 50 findings (including the one AI rule left without data-element links and the one tool without a signed data processing agreement, on purpose) (a test keeps these in step with the seed). */
-export const DEMO_SHIPPED = { cdes: 30, terms: 16, findings: 50 } as const;
+/** Shipped Halvard demo: 30 critical data elements, 16 terms, 49 findings (including the one AI rule left without data-element links and the one tool without a signed data processing agreement, on purpose) (a test keeps these in step with the seed). */
+export const DEMO_SHIPPED = { cdes: 30, terms: 16, findings: 49 } as const;
 /** Room for a few hand edits before the comparison stops being fair. */
 const SLACK = 5;
 

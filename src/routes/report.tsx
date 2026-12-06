@@ -5,7 +5,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/gov/ui";
+import { PageHeader, StatFigure } from "@/components/gov/ui";
+import { issuesTone, ownedTone, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { currencyNote, exposureByOwner, formatMoney, type Exposure, type OwnerExposure } from "@/domain/engine/cost";
@@ -113,14 +114,8 @@ function T({ head, rows, empty, cap = CAP }: { head: string[]; rows: ReactNode[]
   );
 }
 
-function Fig({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
-  return (
-    <div className="rounded-md border p-3">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-0.5 font-mono text-xl font-semibold">{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
+function Fig({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: string; tone?: Tone }) {
+  return <StatFigure className="rounded-md border p-3" label={label} value={value} sub={sub} tone={tone} />;
 }
 
 function ReportPage() {
@@ -154,8 +149,8 @@ function ReportPage() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Fig label="Maturity" {...maturityFigure(m, s.maturity, s.maturityName)} />
             <Fig label="Mission coverage" value={`${s.coverage}%`} sub="average of six missions" />
-            <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" />
-            <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} />
+            <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" tone={ownedTone(s.owned)} />
+            <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} tone={issuesTone(s.openIssues, s.criticalIssues)} />
             <Fig label="Roles with a person" value={`${m.roles.filter((x) => x.holder).length} / ${m.roles.length}`} sub={seatSub(seatCounts(m))} />
             <Fig label="Controls working" value={`${ct.effective} / ${m.controls.length}`} sub={m.controls.length ? `${ct.partly + ct.failing} with findings, ${ct.overdue + ct.untested} overdue or untested` : "no controls yet"} />
             <Fig label="Measures on target" value={`${kp.green} / ${m.kpis.length}`} sub={m.kpis.length ? `${kp.red} off target` : "no measures yet"} />
@@ -204,7 +199,7 @@ function ReportPage() {
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="whitespace-nowrap font-mono text-xs">{i.due}</span>])} />
         </Section>
 
-        <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports and data contracts: how complete each register is and how many gaps the review found.">
+        <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports, traceability, documents, data contracts and policy exceptions: how complete each register is and how many entries still have something to fix (the same counts as the Registers tabs).">
           <T cap={Infinity} head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
           {r.recallDrills.length > 0 && (
             <div className="mt-3" data-testid="report-drills">

@@ -67,7 +67,7 @@ export function ExceptionsRegister({ q, owner }: { q?: string | undefined; owner
         const p = proc(e.processId);
         return (
           <ReadFirstCard key={e.id} testId="exception-row" title={e.title}
-            badge={<><Badge variant={late ? "destructive" : e.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">{late ? "Past its end date" : STATUS.find((s) => s.id === e.status)!.label}</Badge>{e.residualRisk === "high" && e.status !== "closed" && e.status !== "rejected" && <Badge variant="outline" className="whitespace-nowrap border-destructive/40 text-xs text-destructive">High residual risk</Badge>}</>}
+            badge={<><Badge variant={late ? "destructive" : e.status === "approved" ? "secondary" : "outline"} className="whitespace-nowrap text-xs">{late ? "Past its end date" : STATUS.find((s) => s.id === e.status)!.label}</Badge>{e.residualRisk === "high" && e.status !== "closed" && e.status !== "rejected" && <Badge variant="danger" className="whitespace-nowrap text-xs">High residual risk</Badge>}</>}
             sub={checks.length ? <p className="text-xs text-warning-foreground" data-testid="exception-check">{checks.map((c) => EXCEPTION_CHECK_TEXT[c]).join(" ")}</p> : undefined}
             menu={<OverflowMenu label={`Actions for ${e.title}`} items={[{ label: "Delete exception", destructive: true, onClick: () => remove(e.id) }]} />}
             facts={[

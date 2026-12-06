@@ -19,10 +19,12 @@ beforeEach(() => { localStorage.clear(); useGov.getState().resetDemo(); globalTh
 afterEach(cleanup);
 
 describe("review-b R7: a pack a committee can decide from", () => {
-  it("page one carries the cost, the decisions (starting with the vacant seat) and the next 90 days", () => {
+  it("page one carries the cost, the decisions (exposure first, then the vacant seat) and the next 90 days", () => {
     show();
     expect(screen.getByTestId("pack-cost").textContent).toMatch(/Poor data quality costs an estimated €89,500 a month, down from €100,000 at .+, mostly .+\. The largest share sits with .+: €/);
-    const first = screen.getByTestId("pack-section-1").querySelector("ol.pack-decisions > li")!.textContent ?? "";
+    const items = [...screen.getByTestId("pack-section-1").querySelectorAll("ol.pack-decisions > li")].map((li) => li.textContent ?? "");
+    expect(items[0]).toMatch(/Renew or close the exception/);
+    const first = items.find((t) => /Fill the Supply Chain Data Owner seat/.test(t)) ?? "";
     expect(first).toMatch(/Fill the Supply Chain Data Owner seat/);
     expect(first).toMatch(/vacant with no backup and answers for .*1 master data entity/);
     expect(screen.getByTestId("pack-next90").querySelectorAll("li").length).toBeGreaterThan(0);
@@ -30,7 +32,7 @@ describe("review-b R7: a pack a committee can decide from", () => {
   it("'what changed' defaults to the last closed period", () => {
     show();
     const t = screen.getByTestId("pack-since").textContent ?? "";
-    expect(t).toMatch(/35 → 38/);
+    expect(t).toMatch(/36 → 39/);
     expect(t).toMatch(/€100,000 → €89,500/);
   });
   it("names kinds in plain plurals", () => {

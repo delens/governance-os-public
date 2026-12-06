@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { companyLabel, fileSlug, officeLabel } from "@/domain/engine/helpers";
 import { useModel } from "@/store/model";
 import { blueprintMarkdown, buildBlueprint } from "@/domain/engine/blueprint";
-import { overallMaturity } from "@/domain/engine/maturity";
+import { answeredMissionIds, overallMaturity } from "@/domain/engine/maturity";
 import { findWeaknesses, healthScore } from "@/domain/engine/validation";
 import { healthReadiness } from "@/domain/engine/health-readiness";
 
@@ -47,7 +47,14 @@ function Implement() {
       <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] print:block">
         <nav className="space-y-0.5 self-start text-sm lg:sticky lg:top-16 print:hidden">
           <div className="mb-1 hidden text-xs font-medium uppercase tracking-wide text-muted-foreground lg:block">Contents</div>
-          {/* Below lg the section headings are the contents (each opens in place), so the list would repeat them. */}
+          {/* Below lg a compact jump list stands in for the full contents, so 20 sections are one tap away without a long list on top. */}
+          <label className="block lg:hidden">
+            <span className="sr-only">Jump to a section</span>
+            <select data-testid="bp-jump" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value="" onChange={(e) => { const id = e.target.value; if (!id) return; toggle(id, true); requestAnimationFrame(() => document.getElementById(`bp-${id}`)?.scrollIntoView({ block: "start" })); }}>
+              <option value="">Jump to a section…</option>
+              {bp.sections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+            </select>
+          </label>
           <div className="hidden lg:block" data-testid="bp-contents">{bp.sections.map((s) => <a key={s.id} href={`#bp-${s.id}`} onClick={() => toggle(s.id, true)} className="block rounded px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground">{s.title}</a>)}</div>
           <Button type="button" variant="link" size="sm" className="h-auto px-2 pt-2" onClick={() => setOpen(allOpen ? new Set() : new Set(bp.sections.map((s) => s.id)))}>
             {allOpen ? "Collapse all sections" : "Open all sections"}
@@ -63,7 +70,7 @@ function Implement() {
               <dl className="mt-6 grid max-w-md grid-cols-2 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">Generated</dt><dd>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</dd>
                 <dt className="text-muted-foreground">Model version</dt><dd className="font-mono">v{m.version}</dd>
-                <dt className="text-muted-foreground">Overall maturity</dt><dd className="font-mono">{maturity} / 5</dd>
+                <dt className="text-muted-foreground">Overall maturity</dt><dd className="font-mono">{answeredMissionIds(m).length ? `${maturity} / 5` : "not assessed yet"}</dd>
                 <dt className="text-muted-foreground">Model health</dt><dd className="font-mono">{healthReadiness(m).scored ? `${health} / 100` : "not scored yet"}</dd>
               </dl>
             </div>

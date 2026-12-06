@@ -3,8 +3,9 @@ import type { ReportData } from "./report";
 import type { TeamView } from "./team-view";
 import { exposureByOwner } from "./cost";
 import { aiRuleGaps } from "./ai-rules";
-import { disposalOverdue, failingCdesOf, HIGH_STAKES, personalDataSystemsWithoutRecord, processingActivities, recertificationOverdue, reportAssets, retentionRules } from "./registers";
+import { disposalOverdue, exceptionChecks, failingCdesOf, HIGH_STAKES, personalDataSystemsWithoutRecord, policyExceptions, processingActivities, recertificationOverdue, reportAssets, retentionRules } from "./registers";
 import { recordGaps } from "./register-gaps";
+import { controlStatus } from "./control-testing";
 
 /** "Master data entity" → "master data entities", "Control" → "controls". */
 export const pluralKind = (kind: string, n: number): string => {
@@ -16,11 +17,18 @@ export const pluralKind = (kind: string, n: number): string => {
 export interface PackDecision { what: string; why: string; who: string }
 
 /**
- * What the committee is asked to decide, at most five: first every vacant role that still answers for
- * something (named with what it blocks), then the open decisions from the report, in their order.
+ * What the committee is asked to decide, at most five: first an expired exception with high residual risk and a
+ * control whose last test failed, then every vacant role that still answers for something (named with what it
+ * blocks), then the open decisions from the report (sign-offs and the rest), in their order.
  */
 export function packDecisions(m: ModelState, r: ReportData, tv: TeamView, max = 5): PackDecision[] {
   const out: PackDecision[] = [];
+  const roleName = (id: string | null | undefined) => (id ? m.roles.find((x) => x.id === id)?.name : undefined);
+  // Exposure the committee must act on comes first: an expired high-risk exception, then a control whose last test failed.
+  for (const e of policyExceptions(m).filter((x) => x.residualRisk === "high" && exceptionChecks(x).includes("expired")))
+    out.push({ what: `Renew or close the exception “${e.title}”`, why: `It ended on ${e.expiresOn.slice(0, 10)} and leaves a high risk; until you decide, the ${e.policy || "policy"} applies again.`, who: roleName(e.approverRoleId) ?? "Committee" });
+  for (const c of m.controls.filter((x) => controlStatus(x).state === "failing"))
+    out.push({ what: `Agree a fix for the control “${c.name}”`, why: `Its last test (${c.lastTested}) found it not effective.`, who: roleName(c.ownerRoleId) ?? "Committee" });
   for (const row of tv.rows) {
     const role = m.roles.find((x) => x.id === row.roleId);
     if (!role || role.holder) continue;
@@ -97,12 +105,15 @@ export function regulatoryRisk(m: ModelState, now = Date.now()): RiskRow[] {
   const nis2Open = (m.systems ?? []).filter((s) => (s.nis2Status ?? "not-assessed") === "not-assessed");
   if (!(m.systems ?? []).length) rows.push({ area: "Resilience (NIS2)", light: "none", what: "No systems in the catalogue yet, so recovery cannot be checked." });
   else rows.push(nis2.length
-    ? { area: "Resilience (NIS2)", light: "amber", what: `Possibly in NIS2 scope with no tested recovery: ${names(nis2.map((s) => s.name))}.${nis2Open.length ? ` ${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not assessed.` : ""}` }
+    ? { area: "Resilience (NIS2)", light: "red", what: `Possibly in NIS2 scope with no tested recovery: ${names(nis2.map((s) => s.name))}.${nis2Open.length ? ` ${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not assessed.` : ""}` }
     : nis2Open.length
       ? { area: "Resilience (NIS2)", light: "amber", what: `${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not yet assessed for NIS2.` }
       : { area: "Resilience (NIS2)", light: "green", what: "Systems possibly in NIS2 scope have tested recovery." });
   const ret = retentionRules(m).filter((r) => disposalOverdue(r, now));
-  if (ret.length) rows.push({ area: "Retention", light: "amber", what: `No evidenced disposal or archive run: ${names(ret.map((r) => r.recordClass))}.` });
+  if (!retentionRules(m).length) rows.push({ area: "Retention", light: "none", what: "No retention rules yet. Add one for each class of records, starting with personal data." });
+  else rows.push(ret.length
+    ? { area: "Retention", light: "amber", what: `No evidenced disposal or archive run: ${names(ret.map((r) => r.recordClass))}.` }
+    : { area: "Retention", light: "green", what: "Every retention rule has an evidenced disposal or archive run, or is on legal hold." });
   return rows;
 }
 

@@ -13,7 +13,7 @@ const DAY = 86400000;
 
 export const today = () => new Date().toISOString().slice(0, 10);
 
-export type AiGapKind = "owner" | "decision" | "personal_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk" | "no_cdes" | "tool_dpa" | "tool_training" | "deployer_duties";
+export type AiGapKind = "owner" | "decision" | "personal_allowed" | "confidential_allowed" | "conditions" | "tools" | "logging" | "review" | "high_risk" | "no_cdes" | "tool_dpa" | "tool_training" | "deployer_duties";
 
 /** What the Fix button does for a gap. "edit" opens the rule so the person can decide. */
 export type AiGapAction =
@@ -240,7 +240,9 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       fix: "Choose what AI tools may do with this data. If unsure, start with Not allowed.", fixLabel: "Decide", action: { kind: "edit" } });
     if (r.sensitivity === "Personal data" && r.permission === "Allowed") add({ kind: "personal_allowed", severity: "high", title: "Personal data allowed with no anonymisation",
       fix: "Change the decision to Allowed if anonymised, then say how in Conditions.", fixLabel: "Require anonymising", action: { kind: "setPermission", permission: "Allowed if anonymised" } });
-    if ((r.permission === "Allowed if anonymised" || (r.permission === "Internal AI tools only" && r.sensitivity === "Personal data")) && !r.conditions.trim()) add({ kind: "conditions", severity: "medium", title: "Conditions not written down",
+    if (r.sensitivity === "Confidential" && r.permission === "Allowed") add({ kind: "confidential_allowed", severity: "high", title: "Confidential data allowed in any AI tool",
+      fix: "Confidential data should stay in AI tools the company controls. Change the decision to Internal AI tools only, then write the conditions.", fixLabel: "Limit to internal tools", action: { kind: "setPermission", permission: "Internal AI tools only" } });
+    if ((r.permission === "Allowed if anonymised" || (r.permission === "Internal AI tools only" && sensitive(r.sensitivity))) && !r.conditions.trim()) add({ kind: "conditions", severity: "medium", title: "Conditions not written down",
       fix: "Write in Conditions which uses are allowed and which identifying fields must be kept out.", fixLabel: "Add conditions", action: { kind: "edit" } });
     if (permits(r) && !hasApprovedTools(r)) add({ kind: "tools", severity: "medium", title: "No approved AI tools listed",
       fix: "List the AI tools people may use with this data.", fixLabel: "List tools", action: { kind: "edit" } });
@@ -266,7 +268,8 @@ export function aiRuleGaps(m: ModelState, now = Date.now()): AiGap[] {
       if (open.length) add({ kind: "deployer_duties", severity: "high", title: `${open.length} of ${duties.length} deployer duties not confirmed`,
         fix: `Confirm the EU AI Act duties for this high-risk use: ${open.map((d) => `${d.label.charAt(0).toLowerCase() + d.label.slice(1)} (${d.ref})`).join("; ")}.`, fixLabel: "Confirm the duties", action: { kind: "edit" } });
     }
-    if (reviewOverdue(r, now)) {
+    // A rule with no decision has nothing to review yet: "No decision yet" covers it, and "Mark reviewed today" would hide it.
+    if (r.permission !== null && reviewOverdue(r, now)) {
       const d = daysSinceReview(r, now);
       add({ kind: "review", severity: "medium", title: d === null ? "Never reviewed" : `Review overdue (${d} days)`,
         fix: "Check the decision still fits, then mark it reviewed.", fixLabel: "Mark reviewed today", action: { kind: "markReviewed" } });
