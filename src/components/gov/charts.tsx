@@ -1,9 +1,24 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { DomainScore } from "@/domain/engine/maturity";
+import type { Severity } from "@/domain/types";
 
 // The charting library is large (about 100 KB compressed). Load it only when a radar is on screen,
 // so the first page paints without it. The placeholder keeps the same height: no layout shift.
 const RadarChartImpl = lazy(() => import("./radar-chart"));
+const CategoryChartImpl = lazy(() => import("./category-chart"));
+
+/** Findings by category, stacked by severity. Click a bar to pick its category. The library loads just after first paint, and not at all if the section is folded away on a phone. */
+export function CategoryChart(props: { data: Record<string, string | number>[]; order: Severity[]; colors: Record<Severity, string>; onPick: (category: string) => void }) {
+  const [go, setGo] = useState(false);
+  useEffect(() => { const t = window.setTimeout(() => setGo(true), 400); return () => window.clearTimeout(t); }, []);
+  const placeholder = <div className="h-full w-full animate-pulse rounded-md bg-muted/40" aria-label="Loading chart" role="img" />;
+  if (!go) return placeholder;
+  return (
+    <Suspense fallback={placeholder}>
+      <CategoryChartImpl {...props} />
+    </Suspense>
+  );
+}
 
 /** Practice radar: current score vs target per mission (0–5). */
 export function MaturityRadar(props: { data: DomainScore[]; height?: number; legend?: boolean }) {

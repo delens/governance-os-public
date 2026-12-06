@@ -14,6 +14,8 @@ export interface AreaScore {
   area: KnowledgeArea;
   /** Average maturity of the assessment domains of the area (0-5). */
   maturity: number;
+  /** True when at least one situation of the area has been answered; otherwise `maturity` is only the default level 1. */
+  assessed: boolean;
   target: number;
   /** Artefact completion, 0-100 (Approved = 1, Draft = 0.5). */
   artefactPct: number;
@@ -34,13 +36,14 @@ export function areaScores(m: ModelState): AreaScore[] {
     const own = qs.filter((q) => q.missionId === area.missionId);
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
     const maturity = Math.round(avg(own.map((q) => m.answers[q.id] ?? 1)) * 10) / 10;
+    const assessed = own.some((q) => m.answers[q.id] != null);
     const target = m.targets[area.missionId] ?? 4;
     const artefactPct = Math.round(avg(area.artefacts.map((a) => ART_WEIGHT[effectiveArtefact(m, a.id)])) * 100);
     const actPct = activityPct(m, area.id);
     const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
     const vacantAccountable = area.activities.filter((a) => isVacant(getRole(m, a.A))).map((a) => a.name);
     const status = coverage >= 70 ? "Strong" : coverage >= 50 ? "Developing" : "Weak";
-    return { area, maturity, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
+    return { area, maturity, assessed, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
   });
 }
 
@@ -49,6 +52,8 @@ export const areaForDomain = (domain: string) => KNOWLEDGE_AREAS.find((a) => a.d
 export interface MissionScore {
   mission: Mission;
   maturity: number;
+  /** False until a situation of this mission is answered: the practice level is then "Not started", not level 1. */
+  assessed: boolean;
   target: number;
   artefactPct: number;
   activityPct: number;
@@ -64,13 +69,14 @@ export function missionCoverage(m: ModelState): MissionScore[] {
     const own = parts.filter((s) => s.area.missionId === mission.id);
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
     const maturity = Math.round(avg(own.map((s) => s.maturity)) * 10) / 10;
+    const assessed = own.some((s) => s.assessed);
     const target = Math.round(avg(own.map((s) => s.target)) * 10) / 10;
     const artefactPct = Math.round(avg(own.map((s) => s.artefactPct)));
     const actPct = Math.round(avg(own.map((s) => s.activityPct)));
     const coverage = Math.round((maturity / 5) * 50 + artefactPct * 0.3 + actPct * 0.2);
     const vacantAccountable = [...new Set(own.flatMap((s) => s.vacantAccountable))];
     const status = coverage >= 70 ? "Strong" as const : coverage >= 50 ? "Developing" as const : "Weak" as const;
-    return { mission, maturity, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
+    return { mission, maturity, assessed, target, artefactPct, activityPct: actPct, coverage, vacantAccountable, status };
   });
 }
 

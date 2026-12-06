@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CategoryChart } from "@/components/gov/charts";
 import { Wand2, X } from "lucide-react";
 import { PageHeader, SevBadge, WeaknessRow } from "@/components/gov/ui";
 import { Badge } from "@/components/ui/badge";
@@ -98,16 +98,7 @@ function Validate() {
         <Card>
           <CardHeader className="pb-0"><CardTitle>Weaknesses by category — click a bar to filter</CardTitle></CardHeader>
           <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} onClick={(e) => { const c = (e as { activeLabel?: string } | null)?.activeLabel; if (c) setCat(cat === c ? null : c); }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                <XAxis dataKey="category" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip cursor={{ fill: "var(--muted)" }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                {SEV_ORDER.map((s) => <Bar key={s} dataKey={s} stackId="a" fill={SEV_COLOR[s]} className="cursor-pointer" />)}
-              </BarChart>
-            </ResponsiveContainer>
+            <CategoryChart data={chart} order={SEV_ORDER} colors={SEV_COLOR} onPick={(c) => setCat(cat === c ? null : c)} />
           </CardContent>
         </Card>
         </PhoneCollapse>

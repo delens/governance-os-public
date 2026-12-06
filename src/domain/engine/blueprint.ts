@@ -96,7 +96,7 @@ export function buildBlueprint(m: ModelState, now = Date.now()): Blueprint {
     ].join("\n") },
     { id: "areas", title: "11. Mission coverage", md: [
       "Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%).",
-      table(["Mission", "Practice / target", "Outputs", "Progress", "Coverage", "Status"], missionCoverage(m).map((a) => [a.mission.name, `${a.maturity} / ${a.target}`, `${a.artefactPct}%`, `${a.activityPct}%`, `${a.coverage}%`, a.status])),
+      table(["Mission", "Practice / target", "Outputs", "Progress", "Coverage", "Status"], missionCoverage(m).map((a) => [a.mission.name, a.assessed ? `${a.maturity} / ${a.target}` : "Not started", `${a.artefactPct}%`, `${a.activityPct}%`, `${a.coverage}%`, a.status])),
     ].join("\n\n") },
     { id: "catalog", title: "12. Business glossary & lineage", md: (() => {
       const g = glossaryStats(m, now);

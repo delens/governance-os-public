@@ -121,7 +121,7 @@ function MissionsPage() {
                 <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{s.mission.promise}</p>
                 <div className="flex items-center gap-2"><Progress value={s.coverage} className="h-2" aria-label="Coverage" /><span className={cn("w-10 text-right font-mono text-sm font-semibold", covTone(s.coverage))}>{s.coverage}%</span></div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-                  <span>Practice <span className="font-mono text-foreground">{s.maturity}</span> / {s.target}</span>
+                  <span>Practice {s.assessed ? <><span className="font-mono text-foreground">{s.maturity}</span> / {s.target}</> : <span className="text-foreground" data-testid="practice-not-started">Not started</span>}</span>
                   <span>Outputs <span className="font-mono text-foreground">{s.artefactPct}%</span></span>
                   <span>Progress <span className="font-mono text-foreground">{s.activityPct}%</span></span>
                 </div>
@@ -130,7 +130,7 @@ function MissionsPage() {
           </button>
         ))}
       </div>
-      {sel && <MissionDetail mission={sel.mission} coverage={sel.coverage} maturity={sel.maturity} target={sel.target} onClose={() => setOpen(null)} />}
+      {sel && <MissionDetail mission={sel.mission} coverage={sel.coverage} maturity={sel.maturity} assessed={sel.assessed} target={sel.target} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -168,7 +168,7 @@ const scoresMissionName = (areaId: string) => {
   return MISSIONS.find((x) => x.id === area?.missionId)?.name ?? "";
 };
 
-function MissionDetail({ mission, coverage, maturity, target, onClose }: { mission: Mission; coverage: number; maturity: number; target: number; onClose: () => void }) {
+function MissionDetail({ mission, coverage, maturity, assessed, target, onClose }: { mission: Mission; coverage: number; maturity: number; assessed: boolean; target: number; onClose: () => void }) {
   const m = useModel();
   const edit = useGov((s) => s.edit);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
@@ -207,7 +207,7 @@ function MissionDetail({ mission, coverage, maturity, target, onClose }: { missi
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
           <Badge variant="outline">Coverage {coverage}%</Badge>
-          <Badge variant="outline">Practice {maturity} / target {target}</Badge>
+          <Badge variant="outline">{assessed ? `Practice ${maturity} / target ${target}` : `Practice not started (target ${target})`}</Badge>
           <Button asChild size="sm" variant="outline"><Link to={mission.href}>Open workspace</Link></Button>
         </div>
         <Tabs defaultValue="practices" className="mt-2">

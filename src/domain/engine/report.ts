@@ -31,7 +31,7 @@ export interface ReportData {
   date: string;
   modelVersion: number;
   summary: { maturity: number; maturityName: string; missionsAssessed: number; health: number; coverage: number; owned: number; openIssues: number; criticalIssues: number; awaitingReview: number; reviewedItems: number };
-  missions: { name: string; coverage: number; status: string; maturity: number; target: number }[];
+  missions: { name: string; coverage: number; status: string; maturity: number; assessed: boolean; target: number }[];
   gaps: { severity: Severity; title: string; fix: string }[];
   people: { roles: number; named: number; vacant: { role: string; area: string }[]; unnamed: number; cdesWithoutOwner: string[] };
   issues: { title: string; severity: Severity; stage: string; owner: string; due: string }[];
@@ -137,7 +137,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     date: new Date(now).toISOString().slice(0, 10),
     modelVersion: m.version,
     summary: { maturity, maturityName: maturityLevel(maturity).name, missionsAssessed: assessedMissionIds(m).length, health: healthScore(ws), coverage: avgCov, owned: pctOwned(m), openIssues: open.length, criticalIssues: open.filter((i) => i.severity === "critical").length, awaitingReview: counts.awaiting, reviewedItems: Object.values(m.delivery ?? {}).filter((d) => d?.review?.state === "approved").length },
-    missions: cov.map((s) => ({ name: s.mission.name, coverage: s.coverage, status: s.status, maturity: s.maturity, target: s.target })),
+    missions: cov.map((s) => ({ name: s.mission.name, coverage: s.coverage, status: s.status, maturity: s.maturity, assessed: s.assessed, target: s.target })),
     gaps,
     people: { roles: m.roles.length, named: m.roles.filter((r) => r.holder).length, vacant, unnamed, cdesWithoutOwner },
     issues,

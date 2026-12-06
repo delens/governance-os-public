@@ -105,7 +105,7 @@ function TryDiagnostic() {
                           <label key={n} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm leading-relaxed hover:border-primary/50", on && "border-primary bg-primary/5")}>
                             <input type="radio" className="mt-1" name={current.id} checked={on} onChange={() => setAnswers((a) => ({ ...a, [current.id]: n }))} />
                             <span>
-                              <span className="block text-xs font-medium text-muted-foreground">{MATURITY_LEVELS[idx]!.name}</span>
+                              {answers[current.id] !== undefined && <span className="block text-xs font-medium text-muted-foreground" data-testid="level-name">{MATURITY_LEVELS[idx]!.name}</span>}
                               {label}
                             </span>
                           </label>

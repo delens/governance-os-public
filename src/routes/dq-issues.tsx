@@ -1,6 +1,6 @@
 import { FieldHelp } from "@/components/gov/help";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
 import { PageHeader, RoleSelect, SevBadge, Stat } from "@/components/gov/ui";
 import { tabSearch } from "@/lib/gov-utils";
@@ -25,7 +25,7 @@ import { getRole, roleLabel } from "@/domain/engine/helpers";
 import { issueOwnerOf, ownerFromParam } from "@/domain/engine/owner-focus";
 import { DQ_STAGES, type DQIssue, type ModelState, type Severity, ISSUE_ROOT_CAUSES, type IssueRootCause } from "@/domain/types";
 import { toast } from "sonner";
-import { DqScorecard } from "@/components/gov/DqScorecard";
+const DqScorecard = lazy(() => import("@/components/gov/DqScorecard").then((x) => ({ default: x.DqScorecard })));
 import { StackTable } from "@/components/gov/StackTable";
 import { fmtDay, fmtDayTime } from "@/lib/dates";
 import { usePhoneWidth } from "@/lib/paging";
@@ -150,7 +150,7 @@ function DqIssues() {
       </div>
       <Tabs value={tab === "board" || tab === "scorecard" ? tab : "table"} onValueChange={(v) => void navigate({ search: { tab: v, ...(ownerP ? { owner: ownerP } : {}), ...(openOnly ? { open: true as const } : {}) }, replace: true })}>
         <TabsList><TabsTrigger value="table">Table</TabsTrigger><TabsTrigger value="board">Kanban</TabsTrigger><TabsTrigger value="scorecard">Scorecard</TabsTrigger></TabsList>
-        <TabsContent value="scorecard"><DqScorecard m={m} /></TabsContent>
+        <TabsContent value="scorecard"><Suspense fallback={<div className="h-64 animate-pulse rounded-md bg-muted/40" aria-label="Loading scorecard" role="img" />}><DqScorecard m={m} /></Suspense></TabsContent>
         <TabsContent value="table">
           {m.dqIssues.length === 0 ? (
             <EmptyState title="No data issues logged" body="Log a problem you have seen in your data, such as a missing delivery country on orders. Each issue gets an owner, a severity and a deadline."
