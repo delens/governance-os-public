@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 6 December evening, CET: review C round C12, Nordvik is green by its data (970 tests)
+The finished example keeps its original targets (critical data certified ≥ 90%, approved glossary terms ≥ 12). It reaches them by certifying all 9 critical data elements (100%) and approving all 12 glossary terms (including Backorder and Return). The supplier contract library is assessed as possibly in NIS2 scope, with recovery already tested — not marked out of scope as a shortcut. Halvard stays 39 / 49 / 7.
+
 ### 6 December evening, CET: review C rounds C1 to C11, one set of numbers, safer AI rules, exports that round-trip, a lighter start (969 tests)
 1. **Build** (C1): the Catalog switch type error (TS2375) is fixed. Strict tsc now also runs against the dependency tree pinned in bun.lock, which is where it showed up.
 2. **One set of numbers** (C2, C3):
