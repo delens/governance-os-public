@@ -2,11 +2,20 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+type CardVariant = "plain" | "raised" | "highlighted" | "alert";
+
+const CARD_VARIANTS: Record<CardVariant, string> = {
+  plain: "shadow-none",
+  raised: "shadow-raised",
+  highlighted: "border-primary/30 bg-primary/[0.035] shadow-card",
+  alert: "border-warning/50 bg-warning/10 shadow-none",
+};
+
+const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & { variant?: CardVariant }>(
+  ({ className, variant, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("min-w-0 rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_0_oklch(0.2_0.04_260/0.05)] transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none", className)}
+      className={cn("min-w-0 rounded-xl border bg-card text-card-foreground shadow-card transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none", variant && CARD_VARIANTS[variant], className)}
       {...props}
     />
   ),

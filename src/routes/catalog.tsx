@@ -63,7 +63,7 @@ function Catalog() {
   return (
     <div className="space-y-4">
       <PageHeader title="Catalogue & lineage" desc="Metadata at work: the business glossary with an owner-driven term lifecycle, the system catalogue, and lineage of every critical data element from source to report." />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Stat label="Approved terms" value={`${st.approved} / ${st.total}`} sub={`${st.review} in review · ${st.draft} draft`} />
         <Stat label="CDEs linked to an approved term" value={`${st.cdeLinkedPct}%`} tone={st.cdeLinkedPct >= 80 ? "good" : st.cdeLinkedPct >= 50 ? "warn" : "bad"} />
         <Stat label="Terms past review date" value={st.overdue} tone={st.overdue ? "warn" : "good"} />
@@ -107,7 +107,7 @@ function Glossary() {
   });
   return (
     <Card><CardContent className="space-y-3 p-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-2">
         <div className="relative w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search terms" className="h-9 w-full pl-8 text-sm" aria-label="Search glossary" /></div>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
           <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by status"><SelectValue /></SelectTrigger>
@@ -242,7 +242,7 @@ function Lineage() {
           <div key={layer} className="space-y-2" role="listitem">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{layer}</div>
             {m.systems.filter((s) => s.layer === layer).map((s) => (
-              <div key={s.id} className={cn("rounded-md border p-2 text-xs", path.has(s.id) ? "border-primary bg-primary/10" : "border-dashed text-muted-foreground")} data-on-path={path.has(s.id) ? "yes" : "no"}>
+              <div key={s.id} className={cn("rounded-lg border p-2.5 text-xs shadow-xs transition-[border-color,background-color]", path.has(s.id) ? "border-primary/50 bg-primary/[0.075]" : "border-dashed text-muted-foreground")} data-on-path={path.has(s.id) ? "yes" : "no"}>
                 <div className="font-medium">{s.name}</div><div className="text-muted-foreground">{s.tech}</div>
               </div>
             ))}
@@ -339,7 +339,7 @@ function Systems() {
                   <div className="space-y-1"><Label className="text-xs">Product / technology</Label><CommitInput value={s.tech} placeholder="Product name" onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim().slice(0, 60); })} /></div>
                   <div className="space-y-1"><Label className="text-xs">Classification</Label><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className="h-8 text-xs" aria-label={`Classification of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label className="text-xs">NIS2</Label><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
-                  <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
+                  <label className="flex items-center gap-2 pt-5"><Switch checked={s.personalData} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
                   <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
                 </div>
   );
@@ -352,12 +352,12 @@ function Systems() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2"><CardTitle className="whitespace-nowrap">Systems ({m.systems.length})</CardTitle><div className="flex flex-wrap items-center gap-2"><DownloadCsvButton fileName={csvFileName(m, "systems")} csv={exportSystemsCsv(m)} testId="export-systems" /><Button size="sm" onClick={add}><Plus className="h-4 w-4" />Add system</Button></div></CardHeader>
       <CardContent className="overflow-x-auto">
-      <p data-testid="systems-summary" className="mb-3 text-sm text-muted-foreground">
+      <p data-testid="systems-summary" className="mb-3 rounded-lg bg-muted/30 px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
         <span className="font-mono font-semibold text-foreground">{m.systems.length}</span> systems · <span className="font-mono font-semibold text-foreground">{restricted}</span> hold confidential or restricted data · <span className="font-mono font-semibold text-foreground">{personal}</span> hold personal data · <span className={cn("font-mono font-semibold", noRecovery ? "text-destructive" : "text-foreground")}>{noRecovery}</span> recovery not tested · <span className={cn("font-mono font-semibold", noCustodian ? "text-destructive" : "text-foreground")}>{noCustodian}</span> without a custodian
       </p>
       <div className="relative mb-3 w-full sm:w-80"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search systems" className="h-9 w-full pl-8 text-sm" aria-label="Search systems" /></div>
       {rows.length === 0 ? <div className="rounded border border-dashed p-8 text-center text-sm text-muted-foreground">No systems match. Clear the search or add a system.</div> : phone ? (
-        <ul className="divide-y rounded-md border" data-testid="systems-phone-list">{paged.shown.map((s) => {
+          <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-card" data-testid="systems-phone-list">{paged.shown.map((s) => {
           const flags = systemFlags(s);
           const isOpen = openRow === s.id;
           return (
@@ -399,7 +399,7 @@ function Systems() {
             <TableCell><CommitInput className="w-36" value={s.tech} placeholder="e.g. SAP S/4HANA" label={`Product of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { t.tech = v.trim(); })} /></TableCell>
             <TableCell><Select value={s.layer} onValueChange={(v) => upd(s.id, (t) => { t.layer = v as SystemLayer; })}><SelectTrigger className="h-8 w-32 text-xs" aria-label={`Layer of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{SYSTEM_LAYERS.map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell><Select value={s.classification} onValueChange={(v) => upd(s.id, (t) => { t.classification = v as Classification; })}><SelectTrigger className={cn("h-8 w-32 text-xs", (s.classification === "Restricted" || s.classification === "Confidential") && "border-warning/50")} aria-label={`Classification of ${s.name} (table)`} data-testid="system-classification"><SelectValue /></SelectTrigger><SelectContent>{CLASSIFICATIONS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></TableCell>
-            <TableCell className="min-w-36"><label className="flex items-center gap-2 text-xs"><Switch checked={s.personalData} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name} (table)`} data-testid="system-personal" />Personal data</label><div className="mt-0.5 text-xs text-muted-foreground">{cdesOf(s.id)} critical data element{cdesOf(s.id) === 1 ? "" : "s"}</div></TableCell>
+            <TableCell className="min-w-36"><label className="flex items-center gap-2 text-xs"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name} (table)`} data-testid="system-personal" />Personal data</label><div className="mt-0.5 text-xs text-muted-foreground">{cdesOf(s.id)} critical data element{cdesOf(s.id) === 1 ? "" : "s"}</div></TableCell>
             <TableCell><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className={cn("h-8 w-36 text-xs", (s.nis2Status ?? "not-assessed") === "not-assessed" && "text-muted-foreground")} aria-label={`NIS2 status of ${s.name} (table)`} data-testid="system-nis2"><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></TableCell>
             <TableCell><label className={cn("flex items-center gap-2 text-xs", !s.recoveryTested && (s.personalData || s.nis2Status === "may-be-in-scope") && "font-medium text-destructive")}><Switch checked={s.recoveryTested} onCheckedChange={(v) => upd(s.id, (t) => { t.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name} (table)`} data-testid="system-recovery" />{s.recoveryTested ? "Yes" : "No"}</label></TableCell>
             <TableCell className="w-56"><RoleSelect m={m} value={s.custodianRoleId} allowNone onChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.custodianRoleId = v ?? null; })} className={cn(!s.custodianRoleId && "border-destructive/50")} /></TableCell>

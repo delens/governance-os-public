@@ -19,7 +19,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
   const assessed = assessedMissionIds(model).length;
 
   return (
-    <div className="space-y-4">
+    <div className="content-enter space-y-4">
       <Card>
         <CardHeader className="pb-1">
           <CardTitle className="flex items-center justify-between text-sm">Practice across missions <span className="font-mono">{overall} / 5</span></CardTitle>

@@ -69,17 +69,17 @@ function Assess() {
       {wantFull && !canFull && <Paywall feature="full-diagnostic" />}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-lg border p-1">
+        <div className="inline-flex w-full rounded-lg border bg-muted/50 p-1 shadow-xs sm:w-auto">
           {([["quick", "Quick · 3 situations"], ["full", "Full · 18 situations"]] as const).map(([id, label]) => (
-            <Button key={id} size="sm" variant={(m.diagnosticMode ?? "full") === id ? "default" : "ghost"} className="h-8" onClick={() => setMode(id)}>{label}</Button>
+            <Button key={id} size="sm" variant={(m.diagnosticMode ?? "full") === id ? "default" : "ghost"} className="h-8 flex-1 sm:flex-none" onClick={() => setMode(id)}>{label}</Button>
           ))}
         </div>
-        <div className="text-sm text-muted-foreground">{answered} of {qs.length} answered · current practice <span className="font-medium text-foreground">{overall} · {level.name}</span></div>
+        <div className="w-fit rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-xs">{answered} of {qs.length} answered · current practice <span className="font-medium text-foreground">{overall} · {level.name}</span></div>
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by mission">
         {[{ id: "all", short: "All missions" }, ...MISSIONS].map((a) => (
-          <Button key={a.id} size="sm" variant={mission === a.id ? "default" : "outline"} className="h-7 text-xs" aria-pressed={mission === a.id} onClick={() => setMission(a.id)}>{a.short}</Button>
+          <Button key={a.id} size="sm" variant={mission === a.id ? "default" : "outline"} className="h-8 rounded-full px-3 text-xs" aria-pressed={mission === a.id} onClick={() => setMission(a.id)}>{a.short}</Button>
         ))}
       </div>
 
@@ -104,7 +104,7 @@ function Assess() {
               return (
                 <li key={q.id}>
                   <button type="button" onClick={() => setOpenId(q.id)}
-                    className={cn("flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:border-primary/50", active && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                    className={cn("flex w-full items-start gap-3 rounded-xl border bg-card p-3.5 text-left shadow-xs transition-[border-color,box-shadow,background-color] hover:border-primary/40 hover:shadow-card", active && "border-primary bg-primary/[0.045] ring-1 ring-primary/30")}>
                     <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs", val ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{val ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
@@ -115,7 +115,7 @@ function Assess() {
                     </span>
                   </button>
                   {active && current && (
-                    <div className="mt-2 space-y-3 rounded-lg border bg-card p-4">
+                    <div className="content-enter mt-2 space-y-4 rounded-xl border bg-card p-4 shadow-card sm:p-5">
                       <p className="text-sm font-medium leading-relaxed">{current.situation}</p>
                       <fieldset className="space-y-2">
                         <legend className="sr-only">What happens today</legend>
@@ -123,8 +123,8 @@ function Assess() {
                           const n = idx + 1;
                           const on = (m.answers[current.id] ?? 0) === n;
                           return (
-                            <label key={n} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm leading-relaxed hover:border-primary/50", on && "border-primary bg-primary/5")}>
-                              <input type="radio" className="mt-1" name={current.id} checked={on} onChange={() => setAnswer(current.id, n)} />
+                            <label key={n} className={cn("flex min-h-11 cursor-pointer gap-3 rounded-lg border bg-background p-3.5 text-sm leading-relaxed transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-accent/40", on && "border-primary bg-primary/[0.055] shadow-xs")}>
+                              <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-primary" name={current.id} checked={on} onChange={() => setAnswer(current.id, n)} />
                               <span>
                                 {m.answers[current.id] != null && <span className="block text-xs font-medium text-muted-foreground" data-testid="level-name">{MATURITY_LEVELS[idx]!.name}</span>}
                                 {label}

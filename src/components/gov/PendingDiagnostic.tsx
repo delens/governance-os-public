@@ -41,7 +41,7 @@ export function PendingDiagnosticCard() {
   };
 
   return (
-    <Card className="border-primary/40 bg-primary/5 shadow-sm">
+    <Card variant="highlighted">
       <CardContent className="flex flex-wrap items-end gap-3 p-4">
         <div className="min-w-0 flex-1 basis-64">
           <div className="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck className="h-4 w-4 text-primary" />You took the diagnostic ({count} answers)</div>

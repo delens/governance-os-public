@@ -55,7 +55,7 @@ export function ListTools({ f, noun, total, children, fileName, csv, testId }: {
 }) {
   const narrowed = f.q.trim() !== "" || f.rows.length !== total;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-2">
       {f.showBox && <FilterBox value={f.q} onChange={f.setQ} label={`Search ${noun}`} placeholder={`Search ${noun}`} />}
       {children}
       {narrowed && <span className="text-xs text-muted-foreground" data-testid="list-count">{f.rows.length} of {total}</span>}

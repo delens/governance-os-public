@@ -126,7 +126,7 @@ function DqIssues() {
         <Stat label="Cost while open" value={figures.estimated ? `${formatMoney(m, figures.cost)}` : "—"} sub={figures.estimated ? <>{figures.estimated === openCount ? `per month from all ${openCount} open issues` : `per month from ${figures.estimated} of ${openCount} open issues`}{figures.rulesCost > 0 && <span data-testid="rules-cost" className="block">failing rules add {formatMoney(m, figures.rulesCost)} (<Link to="/missions" className="text-primary underline underline-offset-2">{formatMoney(m, figures.cost + figures.rulesCost)} in all</Link>)</span>}</> : "no estimates yet"} />
         <div className="col-span-2 lg:col-span-1 [&>*]:h-full"><Stat label="Closed" value={figures.closed} sub={figures.medianDays !== null ? `median ${figures.medianDays} day${figures.medianDays === 1 ? "" : "s"} from logged to closed` : "none closed yet"} /></div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-card p-2 text-sm shadow-xs">
         {unowned > 0 && ownerId === undefined
           ? <Link to="/dq-issues" search={{ owner: "none", open: true }} data-testid="unowned-issues-link" className={cn(badgeVariants({ variant: "outline" }), "border-destructive/40 text-destructive hover:bg-destructive/10")}>{unowned} without owner →</Link>
           : <Badge variant="outline">{unowned} without owner</Badge>}
@@ -161,7 +161,7 @@ function DqIssues() {
           ) : (
           <Card><CardContent className="overflow-x-auto p-0">
             {phone ? (
-              <ul className="divide-y" data-testid="issues-phone-list">
+              <ul className="divide-y divide-border/80" data-testid="issues-phone-list">
                 {tableRows.map((i) => {
                   const st = slaStatus(i);
                   const own = ownerOf(m, i);
@@ -225,13 +225,13 @@ function DqIssues() {
               const capped = stage === "Closed" && !allClosed && full.length > CLOSED_PREVIEW;
               const col = stage === "Closed" ? [...full].sort((a, b) => lastAt(b).localeCompare(lastAt(a))).slice(0, allClosed ? full.length : CLOSED_PREVIEW) : full;
               return (
-                <div key={stage} className="min-w-44 rounded-lg bg-muted/50 p-2">
+                <div key={stage} className="min-w-44 rounded-lg border border-border/70 bg-muted/35 p-2">
                   <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{stage}<span className="font-mono">{full.length}</span></div>
                   <div className="space-y-2">
                     {col.map((i) => {
                       const st = slaStatus(i);
                       return (
-                        <Card key={i.id} className="cursor-pointer hover:shadow-md" onClick={() => setOpen(i.id)}>
+                        <Card key={i.id} className="cursor-pointer hover:border-primary/30 hover:shadow-md active:shadow-card" onClick={() => setOpen(i.id)}>
                           <CardContent className="space-y-1.5 p-2.5">
                             <div className="flex items-center justify-between gap-1"><span className="whitespace-nowrap font-mono text-xs text-muted-foreground">{i.id}</span><SevBadge s={i.severity} /></div>
                             <button type="button" className="block text-left text-xs font-medium leading-snug hover:underline focus-visible:underline focus-visible:outline-none" onClick={(e) => { e.stopPropagation(); setOpen(i.id); }}>{i.title}</button>

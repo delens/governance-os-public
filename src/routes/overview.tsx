@@ -143,7 +143,7 @@ function Overview() {
       </div>
 
       {showAll && (
-      <div id="full-dashboard" data-testid="full-dashboard" className="space-y-5">
+      <div id="full-dashboard" data-testid="full-dashboard" className="content-enter space-y-5">
       <div className="grid grid-cols-2 gap-3">
         <Stat label={<Term id="maturity">Maturity</Term>} {...maturityFigure(m, maturity, maturityLevel(maturity).name)} tone={maturity >= 3.5 ? "good" : maturity >= 2.5 ? "warn" : "bad"} />
         <Stat label="Last stress-test" value={last ? `${last.result.score}` : "—"} sub={last ? `${SCENARIOS.find((s) => s.id === last.scenarioId)?.title ?? last.scenarioId}` : "No runs yet"} tone={!last ? undefined : last.result.score >= 70 ? "good" : last.result.score >= 45 ? "warn" : "bad"} />
@@ -246,7 +246,7 @@ function MissionCoverage() {
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {scores.map((s) => (
-          <Link key={s.mission.id} to="/missions" className="rounded-lg border p-3 hover:border-primary/50">
+          <Link key={s.mission.id} to="/missions" className="rounded-lg border bg-card p-3 shadow-xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-card">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">{s.mission.name}</span>
               <span className="font-mono text-sm font-semibold">{s.coverage}%</span>
@@ -350,7 +350,7 @@ function GapRow({ w }: { w: Weakness }) {
         </span>
       </div>
       {open && (
-        <div id={id} className="ml-[18px] mt-1.5 space-y-1 text-xs text-muted-foreground">
+        <div id={id} className="content-enter ml-[18px] mt-1.5 space-y-1 text-xs text-muted-foreground">
           <div className="flex items-center gap-2"><SevBadge s={w.severity} /><span>{w.evidence}</span></div>
           <p><span className="font-medium text-foreground">Impact:</span> {w.impact}</p>
           <p><span className="font-medium text-foreground">Fix:</span> {w.fix}</p>
@@ -378,7 +378,7 @@ function NeedsAttention() {
   ].filter((x): x is Item => x !== null);
   if (!items.length) return null;
   return (
-    <Card data-testid="needs-attention">
+    <Card data-testid="needs-attention" variant="alert">
       <CardContent className="p-4">
         <div className="text-sm font-semibold">Needs attention</div>
         <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -405,7 +405,7 @@ function StartingNumbers() {
       <h2 className="pb-2 pt-2 text-base font-semibold text-foreground">Your starting numbers</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         {items.map((i) => (
-          <Link key={i.label} to={i.to} search={(i.tab ? { tab: i.tab } : {}) as never} className="rounded-lg border bg-card p-3 hover:border-primary/50">
+          <Link key={i.label} to={i.to} search={(i.tab ? { tab: i.tab } : {}) as never} className="rounded-xl border bg-card p-3.5 shadow-card transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-raised">
             <div className="text-xs text-muted-foreground">{i.label}</div>
             <div className="font-mono text-xl font-semibold">{i.value}</div>
             <div className="text-xs text-muted-foreground">{i.hint}</div>

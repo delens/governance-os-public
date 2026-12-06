@@ -61,9 +61,9 @@ const covTone = (c: number) => (c >= 70 ? "text-success" : c >= 50 ? "text-warni
 function Section({ title, desc, aside, children }: { title: string; desc?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <div className="flex items-end justify-between gap-3 border-b pb-2">
-        <div><h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>{desc && <p className="mt-0.5 text-xs text-muted-foreground">{desc}</p>}</div>
-        {aside}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-2 border-b pb-2 sm:flex sm:justify-between sm:gap-3">
+        <div className="min-w-0"><h3 className="text-xs font-semibold uppercase tracking-[0.045em] text-muted-foreground">{title}</h3>{desc && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{desc}</p>}</div>
+        {aside && <div className="min-w-0 shrink-0">{aside}</div>}
       </div>
       {children}
     </section>
@@ -111,8 +111,8 @@ function MissionsPage() {
       <OwnerCost />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {scores.map((s) => (
-          <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="print-keep-button break-inside-avoid text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg" aria-label={`Open ${s.mission.name}`}>
-            <Card className="h-full transition-colors hover:border-primary/50 hover:bg-primary/5">
+          <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="group print-keep-button break-inside-avoid rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open ${s.mission.name}`}>
+            <Card className="h-full transition-[border-color,box-shadow,background-color] hover:border-primary/40 hover:bg-primary/[0.025] hover:shadow-raised group-active:shadow-card">
               <CardContent className="flex h-full flex-col gap-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-sm font-semibold">{s.mission.name}</div>
@@ -143,7 +143,7 @@ function ReviewQueue() {
   if (!queue.length) return null;
   const missionName = (areaId: string) => scoresMissionName(areaId);
   return (
-    <section className="rounded-lg border border-primary/30 bg-card p-4" aria-label="Awaiting review" data-testid="review-queue">
+    <section className="rounded-xl border border-primary/30 bg-card p-4 shadow-card" aria-label="Awaiting review" data-testid="review-queue">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Awaiting review ({queue.length})</h2>
         <p className="text-xs text-muted-foreground">Marked done with evidence. They count as fully done once someone other than the owner approves them.</p>
@@ -195,8 +195,8 @@ function MissionDetail({ mission, coverage, maturity, assessed, target, onClose 
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-background/60 print:static print:bg-transparent" onClick={onClose}>
-      <div className="flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l bg-background p-5 shadow-xl print:h-auto print:max-w-none print:border-0 print:shadow-none" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={mission.name}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-overlay/40 backdrop-blur-[1px] print:static print:bg-transparent print:backdrop-blur-none" onClick={onClose}>
+      <div className="flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l bg-background p-4 shadow-overlay animate-in slide-in-from-right-2 fade-in-0 duration-200 motion-reduce:animate-none sm:p-5 print:h-auto print:max-w-none print:border-0 print:shadow-none" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={mission.name}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{mission.name}</h2>
@@ -347,7 +347,7 @@ function OwnerCost() {
           return (
             <li key={key(o.ownerRoleId)}>
               <button type="button" aria-expanded={on} aria-controls="owner-focus" onClick={() => setPicked(on ? undefined : o.ownerRoleId)}
-                className={cn("w-full rounded-md border p-3 text-left text-xs transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5")}>
+                className={cn("w-full rounded-lg border bg-card p-3 text-left text-xs shadow-xs transition-[border-color,background-color,box-shadow] hover:border-primary/30 hover:bg-muted/40 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5")}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
                   <span className="shrink-0 font-mono text-sm font-semibold">{money(o.cost)}</span>

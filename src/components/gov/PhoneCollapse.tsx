@@ -15,14 +15,14 @@ export function PhoneCollapse({ id, label, summary, forceOpen = false, alert = f
   return (
     <div className="space-y-2" data-testid={`collapse-${id}`}>
       <button type="button" {...(open ? {} : { id })} aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full scroll-mt-16 items-center justify-between gap-3 rounded-lg border bg-card px-4 py-2 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden">
+        className="flex min-h-11 w-full scroll-mt-16 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5 text-left shadow-card transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{open ? `Hide: ${label}` : label}</span>
           {!open && summary && <span className={alert ? "block truncate text-xs font-medium text-destructive" : "block truncate text-xs text-muted-foreground"}>{summary}</span>}
         </span>
         <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
-      {open && children}
+      {open && <div className="content-enter">{children}</div>}
     </div>
   );
 }

@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 /** Card heading with an icon, a one-line description and an optional action on the right. */
 export function SectionHeader({ icon: Icon, title, desc, action }: { icon: LucideIcon; title: string; desc: string; action?: ReactNode }) {
   return (
-    <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 border-b pb-3">
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-md bg-accent p-1.5 text-accent-foreground"><Icon className="h-4 w-4" /></div>
-        <div><CardTitle className="text-base">{title}</CardTitle><CardDescription className="mt-0.5 text-xs">{desc}</CardDescription></div>
+    <CardHeader className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 space-y-0 border-b pb-3 sm:flex sm:flex-row sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="mt-0.5 shrink-0 rounded-lg bg-accent p-1.5 text-accent-foreground"><Icon className="h-4 w-4" /></div>
+        <div className="min-w-0"><CardTitle className="text-base">{title}</CardTitle><CardDescription className="mt-0.5 text-xs">{desc}</CardDescription></div>
       </div>
       {action && <div className="shrink-0 print:hidden">{action}</div>}
     </CardHeader>

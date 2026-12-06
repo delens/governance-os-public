@@ -78,7 +78,7 @@ function Validate() {
         actions={fixable.length > 0 && <Button onClick={applyAll}><Wand2 className="h-4 w-4" />Apply all simple fixes ({fixable.length})</Button>} />
 
       <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <Card>
+        <Card variant="raised">
           <CardContent className="flex flex-col items-center p-5">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Model health score</div>
             <div className="relative my-3 h-32 w-32">
@@ -114,7 +114,7 @@ function Validate() {
                 Owner: {ownerName} <X className="h-3 w-3" />
               </button>
             )}
-            <div className="-mx-1 flex w-full gap-1.5 overflow-x-auto p-1 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0 [&>button]:shrink-0">
+            <div className="scroll-slim -mx-1 flex w-full max-w-full gap-1.5 overflow-x-auto p-1 pb-2 sm:mx-0 sm:w-auto sm:flex-wrap sm:overflow-visible sm:p-0 [&>button]:shrink-0">
               <FilterChip active={cat === null} onClick={() => setCat(null)}>All</FilterChip>
               {chipCats.map((c) => <FilterChip key={c} active={cat === c} onClick={() => setCat(cat === c ? null : c)}>{c}</FilterChip>)}
             </div>
@@ -229,7 +229,7 @@ function FindingGroup({ g, ownerOf }: { g: Extract<ReviewItem, { kind: "group" }
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={cn("rounded-full border px-3 py-2 text-xs font-semibold transition-colors sm:px-2.5 sm:py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      className={cn("rounded-full border bg-card px-3 py-2 text-xs font-medium shadow-xs transition-[color,background-color,border-color,box-shadow] hover:border-primary/30 sm:px-2.5 sm:py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active ? "border-transparent bg-primary text-primary-foreground" : "hover:bg-muted")}>
       {children}
     </button>

@@ -69,7 +69,7 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
   return (
     <>
       <div className="space-y-2">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-3 rounded-lg border bg-card px-4 py-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-3 rounded-xl border bg-card px-4 py-3.5 text-sm shadow-card sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
           {own ? <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
           <span className="min-w-0 break-words leading-relaxed">
             Working on <span className="font-semibold">{companyLabel(m)}</span>
@@ -116,21 +116,21 @@ type Choice = "demo" | "example" | "own";
  * (the 3-minute check, or an empty model). The one open now is marked instead of offered again.
  */
 export function StartChoices({ current, onPick }: { current: Choice; onPick: (c: Choice) => void }) {
-  const tile = "flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm sm:flex-col sm:flex-nowrap sm:items-stretch sm:justify-start sm:p-3";
+  const tile = "flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3.5 py-3 text-sm shadow-card transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-raised motion-reduce:transform-none sm:flex-col sm:flex-nowrap sm:items-stretch sm:justify-start sm:p-4";
   const here = <span className="inline-flex h-8 items-center gap-1 text-xs font-medium text-success"><Check className="h-3.5 w-3.5" />Open now</span>;
   return (
     <ul aria-label="Three ways to start" data-testid="start-choices" className="grid gap-2 sm:grid-cols-3">
-      <li className={cn(tile, current === "demo" && "border-primary/40")}>
+      <li className={cn(tile, current === "demo" && "border-primary/50 bg-primary/[0.035]")}>
         <span className="flex items-center gap-2 font-semibold"><FlaskConical className="h-4 w-4 text-primary" />Messy demo</span>
         <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Halvard Group, a made-up manufacturer with the gaps most companies have. Find and fix them.</span>
         {current === "demo" ? here : <Button size="sm" variant="outline" className="h-10 self-start text-xs sm:h-8" onClick={() => onPick("demo")}>Load the demo</Button>}
       </li>
-      <li className={cn(tile, current === "example" && "border-primary/40")}>
+      <li className={cn(tile, current === "example" && "border-primary/50 bg-primary/[0.035]")}>
         <span className="flex items-center gap-2 font-semibold"><Check className="h-4 w-4 text-primary" />Finished example</span>
         <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Nordvik Components with every section filled in, to see what done looks like.</span>
         {current === "example" ? here : <Button size="sm" variant="outline" className="h-10 self-start text-xs sm:h-8" onClick={() => onPick("example")}>Load a fully completed example</Button>}
       </li>
-      <li className={cn(tile, current === "own" && "border-primary/40")}>
+      <li className={cn(tile, current === "own" && "border-primary/50 bg-primary/[0.035]")}>
         <span className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" />Your company</span>
         <span className="hidden flex-1 text-xs leading-relaxed text-muted-foreground sm:block">Answer the 3-minute check for a starting plan, or start from an empty model.</span>
         <span className="flex flex-wrap items-center gap-2">
@@ -193,7 +193,7 @@ export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?:
       <PendingDiagnosticCard />
       <ModeChooser compact={fresh} />
       {gap ? (
-        <Card className="border-primary/40 bg-primary/5 shadow-sm">
+        <Card variant="highlighted" className="border-l-4 border-l-primary">
           <CardContent className="grid items-center gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
             <div className="min-w-0 max-w-2xl">
               <div className="text-xs font-semibold text-primary">Biggest gap to close</div>
@@ -205,7 +205,7 @@ export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?:
           </CardContent>
         </Card>
       ) : next ? (
-        <Card className="border-primary/40 bg-primary/5 shadow-sm">
+        <Card variant="highlighted" className="border-l-4 border-l-primary">
           <CardContent className="grid items-center gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
             <div className="min-w-0 max-w-2xl">
               <div className="text-xs font-semibold text-primary">Your next step</div>
@@ -252,11 +252,11 @@ function PathStrip({ j, fresh, allowed }: { j: ReturnType<typeof computeJourney>
             {!fresh && <span className="font-mono text-xs text-muted-foreground">{done}/{steps.length}</span>}
           </>
         );
-        const cls = "flex items-center gap-2.5 rounded-lg border bg-card px-3 py-2.5";
+        const cls = "flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-3 shadow-xs";
         return (
           <li key={p.id}>
             {fresh || !target ? <div className={cn(cls, fresh && p.n !== 1 && "opacity-70")}>{body}</div>
-              : <Link to={target.to} className={cn(cls, "transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{body}</Link>}
+              : <Link to={target.to} className={cn(cls, "transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-muted hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{body}</Link>}
           </li>
         );
       })}
@@ -296,7 +296,7 @@ export function StartHereBottom({ fresh = false }: { fresh?: boolean } = {}) {
         <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={openTour}><PlayCircle className="h-3.5 w-3.5" />Take the tour</Button>
       </div>
       {open && (
-      <Card id="checklist-card" className="shadow-none">
+      <Card id="checklist-card" variant="plain" className="content-enter">
         <CardContent className="space-y-3 p-4">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <div className="text-sm font-semibold">Your checklist</div>

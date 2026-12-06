@@ -38,14 +38,14 @@ export function TourDialog({ suppressAuto = false }: { suppressAuto?: boolean } 
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) close(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md border-primary/15">
         <DialogHeader>
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Quick tour · {i + 1} of {FIRST_RUN_SLIDES.length}</p>
           <DialogTitle>{slide.title}</DialogTitle>
           <DialogDescription className="text-sm leading-relaxed text-foreground/80">{slide.body}</DialogDescription>
         </DialogHeader>
         <div className="flex justify-center gap-1.5" aria-hidden>
-          {FIRST_RUN_SLIDES.map((_, n) => <span key={n} className={`h-1.5 w-6 rounded-full ${n === i ? "bg-primary" : "bg-muted"}`} />)}
+          {FIRST_RUN_SLIDES.map((_, n) => <span key={n} className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${n === i ? "w-8 bg-primary" : "w-5 bg-muted"}`} />)}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button variant="ghost" onClick={close}>Skip tour</Button>

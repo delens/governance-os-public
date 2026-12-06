@@ -65,7 +65,7 @@ function TryDiagnostic() {
 
   return (
     <PublicShell>
-      <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="mx-auto max-w-3xl px-4 py-7 sm:py-10">
         <h1 className="text-3xl font-semibold tracking-tight">Assess your own company</h1>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Optional. Three short workplace situations. Pick the behaviour closest to what happens today — not a quiz. You can look around the Halvard Group demo first, without answering anything.
@@ -74,7 +74,7 @@ function TryDiagnostic() {
           Open a situation and pick the option that matches today. Options run from <span className="font-medium text-foreground">Ad hoc</span> (improvised) to <span className="font-medium text-foreground">Leading</span> (improved on purpose). Notes are optional.
         </p>
         <p className="mt-3 text-sm"><Link to="/overview" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80"><span aria-hidden="true">←</span>Back to the Halvard Group demo</Link></p>
-        <p className="mt-3 text-sm text-muted-foreground">{progress} answered</p>
+        <p className="mt-4 inline-flex rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-xs">{progress} answered</p>
 
         <ol className="mt-6 grid gap-2">
           {QUICK.map((q, i) => {
@@ -83,7 +83,7 @@ function TryDiagnostic() {
             return (
               <li key={q.id}>
                 <button type="button" onClick={() => setOpenId(q.id)}
-                  className={cn("flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors hover:border-primary/50", active && "border-primary bg-primary/5 ring-1 ring-primary")}>
+                  className={cn("flex w-full items-start gap-3 rounded-xl border bg-card p-3.5 text-left shadow-xs transition-[border-color,box-shadow,background-color] hover:border-primary/40 hover:shadow-card", active && "border-primary bg-primary/[0.045] ring-1 ring-primary/30")}>
                   <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs", val ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")}>{val ? <Check className="h-3.5 w-3.5" /> : i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
@@ -94,7 +94,7 @@ function TryDiagnostic() {
                   </span>
                 </button>
                 {active && current && (
-                  <div className="mt-2 space-y-3 rounded-lg border bg-card p-4">
+                  <div className="content-enter mt-2 space-y-4 rounded-xl border bg-card p-4 shadow-card sm:p-5">
                     <p className="text-sm font-medium leading-relaxed">{current.situation}</p>
                     <fieldset className="space-y-2">
                       <legend className="sr-only">What happens today</legend>
@@ -102,8 +102,8 @@ function TryDiagnostic() {
                         const n = idx + 1;
                         const on = (answers[current.id] ?? 0) === n;
                         return (
-                          <label key={n} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm leading-relaxed hover:border-primary/50", on && "border-primary bg-primary/5")}>
-                            <input type="radio" className="mt-1" name={current.id} checked={on} onChange={() => setAnswers((a) => ({ ...a, [current.id]: n }))} />
+                          <label key={n} className={cn("flex min-h-11 cursor-pointer gap-3 rounded-lg border bg-background p-3.5 text-sm leading-relaxed transition-[border-color,background-color,box-shadow] hover:border-primary/40 hover:bg-accent/40", on && "border-primary bg-primary/[0.055] shadow-xs")}>
+                            <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-primary" name={current.id} checked={on} onChange={() => setAnswers((a) => ({ ...a, [current.id]: n }))} />
                             <span>
                               {answers[current.id] !== undefined && <span className="block text-xs font-medium text-muted-foreground" data-testid="level-name">{MATURITY_LEVELS[idx]!.name}</span>}
                               {label}
@@ -141,7 +141,7 @@ function TryDiagnostic() {
           })}
         </ol>
 
-        <div className="mt-8 flex items-center justify-between gap-3">
+        <div className="sticky bottom-3 z-10 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-raised backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
           <p className="text-sm text-muted-foreground">{ready ? "Ready when you are." : `Answer the remaining ${QUICK.length - answered} to see your report.`}</p>
           <Button disabled={!ready || busy} onClick={() => void onSubmit()}>{busy ? "Saving…" : "See my report"}</Button>
         </div>

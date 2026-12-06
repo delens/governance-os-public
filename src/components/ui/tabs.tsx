@@ -12,7 +12,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "flex h-auto w-full max-w-full flex-nowrap items-end justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0 text-muted-foreground sm:inline-flex sm:w-auto sm:flex-wrap sm:overflow-visible",
+      "scroll-slim flex h-auto w-full max-w-full flex-nowrap items-end justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0 text-muted-foreground sm:inline-flex sm:w-auto sm:flex-wrap sm:overflow-visible",
       className,
     )}
     {...props}
@@ -27,7 +27,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-none border-b-2 border-transparent px-3 pb-2 pt-1 text-sm font-medium text-muted-foreground shadow-none ring-offset-background cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none",
+      "inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-t-md border-b-2 border-transparent px-3 pb-2 pt-1 text-sm font-medium text-muted-foreground shadow-none ring-offset-background cursor-pointer transition-[color,background-color,border-color] hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed data-[state=active]:border-primary data-[state=active]:bg-primary/[0.045] data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none",
       className,
     )}
     {...props}
@@ -42,7 +42,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      "mt-3 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-top-1 data-[state=active]:duration-150 motion-reduce:data-[state=active]:animate-none",
       className,
     )}
     {...props}

@@ -118,8 +118,8 @@ export function FieldError({ id, children }: { id?: string; children?: ReactNode
 export function EmptyState({ title, body, action, hint, icon }: { title: string; body: string; action?: ReactNode; hint?: string; icon?: LucideIcon }) {
   const Icon = icon ?? emptyIcon(title);
   return (
-    <div className="rounded-lg border border-dashed bg-muted/20 px-6 py-8 text-center sm:py-10" data-testid="empty-state">
-      <div aria-hidden="true" className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary ring-4 ring-primary/5">
+    <div className="rounded-xl border border-dashed bg-muted/25 px-5 py-9 text-center shadow-xs sm:px-8 sm:py-11" data-testid="empty-state">
+      <div aria-hidden="true" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-primary/15 bg-primary/[0.07] text-primary shadow-xs">
         <Icon className="h-6 w-6" strokeWidth={1.75} />
       </div>
       <h3 className="text-base font-semibold">{title}</h3>

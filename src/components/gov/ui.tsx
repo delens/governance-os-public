@@ -22,12 +22,12 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
   const shownDesc = PAGE_GUIDE[path] ? undefined : desc;
   return (
     <>
-      <div className="mb-4 grid min-w-0 gap-3 sm:flex sm:items-end sm:justify-between">
+      <div className="mb-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:flex sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight sm:text-[1.75rem]">{title}</h1>
-          {shownDesc && <p className="mt-1.5 max-w-3xl text-[0.9375rem] leading-relaxed text-muted-foreground">{shownDesc}</p>}
+          <h1 className="break-words text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] sm:text-[1.875rem]">{title}</h1>
+          {shownDesc && <p className="mt-2 max-w-3xl text-[0.9375rem] leading-relaxed text-muted-foreground">{shownDesc}</p>}
         </div>
-        {actions && <div className="flex min-w-0 flex-wrap gap-2 [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
+        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
       </div>
       <PageIntro />
     </>
@@ -51,9 +51,9 @@ export const GapBadge = ({ gap }: { gap: number }) => (
 export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" | undefined }) {
   return (
     <Card><CardContent className="p-3 sm:p-5 sm:pt-0">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 font-mono text-2xl font-semibold", tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")}>{value}</div>
-      {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
+      <div className="text-xs font-semibold uppercase leading-4 tracking-[0.045em] text-muted-foreground">{label}</div>
+      <div className={cn("mt-1.5 font-mono text-2xl font-semibold leading-none tabular-nums", tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")}>{value}</div>
+      {sub && <div className="mt-2 text-xs leading-relaxed text-muted-foreground">{sub}</div>}
     </CardContent></Card>
   );
 }
