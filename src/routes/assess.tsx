@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
-import { horizonLabel, ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/diagnostic";
 import { CONFIDENCE, DIAGNOSTIC, diagnosticById, type Confidence } from "@/domain/diagnostic";
 import { MISSIONS } from "@/domain/missions";
 import { MATURITY_FLOOR, MATURITY_LEVELS, maturityLevel } from "@/domain/practice";
@@ -188,7 +188,7 @@ function Assess() {
                     <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
                     <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                       <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
-                        <button type="button" className="text-left hover:underline" onClick={() => setOpenId(item.id)}>{item.title}</button>
+                        <button type="button" className="text-left hover:underline" onClick={() => setOpenId(item.id)} data-testid="plan-action"><span className="font-medium">{planAction(item)}</span><span className="text-muted-foreground"> · {planReason(item)}</span></button>
                         <GapBadge gap={item.gap} />
                       </li>
                     ))}</ul>

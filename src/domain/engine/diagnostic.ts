@@ -67,3 +67,7 @@ export function ninetyDayPlan(m: ModelState): PlanItem[] {
 }
 
 export const horizonLabel = (h: PlanHorizon) => (h === 30 ? "First 30 days" : h === 60 ? "Days 31–60" : "Days 61–90");
+/** Action to take, with the situation as the reason — used in every 90-day plan. */
+export const planAction = (item: StartItem) => item.action;
+export const planReason = (item: StartItem) => item.title;
+

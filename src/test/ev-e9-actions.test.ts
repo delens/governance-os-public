@@ -9,6 +9,6 @@ describe("evening E9: Start here and the diagnostic's plan name the action, like
     expect(src("routes/overview.tsx")).not.toContain("Start with: ${top.title}");
   });
   it("the diagnostic's 90-day plan rows show the action first", () => {
-    expect(src("components/gov/DiagnosticReport.tsx")).toContain('<span className="font-medium">{item.action}</span>');
+    expect(src("components/gov/DiagnosticReport.tsx")).toContain('<span className="font-medium">{planAction(item)}</span>');
   });
 });

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MISSIONS } from "@/domain/missions";
-import { horizonLabel, ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/diagnostic";
 import { assessedMissionIds, missionScores, overallMaturity } from "@/domain/engine/maturity";
 import { maturityLevel } from "@/domain/practice";
 import type { ModelState } from "@/domain/types";
@@ -72,7 +72,7 @@ export function DiagnosticReport({ model, showRoadmapCta = false }: { model: Mod
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{horizonLabel(h)}</div>
                 <ul className="mt-1 space-y-1">{its.map(({ item }) => (
                   <li key={item.id} className="flex items-start justify-between gap-2 text-xs">
-                    <span><span className="font-medium">{item.action}</span><span className="text-muted-foreground"> · {item.title}</span></span>
+                    <span data-testid="plan-action"><span className="font-medium">{planAction(item)}</span><span className="text-muted-foreground"> · {planReason(item)}</span></span>
                     <GapBadge gap={item.gap} />
                   </li>
                 ))}</ul>

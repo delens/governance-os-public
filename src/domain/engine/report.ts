@@ -12,7 +12,7 @@ import { pctOwned } from "./metrics";
 import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./helpers";
 import { itemOwnerRoleId, reviewCounts, reviewerOptions, reviewQueue } from "./delivery";
 import { missionForArea } from "../missions";
-import { horizonLabel, ninetyDayPlan } from "./diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason } from "./diagnostic";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
 import { registerSummary, type RegisterSummaryRow } from "./registers";
 import { recallDrills } from "./traceability";
@@ -112,7 +112,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
   }
   for (const e of m.ethicsReviews ?? []) if (e.status === "Draft" || e.status === "In review") decisions.push({ what: `Conclude the ethics review “${e.title}”`, who: roleName(e.ownerRoleId) });
 
-  let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: p.item.action, why: `${p.item.title} (${p.item.mission})` }));
+  let next90 = ninetyDayPlan(m).map((p) => ({ when: horizonLabel(p.horizon), title: planAction(p.item), why: `${planReason(p.item)} (${p.item.mission})` }));
   if (!next90.length) next90 = buildRoadmap(m).filter((i) => i.phase.startsWith("Phase 1")).slice(0, 8).map((i) => ({ when: "Next 90 days", title: i.title, why: i.why }));
 
   const dqBands = bandSummary(m);
