@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 6 December, CET: round E14, the Assess 90-day plan leads with actions (914 tests)
+The 90-day plan on the Assess page now names the action to take first, with the situation as the reason, the same wording as the diagnostic result, the pack and the report. A shared helper (`planAction` / `planReason`) is used in all of these.
+
 ### 6 December, CET: rounds E11 to E13, a diagnostic that does not look like an exam, "Not started" practice, lighter Validate page (912 tests)
 1. **Diagnostic** (E11): the maturity level names no longer sit above the answer options. A level name appears only after the situation has an answer, in the quick and the full diagnostic.
 2. **Missions** (E12): a mission with no answered situation reads "Practice: Not started" instead of level 1, on the Missions page, in the mission panel, the report table and the blueprint. Each mission score now carries an "assessed" flag, set where the level is worked out.
