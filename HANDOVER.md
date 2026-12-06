@@ -120,6 +120,18 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 6 December evening, CET: review C rounds C1 to C11, one set of numbers, safer AI rules, exports that round-trip, a lighter start (969 tests)
+1. **Build** (C1): the Catalog switch type error (TS2375) is fixed. Strict tsc now also runs against the dependency tree pinned in bun.lock, which is where it showed up.
+2. **One set of numbers** (C2, C3):
+   - Registers, the report (section 6) and the blueprint (section 16) all count gaps with the same checks. Policy exceptions are listed there too (expired, awaiting a decision, self-approved, over a year). Draft contracts on critical flows count as gaps. Art. 30 records now flag missing recipients and a DPIA marked needed. Exceptions stay out of model health.
+   - On an empty model the blueprint says "not assessed / not scored", mission coverage is 0 or "—" until an answer, and Review shows health out of 100.
+3. **AI data rules** (C4): confidential data allowed in any tool is a high gap, with a one-click fix to "Internal AI tools only". Confidential internal use needs conditions. A rule with no decision no longer also asks for a review. Halvard moves to 39 / 49 / 7 (one duplicate finding gone).
+4. **Pack** (C5, C8): NIS2 is red when a system may be in scope and recovery is untested. The retention row always shows. Expired high-risk exceptions and failing controls come first among the decisions. Page one no longer forces a page break, and a loaded comparison file appears once. Nordvik, the finished example, is green throughout. Halvard has NIS2 assessed for 9 of 15 systems.
+5. **Exports and imports** (C6): the processing export keeps Role and the controllers served (Art. 30(2)), and data contracts can be updated from a sheet.
+6. **Robustness and accessibility** (C7, C8): the green colour pair is 5.9:1. All browser storage goes through one safe helper, with a toast and "Save to file" when the browser refuses to save. Policy exceptions are in the change log. The recall list prints in place without a pop-up. Editor fields are labelled groups.
+7. **First minutes** (C9): the demo's Start here leads with the biggest gap ("Switch model" holds the three ways in). A new model gets two first steps (systems or CSV, then roles). Review, Committee pack and Report are always in the menu.
+8. **Daily use** (C10, C11): the quality scorecard splits the pass rate between data in board, regulator and external reports and day-to-day data. Pack and report figures match the Stat cards. Badges use the semantic variants. The quality-rule and measure tables have an Edit button per row that opens the same drawer as the cards, and their cells read as text until hover or focus. A systems sheet in a new model creates the named owners by default. The blueprint has a jump list on narrow screens.
+
 ### 6 December, CET: Lovable visual and UX polish pack (#162, 914 tests)
 A presentation-only polish of the shared visual system (cards, tables, buttons, tabs, stat tiles, empty states and hover) on Start here, the diagnostic, Missions, Catalogue, Quality and related shared components. Content, numbers and routes are unchanged (Halvard health stays 38 / 50 / 7). The config-package version bump Lovable included was left out; four class-name tweaks keep the existing tests green. Live e2e 14/14; 88 pages with no console errors and no sideways scroll on a phone; Lighthouse accessibility 100.
 
