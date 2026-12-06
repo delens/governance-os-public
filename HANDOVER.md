@@ -120,6 +120,9 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 6 December, CET: Lovable visual and UX polish pack (#162, 914 tests)
+A presentation-only polish of the shared visual system (cards, tables, buttons, tabs, stat tiles, empty states and hover) on Start here, the diagnostic, Missions, Catalogue, Quality and related shared components. Content, numbers and routes are unchanged (Halvard health stays 38 / 50 / 7). The config-package version bump Lovable included was left out; four class-name tweaks keep the existing tests green. Live e2e 14/14; 88 pages with no console errors and no sideways scroll on a phone; Lighthouse accessibility 100.
+
 ### 6 December, CET: round E14, the Assess 90-day plan leads with actions (914 tests)
 The 90-day plan on the Assess page now names the action to take first, with the situation as the reason, the same wording as the diagnostic result, the pack and the report. A shared helper (`planAction` / `planReason`) is used in all of these.
 
