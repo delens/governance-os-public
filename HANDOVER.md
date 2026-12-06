@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 6 December, CET: rounds E11 to E13, a diagnostic that does not look like an exam, "Not started" practice, lighter Validate page (912 tests)
+1. **Diagnostic** (E11): the maturity level names no longer sit above the answer options. A level name appears only after the situation has an answer, in the quick and the full diagnostic.
+2. **Missions** (E12): a mission with no answered situation reads "Practice: Not started" instead of level 1, on the Missions page, in the mission panel, the report table and the blueprint. Each mission score now carries an "assessed" flag, set where the level is worked out.
+3. **Speed** (E13): the charting library no longer loads with the Validate and Quality pages. The category chart and the scorecard load on demand, after first paint, and not at all when the section is folded away on a phone. Validate drops from 587 to 491 KiB.
+
 ### 5 December evening, CET: rounds E1 to E10, owners for measures, figures that agree, a plainer pack (904 tests)
 1. **Items held over from review B** (E1 to E3):
    - Every measure (KPI) has an owner: a column in the table, a field on the card, listed under the role's items and included in the Excel file. Deleting a role also clears it from registers, rules and measures.
