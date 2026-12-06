@@ -4,7 +4,7 @@ import { buildNordvik } from "@/domain/examples/nordvik";
 import { buildReport } from "@/domain/engine/report";
 import { packDecisions, regulatoryRisk } from "@/domain/engine/pack";
 import { teamView } from "@/domain/engine/team-view";
-import { kpiRag } from "@/domain/engine/metrics";
+import { kpiCurrent, kpiRag } from "@/domain/engine/metrics";
 
 const light = (m: ReturnType<typeof createSeed>, area: string) => regulatoryRisk(m).find((r) => r.area === area);
 
@@ -13,6 +13,20 @@ describe("review C N3: the completed example is green throughout", () => {
     const m = buildNordvik(createBlankModel());
     expect(m.kpis.map((k) => [k.id, kpiRag(m, k)]).filter(([, r]) => r !== "green")).toEqual([]);
     expect(regulatoryRisk(m).filter((r) => r.light !== "green")).toEqual([]);
+  });
+  it("reaches green by the original targets, not by lowering them", () => {
+    const m = buildNordvik(createBlankModel());
+    const cert = m.kpis.find((k) => k.id === "k-cert")!;
+    const terms = m.kpis.find((k) => k.id === "k-terms")!;
+    expect(cert.target).toBeGreaterThanOrEqual(90);
+    expect(kpiCurrent(m, cert)).toBeGreaterThanOrEqual(90);
+    expect(m.cdes.filter((c) => c.certified).length).toBe(m.cdes.length);
+    expect(terms.target).toBeGreaterThanOrEqual(12);
+    expect(kpiCurrent(m, terms)).toBeGreaterThanOrEqual(12);
+    expect(m.terms.filter((t) => t.status === "Approved").length).toBe(m.terms.length);
+    const files = m.systems.find((s) => s.id === "s-files")!;
+    expect(files.nis2Status).toBe("may-be-in-scope");
+    expect(files.recoveryTested).toBe(true);
   });
 });
 

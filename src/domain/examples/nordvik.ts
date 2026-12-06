@@ -112,7 +112,7 @@ export function buildNordvik(base: ModelState): ModelState {
     cde("cde-stock", "Stock on hand", "Supply Chain", "r-sc-owner", "r-sc-steward", ["Inventory valuation"], 86, true),
     cde("cde-safety", "Safety stock level", "Supply Chain", "r-sc-owner", "r-sc-steward", [], 78, true),
     cde("cde-supplier", "Supplier ID", "Supply Chain", "r-sc-owner", "r-sc-steward", ["Supplier due diligence"], 81, true),
-    cde("cde-leadtime", "Order lead time", "Operations", "r-ops-owner", "r-ops-steward", ["Delivery performance (OTIF)"], 80, false),
+    cde("cde-leadtime", "Order lead time", "Operations", "r-ops-owner", "r-ops-steward", ["Delivery performance (OTIF)"], 80, true),
     cde("cde-employee", "Employee ID", "HR", "r-hr-owner", "r-hr-steward", ["Payroll report"], 85, true),
   ];
 
@@ -126,7 +126,7 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "s-mdm", name: "Product and supplier master", layer: "Storage", tech: "Stibo STEP", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal", kind: "mdm", personalData: false, nis2Status: "out-of-scope" },
     { id: "s-dwh", name: "Nordvik data warehouse", layer: "Storage", tech: "Azure Synapse", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential", kind: "data-warehouse", personalData: true, nis2Status: "may-be-in-scope" },
     { id: "s-bi", name: "Management reporting", layer: "Consumption", tech: "Power BI", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential", kind: "bi", personalData: false, nis2Status: "out-of-scope" },
-    { id: "s-files", name: "Supplier contract library", layer: "Storage", tech: "SharePoint Online", custodianRoleId: "r-infosec", recoveryTested: true, classification: "Confidential", kind: "file-store", personalData: true, nis2Status: "out-of-scope" },
+    { id: "s-files", name: "Supplier contract library", layer: "Storage", tech: "SharePoint Online", custodianRoleId: "r-infosec", recoveryTested: true, classification: "Confidential", kind: "file-store", personalData: true, nis2Status: "may-be-in-scope" },
   ];
   m.flows = [
     { id: "f1", from: "s-erp", to: "s-etl", cdeIds: ["cde-rev", "cde-margin", "cde-price"], mode: "Automated", controlled: true },
@@ -193,8 +193,8 @@ export function buildNordvik(base: ModelState): ModelState {
     term("t-leadtime", "Order lead time", "Calendar days from order confirmation to goods delivered at the customer's dock.", "Operations", "Approved", "r-ops-owner", "r-ops-steward", ["cde-leadtime"], ["Delivery time"], "Internal", 200),
     term("t-otif", "On time, in full (OTIF)", "Share of order lines delivered on the confirmed date and in the confirmed quantity.", "Operations", "Approved", "r-ops-owner", "r-ops-steward", ["cde-leadtime"], ["On-time delivery"], "Internal", 210),
     term("t-employee", "Employee", "A person with an active employment contract at Nordvik, including fixed-term contracts; contractors are excluded.", "HR", "Approved", "r-hr-owner", "r-hr-steward", ["cde-employee"], ["Staff member"], "Restricted", 320),
-    term("t-backorder", "Backorder", "An order line confirmed to the customer that cannot be shipped from stock on the confirmed date.", "Operations", "In review", "r-ops-owner", "r-ops-steward", [], ["Open back order"], "Internal", 90),
-    term("t-rma", "Return (RMA)", "Goods sent back by a customer under a return authorisation, with a reason code and a credit decision.", "Sales", "Draft", "r-sales-owner", "r-sales-steward", [], ["Return merchandise authorisation"], "Internal", 60),
+    term("t-backorder", "Backorder", "An order line confirmed to the customer that cannot be shipped from stock on the confirmed date.", "Operations", "Approved", "r-ops-owner", "r-ops-steward", [], ["Open back order"], "Internal", 90),
+    term("t-rma", "Return (RMA)", "Goods sent back by a customer under a return authorisation, with a reason code and a credit decision.", "Sales", "Approved", "r-sales-owner", "r-sales-steward", [], ["Return merchandise authorisation"], "Internal", 60),
   ];
 
   // ---- data quality rules: business rules (owner, bands, CDE links) and the technical rules that implement them
@@ -277,9 +277,9 @@ export function buildNordvik(base: ModelState): ModelState {
   m.controls.forEach((c, k) => { c.lastTested = day(c.frequency === "Daily" ? -1 : c.frequency === "Weekly" ? -3 : -(5 + k * 2)); c.testResult = "effective"; });
   m.kpis = [
     { id: "k-owned", name: "Critical data with a named owner", formula: "CDEs with owner / total CDEs", target: 100, current: 100, unit: "%", direction: "higher", metric: "cde_owned", missionId: "decide", history: [60, 75, 85, 92, 100, 100] },
-    { id: "k-cert", name: "Critical data certified", formula: "Certified CDEs / total CDEs", target: 85, current: 89, unit: "%", direction: "higher", metric: "cde_certified", missionId: "trust", history: [20, 35, 50, 67, 78, 89] },
+    { id: "k-cert", name: "Critical data certified", formula: "Certified CDEs / total CDEs", target: 90, current: 100, unit: "%", direction: "higher", metric: "cde_certified", missionId: "trust", history: [20, 35, 50, 67, 89, 100] },
     { id: "k-crit", name: "Open critical data issues", formula: "Open issues with critical severity", target: 0, current: 0, unit: "issues", direction: "lower", metric: "open_critical_dq", missionId: "trust", history: [4, 3, 2, 1, 0, 0] },
-    { id: "k-terms", name: "Approved glossary terms", formula: "Terms in Approved status", target: 10, current: 10, unit: "terms", direction: "higher", metric: "terms_approved", missionId: "know", history: [2, 4, 6, 8, 9, 10] },
+    { id: "k-terms", name: "Approved glossary terms", formula: "Terms in Approved status", target: 12, current: 12, unit: "terms", direction: "higher", metric: "terms_approved", missionId: "know", history: [2, 4, 6, 8, 10, 12] },
     { id: "k-lineage", name: "Lineage coverage of critical data", formula: "Average lineage coverage of all critical data elements", target: 85, current: 88, unit: "%", direction: "higher", metric: "lineage", missionId: "know", history: [50, 60, 70, 78, 84, 88] },
     { id: "k-ai", name: "AI sources with a usage rule", formula: "Rules with permission and owner / sources", target: 100, current: 100, unit: "%", direction: "higher", metric: "ai_rules_covered", missionId: "protect", history: [0, 30, 60, 80, 100, 100] },
     { id: "k-flows", name: "Data flows with a reconciliation control", formula: "Controlled flows / documented flows", target: 100, current: 100, unit: "%", direction: "higher", metric: "flows_controlled", missionId: "estate", history: [30, 45, 60, 80, 90, 100] },
