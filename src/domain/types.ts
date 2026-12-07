@@ -525,8 +525,10 @@ export interface DataSystem {
   layer: SystemLayer;
   tech: string;
   custodianRoleId: string | null;
-  /** Backup / recovery tested within the last 12 months (storage & operations). */
+  /** A backup restore test has been done (storage & operations). With lastRestoreTest set, it must also be within 12 months. */
   recoveryTested: boolean;
+  /** ISO date of the last restore test. Optional: when it is set and older than 12 months, recovery counts as not tested for NIS2. */
+  lastRestoreTest?: string;
   /** Highest classification of data held. */
   classification: Classification;
   kind?: SystemKind;

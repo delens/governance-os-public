@@ -1,4 +1,5 @@
 import type { CommsChannel } from "../practice";
+import { dayPassed } from "./day";
 import type { DataSystem, IssueRootCause, ModelState, Nis2Status, SystemKind } from "../types";
 
 function inferKind(s: DataSystem): SystemKind {
@@ -86,6 +87,5 @@ export function validateTermDates(updated: string, reviewDue: string, now = Date
 }
 
 export function termReviewOverdue(reviewDue: string, now = Date.now()): boolean {
-  const r = Date.parse(reviewDue);
-  return !Number.isNaN(r) && r < now - 86400000;
+  return dayPassed(reviewDue, now);
 }

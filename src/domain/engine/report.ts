@@ -12,7 +12,7 @@ import { pctOwned } from "./metrics";
 import { companyLabel, getRole, isVacant, needsPerson, officeLabel } from "./helpers";
 import { itemOwnerRoleId, reviewCounts, reviewerOptions, reviewQueue } from "./delivery";
 import { missionForArea } from "../missions";
-import { horizonLabel, ninetyDayPlan, planAction, planReason } from "./diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason } from "./ninety-day-plan";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
 import { registerSummary, type RegisterSummaryRow } from "./register-gaps";
 import { recallDrills } from "./traceability";

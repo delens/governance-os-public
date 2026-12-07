@@ -34,6 +34,7 @@ import { EmptyState, FieldHelp } from "@/components/gov/help";
 import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
+import { nis2Concerns } from "@/domain/engine/registers";
 import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/catalog")({
@@ -306,6 +307,7 @@ function systemFlags(s: DataSystem): string[] {
   const f: string[] = [];
   if (!s.custodianRoleId) f.push("No custodian");
   if (!s.recoveryTested) f.push("Recovery not tested");
+  else if (nis2Concerns(s).includes("restore test older than 12 months")) f.push("Restore test older than 12 months");
   return f;
 }
 
@@ -341,6 +343,7 @@ function Systems() {
                   <div className="space-y-1"><Label className="text-xs">NIS2</Label><Select value={s.nis2Status ?? "not-assessed"} onValueChange={(v) => upd(s.id, (t) => { t.nis2Status = v as Nis2Status; })}><SelectTrigger className="h-8 text-xs" aria-label={`NIS2 status of ${s.name}`}><SelectValue /></SelectTrigger><SelectContent>{NIS2_STATUSES.map((k) => <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>)}</SelectContent></Select></div>
                   <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
                   <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
+                  <div className="space-y-1"><Label className="text-xs">Last restore test</Label><CommitInput type="date" value={s.lastRestoreTest ?? ""} label={`Last restore test of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { if (v) t.lastRestoreTest = v; else delete t.lastRestoreTest; })} /></div>
                 </div>
   );
   const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };

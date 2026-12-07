@@ -52,10 +52,10 @@ export function exportCdesCsv(m: ModelState): string {
 
 export function exportSystemsCsv(m: ModelState): string {
   return toCsv(
-    ["Name", "Layer", "Kind", "Technology", "Owner", "Classification", "Personal data", "Recovery tested", "NIS2"],
+    ["Name", "Layer", "Kind", "Technology", "Owner", "Classification", "Personal data", "Recovery tested", "NIS2", "Last restore test"],
     m.systems.map((x) => [
       x.name, x.layer, SYSTEM_KINDS.find((k) => k.id === x.kind)?.label ?? "", x.tech, role(m, x.custodianRoleId), x.classification,
-      yn(!!x.personalData), yn(x.recoveryTested), NIS2_STATUSES.find((k) => k.id === (x.nis2Status ?? "not-assessed"))?.label ?? "",
+      yn(!!x.personalData), yn(x.recoveryTested), NIS2_STATUSES.find((k) => k.id === (x.nis2Status ?? "not-assessed"))?.label ?? "", x.lastRestoreTest ?? "",
     ]),
   );
 }

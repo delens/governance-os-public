@@ -1,11 +1,12 @@
 import type { AuditEntry, DocumentRecord, ModelState, Weakness } from "../types";
+import { dayPassed } from "./day";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
 
 export const documents = (m: ModelState): DocumentRecord[] => m.documents ?? [];
 
 export const documentReviewOverdue = (d: DocumentRecord, now = Date.now()) =>
-  d.status === "approved" && !!d.reviewDue && Date.parse(d.reviewDue) < now;
+  d.status === "approved" && dayPassed(d.reviewDue, now);
 
 const BINDING: DocumentRecord["kind"][] = ["policy", "standard"];
 

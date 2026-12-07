@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useGov } from "@/store/model";
-import { ninetyDayPlan } from "@/domain/engine/diagnostic";
+import { ninetyDayPlan } from "@/domain/engine/ninety-day-plan";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), info: vi.fn() } }));
 vi.mock("@tanstack/react-router", () => ({

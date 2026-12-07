@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ExceptionsPair } from "@/components/gov/ExceptionsPair";
 import { healthTone, issuesTone, ownedTone } from "@/lib/tone";
 import { answeredMissionIds, maturityFigure } from "@/domain/engine/maturity";
 import { atDemoSize } from "@/domain/engine/demo-size";
@@ -22,11 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useIsOwn, useModel } from "@/store/model";
 import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
-import { whereToStart } from "@/domain/engine/diagnostic";
+import { whereToStart } from "@/domain/engine/ninety-day-plan";
 import { companyLabel } from "@/domain/engine/helpers";
 import { useAuth } from "@/lib/cloud/session";
 import { canUse, featureForPath } from "@/lib/cloud/plans";
 import { maturityLevel } from "@/domain/practice";
+import { issuesPastDeadline } from "@/domain/engine/day";
 import { applyAllAutoFixes, findWeaknesses, healthScore } from "@/domain/engine/validation";
 import { healthReadiness } from "@/domain/engine/health-readiness";
 import { lastPeriod } from "@/domain/engine/periods";
@@ -112,7 +114,7 @@ function Overview() {
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3" data-testid="overview-stats">
-        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}/100` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}</>} tone={ready.scored ? healthTone(health) : undefined} /></div>
+        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}/100` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}{ready.scored && <ExceptionsPair m={m} className="mt-1" />}</>} tone={ready.scored ? healthTone(health) : undefined} /></div>
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={ownedTone(owned)} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={issuesTone(openDq.length, critDq)} />
         <Stat label={<Term id="mission">Mission coverage</Term>} value={anyAnswered ? `${avgCoverage}%` : "—"} sub={!anyAnswered ? "Not assessed yet" : weakMissions ? `${weakMissions} of ${coverage.length} missions weak` : "No weak mission"} tone={!anyAnswered ? undefined : avgCoverage >= 70 ? "good" : avgCoverage >= 50 ? "warn" : "bad"} />
@@ -368,7 +370,7 @@ function NeedsAttention() {
   const m = useModel();
   const c = useMemo(() => reviewCounts(m), [m]);
   const ct = useMemo(() => controlTestingSummary(m), [m]);
-  const late = m.dqIssues.filter((i) => i.stage !== "Closed" && Date.parse(i.slaDue) < Date.now()).length;
+  const late = issuesPastDeadline(m);
   const ctl = ct.failing + ct.overdue;
   type Item = { n: number; text: string; tone: string; to: "/missions" | "/configure" | "/dq-issues"; tab?: string };
   const items = [

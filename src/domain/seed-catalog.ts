@@ -23,11 +23,13 @@ export const TERMS: GlossaryTerm[] = [
   term({ id: "t-supplier", name: "Supplier", definition: "A vendor approved in the supplier master from which the group purchases goods or services.", domain: "Supply Chain", status: "Approved", ownerRoleId: "r-hodg", stewardRoleId: "r-sc-steward", cdeIds: ["cde-contract-end", "cde-po"], synonyms: ["Vendor"], classification: "Internal", updated: "2026-05-05", reviewDue: "2027-05-05" }),
 ];
 
+const ago = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+
 /** Systems of the demo landscape, from where data is created to where it is used. */
 /** Plant and logistics systems for batch and material traceability (added in the overnight round 5). */
 export const TRACE_SYSTEMS: DataSystem[] = [
   { id: "s-srm", name: "Supplier portal", layer: "Source", tech: "Supplier collaboration portal", kind: "saas", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
-  { id: "s-mes", name: "Manufacturing execution (MES)", layer: "Source", tech: "MES", kind: "custom", personalData: false, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
+  { id: "s-mes", name: "Manufacturing execution (MES)", layer: "Source", tech: "MES", kind: "custom", personalData: false, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: ago(430), classification: "Internal" },
   { id: "s-tms", name: "Shipping and transport", layer: "Consumption", tech: "Transport management", kind: "saas", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
 ];
 
@@ -45,9 +47,9 @@ export function TRACE_FLOWS(): DataFlow[] {
 }
 
 export const SYSTEMS: DataSystem[] = [
-  { id: "s-erp", name: "ERP (finance & orders)", layer: "Source", tech: "SAP S/4HANA", kind: "erp", personalData: true, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Restricted" },
+  { id: "s-erp", name: "ERP (finance & orders)", layer: "Source", tech: "SAP S/4HANA", kind: "erp", personalData: true, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: ago(140), classification: "Restricted" },
   { id: "s-crm", name: "CRM", layer: "Source", tech: "Salesforce", kind: "crm", personalData: true, nis2Status: "out-of-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential" },
-  { id: "s-wms", name: "Warehouse management", layer: "Source", tech: "Manhattan WMS", kind: "wms", personalData: false, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal" },
+  { id: "s-wms", name: "Warehouse management", layer: "Source", tech: "Manhattan WMS", kind: "wms", personalData: false, nis2Status: "may-be-in-scope", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: ago(200), classification: "Internal" },
   { id: "s-plan", name: "Demand planning", layer: "Source", tech: "Planning spreadsheets", kind: "other", personalData: false, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential" },
   { id: "s-mdm", name: "Customer & supplier MDM hub", layer: "Integration", tech: "MDM hub", kind: "mdm", personalData: true, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential" },
   { id: "s-etl", name: "Integration pipelines", layer: "Integration", tech: "ELT orchestration", kind: "integration", personalData: true, nis2Status: "not-assessed", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Restricted" },

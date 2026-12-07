@@ -14,7 +14,7 @@ import { useModel } from "@/store/model";
 import { cn } from "@/lib/utils";
 import { usePhoneWidth } from "@/lib/paging";
 import { buildRoadmap, PHASES, policyLibraryMarkdown, type RoadmapItem } from "@/domain/engine/knowledge";
-import { horizonLabel, ninetyDayPlan } from "@/domain/engine/diagnostic";
+import { horizonLabel, ninetyDayPlan } from "@/domain/engine/ninety-day-plan";
 import { MISSIONS } from "@/domain/missions";
 import { roleLabel } from "@/domain/engine/helpers";
 

@@ -44,3 +44,21 @@ export function backupStatus(model: Pick<ModelState, "version" | "kind">, record
   const message = `${changes} change${changes === 1 ? "" : "s"} ${since}. Your model lives only in this browser, so a file is your backup. No account needed.`;
   return { changes, lastSaved: usable?.at ?? null, nudge, message };
 }
+
+/** "never", "just now", "3 h ago", "2 days ago": how long ago the last file was saved, in plain words. */
+export function exportAgo(lastSaved: string | null, now: Date = new Date()): string {
+  if (!lastSaved) return "never";
+  const mins = Math.max(0, Math.floor((now.getTime() - new Date(lastSaved).getTime()) / 60_000));
+  if (mins < 2) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
+/** Edits made since the last file was saved. A model nobody has touched (version 1) has none, so reset and switch ask only when something would really be lost. */
+export function unsavedEdits(model: Pick<ModelState, "version">, record: BackupRecord | null): number {
+  const usable = record && record.version <= model.version ? record : null;
+  return Math.max(0, model.version - (usable ? usable.version : 1));
+}

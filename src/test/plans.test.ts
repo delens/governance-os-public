@@ -4,7 +4,7 @@ import { createBlankModel, hasLocalEdits, modelFromAnswers, workspacePayload } f
 import { createSeed, SCHEMA_VERSION, upgradeModel } from "@/domain/seed";
 import { QUICK_IDS } from "@/domain/diagnostic";
 import { overallMaturity } from "@/domain/engine/maturity";
-import { ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
+import { ninetyDayPlan, whereToStart } from "@/domain/engine/ninety-day-plan";
 
 describe("plan gating", () => {
   const free: PlanId = "free";

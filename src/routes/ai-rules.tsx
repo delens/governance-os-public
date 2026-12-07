@@ -403,7 +403,7 @@ function RuleDialog({ draft, onClose }: { draft: { rule: AiRule; isNew: boolean 
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>{SENSITIVITIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
               </Select>
-              <FieldHelp>Personal data is also in scope of the GDPR. See Learn more on this page.</FieldHelp>
+              <FieldHelp>Confidential means the company's own IP and commercial data: drawings, bills of materials, formulas, supplier prices, margins, contracts. Personal data is about people and is also in scope of the GDPR. See Learn more on this page.</FieldHelp>
             </div>
             <div className="space-y-1">
               <Label>What AI may do</Label>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DEMO_EDITION_LABEL, demoIsStale, markDemoCurrent } from "@/lib/demo-freshness";
 import { useGov, useIsOwn } from "@/store/model";
+import { setupDone } from "@/domain/engine/fresh";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { isQuotaError, onStorageWriteFail, storageGet, storageSet } from "@/lib/safe-storage";
@@ -21,6 +22,7 @@ import { TourDialog } from "./Tour";
 import { openTour } from "./tour-events";
 import { OpenModelFileDialog } from "./ModelFileDialog";
 import { BackupNudge } from "./BackupNudge";
+import { SavedIndicator, UnsavedWarning } from "./SavedIndicator";
 import { saveModelFile } from "@/lib/save-file";
 import { QuickSearch } from "./QuickSearch";
 
@@ -103,6 +105,10 @@ function NavLink({ f, path }: { f: NavItem; path: string }) {
 
 function AppSidebar() {
   const path = useRouterState({ select: (r) => r.location.pathname });
+  const ready = setupDone(useGov((s) => s.model));
+  // Before any system or named owner exists the output pages are grouped as "Outputs" with a hint; they stay one click away.
+  const dataItems = ready ? DATA : DATA.filter((f) => f.to !== "/ai-rules");
+  const committeeItems: readonly NavItem[] = ready ? COMMITTEE : [...COMMITTEE, ...DATA.filter((f) => f.to === "/ai-rules")];
   return (
     <Sidebar collapsible="icon" className="print:hidden">
       <SidebarHeader>
@@ -125,13 +131,14 @@ function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>Data</SidebarGroupLabel>
           <SidebarGroupContent><SidebarMenu>
-            {DATA.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+            {dataItems.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Committee</SidebarGroupLabel>
+          <SidebarGroupLabel>{ready ? "Committee" : "Outputs"}</SidebarGroupLabel>
+          {!ready && <p data-testid="outputs-hint" className="px-2 pb-1 text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">Ready after setup: add a system and name an owner.</p>}
           <SidebarGroupContent><SidebarMenu>
-            {COMMITTEE.map((f) => <NavLink key={f.to} f={f} path={path} />)}
+            {committeeItems.map((f) => <NavLink key={f.to} f={f} path={path} />)}
           </SidebarMenu></SidebarGroupContent>
         </SidebarGroup>
         <NavGroup label="Use & adoption" items={USAGE} path={path} defaultOpen={false} />
@@ -169,7 +176,7 @@ function HeaderMenu({ canExport, model, own, plan, reset, readOnly, workspaceNam
       <OpenModelFileDialog open={openFile} onOpenChange={setOpenFile} workspaceName={workspaceName} />
       <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, stress-test runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>Reset demo data?</AlertDialogTitle><AlertDialogDescription>All edits, assessment answers, stress-test runs and DQ issues will be replaced by the Halvard Group demo seed.</AlertDialogDescription><UnsavedWarning model={model} canExport={canExport} /></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { reset(); toast.success("Demo reset"); }}>Reset</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -236,6 +243,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           {plan !== "demo" && showProUi() ? <span className="hidden rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-wide text-muted-foreground md:inline">{planLabel(plan)}</span> : null}
           <QuickSearch />
+          {!user && <SavedIndicator model={model} canExport={canExport} hideWhenNudging={own && canExport} />}
           {own && !user && canExport && <BackupNudge model={model} />}
           <WorkspaceSwitcher />
           {user ? (

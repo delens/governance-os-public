@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createSeed } from "@/domain/seed";
-import { ninetyDayPlan, planAction, planReason } from "@/domain/engine/diagnostic";
+import { ninetyDayPlan, planAction, planReason } from "@/domain/engine/ninety-day-plan";
 
 const src = (p: string) => readFileSync(`src/${p}`, "utf8");
 

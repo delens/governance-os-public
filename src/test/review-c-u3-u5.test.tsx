@@ -56,6 +56,6 @@ describe("review C U5: what goes to the committee is always in the menu", () => 
     for (const to of ["/validate", "/pack", "/report"]) expect(committee).toContain(`to: "${to}"`);
     const data = shell.slice(shell.indexOf("const DATA"), shell.indexOf("] as const;", shell.indexOf("const DATA")));
     expect(data).toContain('to: "/ai-rules"');
-    expect(shell).toContain("COMMITTEE.map((f) => <NavLink");
+    expect(shell).toContain("committeeItems.map((f) => <NavLink");
   });
 });

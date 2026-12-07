@@ -1,6 +1,7 @@
 import type { ArtefactStatus, DataFlow, GlossaryTerm, ModelState, Severity, TermStatus, Weakness } from "../types";
 import { KNOWLEDGE_AREAS, type KnowledgeArea } from "../knowledge";
 import { MISSIONS, areasForMission, type Mission } from "../missions";
+import { dayPassed } from "./day";
 import { gapList, questionsInPlay } from "./maturity";
 import { getRole, isVacant, companyLabel } from "./helpers";
 import { activityPct } from "./practice";
@@ -183,7 +184,7 @@ export function termBlockers(t: GlossaryTerm): string[] {
   return b;
 }
 
-export const termOverdue = (t: GlossaryTerm, now = Date.now()) => t.status === "Approved" && Date.parse(t.reviewDue) < now;
+export const termOverdue = (t: GlossaryTerm, now = Date.now()) => t.status === "Approved" && dayPassed(t.reviewDue, now);
 
 export function glossaryStats(m: ModelState, now = Date.now()) {
   const by = (s: TermStatus) => m.terms.filter((t) => t.status === s).length;

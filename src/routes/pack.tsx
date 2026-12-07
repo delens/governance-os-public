@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { GitCompare, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatFigure } from "@/components/gov/ui";
+import { ExceptionsPair } from "@/components/gov/ExceptionsPair";
 import { healthTone, issuesTone, ownedTone, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { useModel } from "@/store/model";
@@ -45,7 +46,7 @@ function Section({ n, title, children, note, breakBefore }: { n: number; title: 
   );
 }
 
-function Fig({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: string | undefined; tone?: Tone }) {
+function Fig({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
   return <StatFigure className="px-3 py-3 sm:px-4 print:px-3 print:py-2" label={label} value={value} sub={sub} tone={tone} />;
 }
 
@@ -120,7 +121,7 @@ function PackPage() {
           </header>
 
           <div className="mt-6 grid grid-cols-2 divide-x divide-border border-y bg-muted/30 sm:grid-cols-5 print:mt-4 print:grid-cols-5">
-            <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? undefined : "add " + ready.missing.join(" and ")} tone={ready.scored ? healthTone(s.health) : undefined} />
+            <Fig label="Model health" value={ready.scored ? `${s.health}/100` : "Not scored"} sub={ready.scored ? <ExceptionsPair m={m} /> : "add " + ready.missing.join(" and ")} tone={ready.scored ? healthTone(s.health) : undefined} />
             <Fig label="Maturity" {...maturityFigure(m, s.maturity, s.maturityName)} />
             <Fig label="Critical data owned" value={`${s.owned}%`} sub="with a named owner" tone={ownedTone(s.owned)} />
             <Fig label="Open data issues" value={s.openIssues} sub={`${s.criticalIssues} critical`} tone={issuesTone(s.openIssues, s.criticalIssues)} />

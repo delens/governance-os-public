@@ -4,7 +4,7 @@ import { missionCoverage } from "../domain/engine/knowledge";
 import { findWeaknesses, healthScore } from "../domain/engine/validation";
 import { simulate, defaultChoices } from "../domain/engine/simulation";
 import { SCENARIOS } from "../domain/scenarios";
-import { whereToStart } from "../domain/engine/diagnostic";
+import { whereToStart } from "../domain/engine/ninety-day-plan";
 import { buildBlueprint } from "../domain/engine/blueprint";
 import { DEMO_EDITION } from "../lib/demo-freshness";
 

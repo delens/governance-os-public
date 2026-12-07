@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MISSIONS } from "@/domain/missions";
-import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/ninety-day-plan";
 import { assessedMissionIds, missionScores, overallMaturity } from "@/domain/engine/maturity";
 import { maturityLevel } from "@/domain/practice";
 import type { ModelState } from "@/domain/types";

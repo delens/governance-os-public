@@ -13,6 +13,8 @@ import { PHASES } from "@/domain/guide";
 import { createBlankModel } from "@/domain/engine/from-answers";
 import { computeJourney } from "@/domain/engine/journey";
 import { companyLabel, officeLabel } from "@/domain/engine/helpers";
+import { UnsavedWarning } from "./SavedIndicator";
+import { applyStarterLandscape, starterLandscapeGaps } from "@/domain/engine/starter-landscape";
 import { CommitInput } from "./ui";
 import { createSeed } from "@/domain/seed";
 import { useAuth } from "@/lib/cloud/session";
@@ -98,6 +100,7 @@ export function ModeChooser({ compact = false }: { compact?: boolean } = {}) {
                   ? "This replaces what is in this browser now, including any demo edits, with an empty model."
                   : "This replaces what is in this browser now with the Halvard Group demo."}
             </AlertDialogDescription>
+            {!user && <UnsavedWarning model={m} canExport />}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -241,10 +244,12 @@ export function StartHereTop({ gap, fresh = false }: { gap?: Gap | null; fresh?:
 export function FirstSteps() {
   const m = useModel();
   const own = useIsOwn();
+  const edit = useGov((s) => s.edit);
   if (!own || m.example) return null;
   const systems = (m.systems ?? []).length;
   const named = m.roles.filter((r) => r.holder).length;
   if (systems >= 3 && named >= 3) return null;
+  const gaps = starterLandscapeGaps(m);
   type StepLink = { to: string; label: string; search?: Record<string, string> };
   const steps: { id: string; done: boolean; title: string; body: string; links: StepLink[] }[] = [
     { id: "systems", done: systems >= 3, title: "Add your 3 main systems", body: "Usually the ERP, the CRM and wherever the reports are built. Already keep a list in Excel? Import it instead.", links: [{ to: "/catalog", label: "Add systems" }, { to: "/import", label: "Import a CSV" }] },
@@ -262,6 +267,12 @@ export function FirstSteps() {
                 <div className={cn("font-medium", st.done && "text-muted-foreground line-through")}>{st.title}</div>
                 {!st.done && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{st.body}</p>}
                 {!st.done && <div className="mt-1.5 flex flex-wrap gap-2">{st.links.map((l, k) => <Button key={l.to} asChild size="sm" variant={k === 0 ? "default" : "outline"} className="h-10 sm:h-8"><Link to={l.to} {...(l.search ? { search: l.search as never } : {})}>{l.label}</Link></Button>)}</div>}
+                {!st.done && st.id === "systems" && gaps.systems.length + gaps.master.length > 0 && (
+                  <div className="mt-2 rounded-md border bg-muted/30 p-2.5 text-xs" data-testid="starter-landscape">
+                    <p className="text-muted-foreground">Or start from the usual: {gaps.systems.join(", ")}{gaps.master.length ? ` and master data for ${gaps.master.join(", ")}` : ""}, as placeholders you rename, fill in or delete.</p>
+                    <Button size="sm" variant="outline" className="mt-1.5 h-10 sm:h-8" data-testid="starter-landscape-add" onClick={() => { edit((x) => { applyStarterLandscape(x); }); toast.success("Placeholders added", { description: "Rename them, name an owner for each, and delete what you do not use." }); }}>Add these placeholders</Button>
+                  </div>
+                )}
               </div>
             </li>
           ))}

@@ -33,12 +33,14 @@ describe("review C N3: the completed example is green throughout", () => {
 describe("review C D3, D5: NIS2 and retention rows", () => {
   it("a system possibly in NIS2 scope with no tested recovery is red; not assessed stays amber", () => {
     const m = createSeed();
+    // Halvard is red since review D (its plant system's restore test is 14 months old); fix that first to see amber.
+    m.systems.find((s) => s.id === "s-mes")!.lastRestoreTest = new Date().toISOString().slice(0, 10);
     expect(light(m, "Resilience (NIS2)")!.light).toBe("amber");
     m.systems.find((s) => s.nis2Status === "may-be-in-scope")!.recoveryTested = false;
     expect(light(m, "Resilience (NIS2)")!.light).toBe("red");
   });
   it("Halvard has assessed most systems for NIS2: 6 of 15 still open", () => {
-    expect(light(createSeed(), "Resilience (NIS2)")!.what).toBe("6 systems not yet assessed for NIS2.");
+    expect(light(createSeed(), "Resilience (NIS2)")!.what).toContain("6 systems not assessed.");
   });
   it("the retention row is always there: amber, green or nothing to check yet", () => {
     expect(light(createSeed(), "Retention")!.light).toBe("amber");

@@ -291,8 +291,9 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
       yesNoCol(["personal data"], "Personal data", (r, v) => { r.personalData = v; }),
       yesNoCol(["recovery tested", "backup tested"], "Recovery tested", (r, v) => { r.recoveryTested = v; }),
       labelCol(["nis2"], "NIS2", NIS2_STATUSES, (r, v) => { r.nis2Status = v; }),
+      dateCol(["last restore test", "restore tested on"], "Last restore test", (r, v) => { r.lastRestoreTest = v; }),
     ],
-    template: "Name,Layer,Kind,Technology,Owner,Classification,Personal data,Recovery tested,NIS2\nQuality lab system,Source,Custom,LIMS,Quality Lead,Internal,no,no,Not assessed\n",
+    template: "Name,Layer,Kind,Technology,Owner,Classification,Personal data,Recovery tested,NIS2,Last restore test\nQuality lab system,Source,Custom,LIMS,Quality Lead,Internal,no,no,Not assessed,\n",
   },
 };
 

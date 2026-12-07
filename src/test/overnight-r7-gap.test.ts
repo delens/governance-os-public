@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createSeed } from "../domain/seed";
-import { ninetyDayPlan } from "../domain/engine/diagnostic";
+import { ninetyDayPlan } from "../domain/engine/ninety-day-plan";
 import { findWeaknesses } from "../domain/engine/validation";
 
 const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");

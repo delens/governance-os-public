@@ -1,5 +1,6 @@
 import type { CodeList, DataContract, DataFlow, DataSystem, MasterAttribute, MasterEntity, ModelState, ProcessingActivity, ReportAsset, RetentionRule, Weakness, PolicyException } from "../types";
 import { SURVIVORSHIP_RULES } from "../types";
+import { dayPassed } from "./day";
 import { ruleBreaches } from "./dq";
 import { getRole, isVacant } from "./helpers";
 import { newId } from "./ids";
@@ -15,7 +16,7 @@ export const retentionRules = (m: ModelState): RetentionRule[] => m.retentionRul
 export const policyExceptions = (m: ModelState): PolicyException[] => m.policyExceptions ?? [];
 export const reportAssets = (m: ModelState): ReportAsset[] => m.reports ?? [];
 
-export const codeListOverdue = (c: CodeList, now = Date.now()): boolean => !!c.reviewDue && Date.parse(c.reviewDue) < now;
+export const codeListOverdue = (c: CodeList, now = Date.now()): boolean => dayPassed(c.reviewDue, now);
 export const duplicatesOverTolerance = (e: MasterEntity): boolean => e.duplicatePct > e.duplicateTolerancePct;
 /** Key attributes whose surviving value is meant to come from a named system that is not named. */
 export const attributesWithoutWinner = (e: MasterEntity): MasterAttribute[] => (e.attributes ?? []).filter((a) => a.rule === "source-priority" && !a.winnerSystemId);
@@ -156,7 +157,7 @@ export function disposalOverdue(r: RetentionRule, now = Date.now()): boolean {
 
 /** Report audiences where an uncertified figure is a real exposure. */
 export const HIGH_STAKES: ReportAsset["audience"][] = ["board", "regulator", "external"];
-export const recertificationOverdue = (r: ReportAsset, now = Date.now()) => r.status === "certified" && !!r.recertifyDue && Date.parse(r.recertifyDue) < now;
+export const recertificationOverdue = (r: ReportAsset, now = Date.now()) => r.status === "certified" && dayPassed(r.recertifyDue, now);
 
 /** CDEs of a report whose business rule is below its minimum (red). */
 export function failingCdesOf(m: ModelState, r: ReportAsset): string[] {
@@ -249,7 +250,7 @@ export function exceptionChecks(e: PolicyException, now = Date.now()): Exception
   if (e.status === "closed" || e.status === "rejected") return [];
   const out: ExceptionCheck[] = [];
   if (e.status === "requested") out.push("awaiting-approval");
-  if (e.status === "approved" && e.expiresOn && Date.parse(e.expiresOn) < now - DAY_MS + 1) out.push("expired");
+  if (e.status === "approved" && dayPassed(e.expiresOn, now)) out.push("expired");
   if (e.status === "approved" && !e.approverRoleId) out.push("approved-without-approver");
   if (e.status === "approved" && e.approverRoleId && e.approverRoleId === e.requesterRoleId) out.push("self-approved");
   if (!e.expiresOn) out.push("no-end-date");
@@ -284,3 +285,31 @@ export function dropFromRegisters(m: ModelState, ref: { systemId?: string; cdeId
   }
 }
 
+
+/** A restore test counts for this long. */
+export const RESTORE_TEST_MAX_DAYS = 365;
+
+/**
+ * What stands between a system possibly in NIS2 scope and a green light: no owner, no tested recovery, or a restore
+ * test dated more than 12 months ago. Systems out of scope or not yet assessed have no concerns here (not assessed
+ * is its own amber state). The model has no recovery-time targets or escalation contacts, so none are checked.
+ */
+export function nis2Concerns(s: DataSystem, now = Date.now()): string[] {
+  if (s.nis2Status !== "may-be-in-scope") return [];
+  const out: string[] = [];
+  if (!s.custodianRoleId) out.push("no owner");
+  const t = s.lastRestoreTest ? Date.parse(s.lastRestoreTest) : NaN;
+  if (!s.recoveryTested) out.push("no tested recovery");
+  else if (!Number.isNaN(t) && now - t > RESTORE_TEST_MAX_DAYS * DAY) out.push("restore test older than 12 months");
+  return out;
+}
+
+/** Policy exceptions next to the health score: how many are in force and how many ran past their end date. Not part of the score. */
+export function exceptionFigures(m: ModelState, now = Date.now()): { active: number; expired: number } {
+  let active = 0, expired = 0;
+  for (const e of policyExceptions(m)) {
+    if (e.status !== "approved") continue;
+    if (exceptionChecks(e, now).includes("expired")) expired++; else active++;
+  }
+  return { active, expired };
+}

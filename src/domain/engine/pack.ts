@@ -3,7 +3,7 @@ import type { ReportData } from "./report";
 import type { TeamView } from "./team-view";
 import { exposureByOwner } from "./cost";
 import { aiRuleGaps } from "./ai-rules";
-import { disposalOverdue, exceptionChecks, failingCdesOf, HIGH_STAKES, personalDataSystemsWithoutRecord, policyExceptions, processingActivities, recertificationOverdue, reportAssets, retentionRules } from "./registers";
+import { disposalOverdue, exceptionChecks, failingCdesOf, HIGH_STAKES, nis2Concerns, personalDataSystemsWithoutRecord, policyExceptions, processingActivities, recertificationOverdue, reportAssets, retentionRules } from "./registers";
 import { recordGaps } from "./register-gaps";
 import { controlStatus } from "./control-testing";
 
@@ -101,14 +101,14 @@ export function regulatoryRisk(m: ModelState, now = Date.now()): RiskRow[] {
   else rows.push(ai.length
     ? { area: "AI use (EU AI Act, GDPR)", light: "red", what: `${ai.length} serious gap${ai.length === 1 ? "" : "s"}: ${names([...new Set(ai.map((g) => `${g.source}: ${g.title.charAt(0).toLowerCase()}${g.title.slice(1)}`))], 2)}.` }
     : { area: "AI use (EU AI Act, GDPR)", light: "green", what: "No serious gap in the AI data rules." });
-  const nis2 = (m.systems ?? []).filter((s) => s.nis2Status === "may-be-in-scope" && !s.recoveryTested);
+  const nis2 = (m.systems ?? []).filter((s) => nis2Concerns(s, now).length > 0);
   const nis2Open = (m.systems ?? []).filter((s) => (s.nis2Status ?? "not-assessed") === "not-assessed");
   if (!(m.systems ?? []).length) rows.push({ area: "Resilience (NIS2)", light: "none", what: "No systems in the catalogue yet, so recovery cannot be checked." });
   else rows.push(nis2.length
-    ? { area: "Resilience (NIS2)", light: "red", what: `Possibly in NIS2 scope with no tested recovery: ${names(nis2.map((s) => s.name))}.${nis2Open.length ? ` ${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not assessed.` : ""}` }
+    ? { area: "Resilience (NIS2)", light: "red", what: `Possibly in NIS2 scope with a gap: ${names(nis2.map((s) => `${s.name} (${nis2Concerns(s, now).join(", ")})`))}.${nis2Open.length ? ` ${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not assessed.` : ""}` }
     : nis2Open.length
       ? { area: "Resilience (NIS2)", light: "amber", what: `${nis2Open.length} system${nis2Open.length === 1 ? "" : "s"} not yet assessed for NIS2.` }
-      : { area: "Resilience (NIS2)", light: "green", what: "Systems possibly in NIS2 scope have tested recovery." });
+      : { area: "Resilience (NIS2)", light: "green", what: "Every system possibly in NIS2 scope has an owner and a recovery test in the last 12 months." });
   const ret = retentionRules(m).filter((r) => disposalOverdue(r, now));
   if (!retentionRules(m).length) rows.push({ area: "Retention", light: "none", what: "No retention rules yet. Add one for each class of records, starting with personal data." });
   else rows.push(ret.length

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createBlankModel, modelFromAnswers, modelFromDiagnostic } from "@/domain/engine/from-answers";
 import { buildBlueprint } from "@/domain/engine/blueprint";
 import { companyLabel, fileSlug, officeLabel } from "@/domain/engine/helpers";
-import { ninetyDayPlan, whereToStart } from "@/domain/engine/diagnostic";
+import { ninetyDayPlan, whereToStart } from "@/domain/engine/ninety-day-plan";
 import { createSeed } from "@/domain/seed";
 
 describe("diagnostic payload to workspace", () => {

@@ -1,3 +1,4 @@
+import { issuesPastDeadline } from "@/domain/engine/day";
 import { controlTestingSummary } from "@/domain/engine/control-testing";
 import { maturityFigure, seatCounts, seatSub } from "@/domain/engine/maturity";
 import { kpiRag } from "@/domain/engine/metrics";
@@ -6,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Flag, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatFigure } from "@/components/gov/ui";
+import { ExceptionsPair } from "@/components/gov/ExceptionsPair";
 import { issuesTone, ownedTone, type Tone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -154,11 +156,12 @@ function ReportPage() {
             <Fig label="Roles with a person" value={`${m.roles.filter((x) => x.holder).length} / ${m.roles.length}`} sub={seatSub(seatCounts(m))} />
             <Fig label="Controls working" value={`${ct.effective} / ${m.controls.length}`} sub={m.controls.length ? `${ct.partly + ct.failing} with findings, ${ct.overdue + ct.untested} overdue or untested` : "no controls yet"} />
             <Fig label="Measures on target" value={`${kp.green} / ${m.kpis.length}`} sub={m.kpis.length ? `${kp.red} off target` : "no measures yet"} />
-            <Fig label="Past the deadline" value={m.dqIssues.filter((i) => i.stage !== "Closed" && Date.parse(i.slaDue) < Date.now()).length} sub="open issues past their deadline" />
+            <Fig label="Past the deadline" value={issuesPastDeadline(m)} sub="open issues past their deadline" />
           </div>
           <p className="mt-3 text-sm leading-relaxed">{healthReadiness(m).scored
             ? <>Model health is <strong>{s.health}/100</strong> with {r.gaps.length ? `${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} listed below` : "no open gaps"}.</>
             : <>Model health is <strong>not scored yet</strong>: add {healthReadiness(m).missing.join(" and ")} first, because an empty model would score high for no reason. {r.gaps.length ? `The ${r.gaps.length} top gap${r.gaps.length > 1 ? "s" : ""} so far ${r.gaps.length > 1 ? "are" : "is"} listed below.` : ""}</>} {s.awaitingReview ? `${s.awaitingReview} delivered item${s.awaitingReview > 1 ? "s wait" : " waits"} for a reviewer's approval before counting as done.` : s.reviewedItems ? `All ${s.reviewedItems} delivered item${s.reviewedItems > 1 ? "s have" : " has"} been reviewed.` : "No mission item has been delivered yet, so nothing is waiting for review."}</p>
+          {healthReadiness(m).scored && <ExceptionsPair m={m} className="mt-1" />}
           <div className="mt-3"><T cap={Infinity} head={["Mission", "Coverage", "Status", "Practice / target"]} empty="No missions." rows={r.missions.map((x) => [x.name, <span key="c" className="font-mono">{x.coverage}%</span>, x.status, x.assessed ? <span key="p" className="font-mono">{x.maturity} / {x.target}</span> : <span key="p" className="text-muted-foreground">Not started</span>])} /></div>
         </Section>
 

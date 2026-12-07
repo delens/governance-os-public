@@ -10,3 +10,11 @@ export function isFreshOwnModel(m: ModelState): boolean {
     && !(m.aiRules ?? []).length
     && !(m.dqIssues ?? []).length;
 }
+
+/**
+ * Whether the output pages (Review, Committee pack, Report, AI data rules) have something to show: the demo and the
+ * finished example always do; an own model after at least one system and one named person.
+ */
+export function setupDone(m: ModelState): boolean {
+  return m.kind !== "own" || ((m.systems ?? []).length > 0 && (m.roles ?? []).some((r) => r.holder));
+}

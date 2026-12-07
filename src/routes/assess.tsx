@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useGov, useModel } from "@/store/model";
 import { missionScores, overallMaturity, questionsInPlay } from "@/domain/engine/maturity";
-import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/diagnostic";
+import { horizonLabel, ninetyDayPlan, planAction, planReason, whereToStart } from "@/domain/engine/ninety-day-plan";
 import { CONFIDENCE, DIAGNOSTIC, diagnosticById, type Confidence } from "@/domain/diagnostic";
 import { MISSIONS } from "@/domain/missions";
 import { MATURITY_FLOOR, MATURITY_LEVELS, maturityLevel } from "@/domain/practice";
