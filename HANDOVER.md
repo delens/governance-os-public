@@ -120,6 +120,16 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 7 December, CET: review D, six rounds (1,014 tests)
+- **NIS2 light is stricter.** An in-scope system is red if it has no owner, no tested recovery, or a restore test older than 12 months (new optional "Last restore test" date on a system, also in the spreadsheet import and export). Not assessed stays amber. RTO/RPO and escalation contact are not fields in the model, so they are not checked. Halvard now shows red (the production execution system was last tested 14 months ago, 6 systems not assessed); Nordvik stays green through its own dated tests. Halvard health stays 39 / 49 / 7.
+- **Policy exceptions sit beside the health score, not in it.** "Policy exceptions: N active, M expired" (expired in red) on the overview, committee pack page 1 and the report. Halvard: 1 active, 1 expired. Nothing in the code ever let an expired exception hide the gap underneath, so there was nothing to remove.
+- **AI rules say what Confidential means.** The help text now says it covers company IP and commercial data (drawings, bills of materials, formulas, supplier prices, margins, contracts), not only personal data. Halvard's drawings and bills of materials rule and supplier contracts rule read as trade secrets, with written conditions.
+- **Empty model menu.** Review, Committee pack, Report and AI data rules stay reachable; on an own model with no system or no named owner they are grouped as "Outputs" with a small "Ready after setup" hint. The demo and the finished example keep the full menu.
+- **Manufacturing starter.** One click adds placeholder ERP, MES, PLM and WMS systems and master data for Material, Supplier, Customer, Bill of materials and Order. Everything is editable, owners stay empty, running it twice adds nothing.
+- **Local-only data is visible.** The header says "Saved in this browser · last export: never / X ago" with a one-click Export. Reset demo and switching model now say how many changes no file holds, with "Save a copy first".
+- **One rule for late dates.** A review, certification or expiry date is late only after its day has passed, the same in documents, glossary terms, code lists, report certifications, exceptions and issue deadlines. Dates without a time are shown as written in every time zone (tested in three). The 90-day plan module is renamed so two files no longer share the name diagnostic.ts. Overview, pack and report already shared one open-issue count; a test now pins it.
+- Not done on purpose: import preview (it already shows added, updated and unchanged before applying), RACI and validate labels (they already name their denominators). Still open as the buyer blocker: several people working in one shared model, and an audit trail that cannot be edited. Both need a backend.
+
 ### 6 December evening, CET: review C round C12, Nordvik is green by its data (970 tests)
 The finished example keeps its original targets (critical data certified ≥ 90%, approved glossary terms ≥ 12). It reaches them by certifying all 9 critical data elements (100%) and approving all 12 glossary terms (including Backorder and Return). The supplier contract library is assessed as possibly in NIS2 scope, with recovery already tested — not marked out of scope as a shortcut. Halvard stays 39 / 49 / 7.
 
