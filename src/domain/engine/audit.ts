@@ -11,7 +11,7 @@ const AREAS: [keyof ModelState, string][] = [
   ["dqRules", "Business rules"], ["dqIssues", "Data quality issues"], ["aiRules", "AI data rules"], ["aiTools", "AI tools"],
   ["systems", "Systems"], ["flows", "Data flows"], ["masterEntities", "Master data"], ["codeLists", "Code lists"],
   ["processingActivities", "Processing records"], ["retentionRules", "Retention schedule"], ["reports", "Certified reports"],
-  ["documents", "Documents"], ["policyExceptions", "Policy exceptions"], ["ethicsReviews", "Ethics reviews"],
+  ["documents", "Documents"], ["policyExceptions", "Policy exceptions"], ["nis2Incidents", "NIS2 incidents"], ["ethicsReviews", "Ethics reviews"],
 ];
 const SKIP_FIELDS = new Set(["history", "lineageCoverage", "lineageSource"]);
 

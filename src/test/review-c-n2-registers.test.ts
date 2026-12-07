@@ -10,7 +10,7 @@ import type { ModelState } from "@/domain/types";
 
 const ROW: Record<string, RegisterId> = {
   "Master data": "master", "Reference code lists": "reference", "Processing records (GDPR Art. 30)": "processing", "Retention schedule": "retention",
-  "Certified reports": "reports", Documents: "documents", "Data contracts": "contracts", "Policy exceptions": "exceptions",
+  "Certified reports": "reports", Documents: "documents", "Data contracts": "contracts", "Policy exceptions": "exceptions", "NIS2 incidents": "incidents",
 };
 
 /** For each register, the entries whose card shows at least one gap, by name. */
@@ -51,7 +51,7 @@ describe.each([["Halvard", () => createSeed()], ["Nordvik", () => buildNordvik(c
 describe("Halvard counts after one set of checks", () => {
   it("matches the agreed numbers; health 39 (from review C D2)", () => {
     const m = createSeed();
-    expect(registerGapCounts(m)).toEqual({ master: 3, reference: 1, contracts: 13, processing: 1, retention: 1, exceptions: 2, documents: 2, reports: 2 });
+    expect(registerGapCounts(m)).toEqual({ master: 3, reference: 1, contracts: 13, processing: 1, retention: 1, exceptions: 2, documents: 2, reports: 2, incidents: 0 });
     const ws = findWeaknesses(m);
     expect(healthScore(ws)).toBe(39);
   });

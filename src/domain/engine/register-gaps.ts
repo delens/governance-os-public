@@ -5,6 +5,7 @@ import {
 } from "./registers";
 import { documentReviewOverdue, documents } from "./documents";
 import { recallDrillLine, traceabilityWeaknesses, traceChains } from "./traceability";
+import { incidentGaps, incidentOverdue, nis2Incidents, nis2InScope, nis2Overview } from "./nis2";
 
 /*
  * One set of checks per register entry. The tab counts on Registers, the "Open gaps" column of the
@@ -75,7 +76,7 @@ export function exceptionGaps(e: PolicyException, now = Date.now()): string[] {
     checks.includes("over-a-year") && "a shorter term, or a change to the policy"]);
 }
 
-export type RegisterId = "master" | "reference" | "contracts" | "processing" | "retention" | "exceptions" | "documents" | "reports";
+export type RegisterId = "master" | "reference" | "contracts" | "processing" | "retention" | "exceptions" | "documents" | "reports" | "incidents";
 
 /** Systems with personal data that no retention rule covers (only once a schedule exists). */
 export function personalDataSystemsWithoutRetention(m: ModelState) {
@@ -97,6 +98,7 @@ export function registerGapCounts(m: ModelState, now = Date.now()): Record<Regis
     exceptions: n(policyExceptions(m), (e) => exceptionGaps(e, now)),
     documents: n(documents(m), (d) => documentGaps(m, d, now)),
     reports: n(reportAssets(m), (r) => reportGaps(m, r, now)),
+    incidents: n(nis2Incidents(m), (i) => incidentGaps(i, now)),
   };
 }
 
@@ -116,6 +118,10 @@ export function registerSummary(m: ModelState, now = Date.now()): RegisterSummar
   const expired = ex.filter((e) => exceptionChecks(e, now).includes("expired")).length;
   const waiting = ex.filter((e) => e.status === "requested").length;
   const docs = documents(m).filter((d) => d.status !== "retired");
+  const nis2 = nis2Overview(m, now);
+  const incidents = nis2Incidents(m);
+  const significant = incidents.filter((i) => i.significant);
+  const late = significant.filter((i) => incidentOverdue(i, now).length > 0).length;
   return [
     { register: "Master data", entries: masterEntities(m).length, openGaps: g.master, headline: `${masterEntities(m).filter((e) => owned(m, e.ownerRoleId) && e.matchRule.trim() && e.survivorship.trim()).length} of ${masterEntities(m).length} entities with a named owner, match and survivorship rules` },
     { register: "Reference code lists", entries: codeLists(m).length, openGaps: g.reference, headline: `${codeLists(m).filter((c) => !codeListOverdue(c, now)).length} of ${codeLists(m).length} reviewed on time` },
@@ -126,6 +132,8 @@ export function registerSummary(m: ModelState, now = Date.now()): RegisterSummar
     { register: "Documents", entries: documents(m).length, openGaps: g.documents, headline: `${docs.filter((d) => d.status === "approved" && !documentReviewOverdue(d, now)).length} of ${docs.length} documents approved and within their review date` },
     { register: "Data contracts", entries: (m.flows ?? []).filter((f) => crit.some((c) => c.id === f.id) || (f.contract && f.contract.status !== "none")).length, openGaps: g.contracts, headline: `${agreed} of ${crit.length} flows carrying critical data under an agreed contract` },
     { register: "Policy exceptions", entries: ex.length, openGaps: g.exceptions, headline: ex.length ? `${live.length} open; ${expired} past ${expired === 1 ? "its" : "their"} end date, ${waiting} awaiting a decision` : "No exceptions recorded" },
+    { register: "NIS2 incidents", entries: incidents.length, openGaps: g.incidents, headline: incidents.length ? `${significant.length} significant, ${late ? `${late} past a reporting deadline` : "none past a reporting deadline"}; ${incidents.length - significant.length} minor` : "No incidents recorded" },
+    { register: "NIS2 systems and suppliers", entries: nis2InScope(m).length, openGaps: nis2.systemsWithGaps, headline: nis2.inScope ? `${nis2.inScope - nis2.systemsWithGaps} of ${nis2.inScope} systems in scope with owner, tested recovery, Article 21 measures and reviewed suppliers; ${nis2.suppliersToReview} supplier${nis2.suppliersToReview === 1 ? "" : "s"} to review` : "No system is marked as possibly in NIS2 scope" },
   ];
 }
 

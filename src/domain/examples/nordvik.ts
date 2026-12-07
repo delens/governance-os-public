@@ -118,15 +118,15 @@ export function buildNordvik(base: ModelState): ModelState {
 
   // ---- systems and flows
   m.systems = [
-    { id: "s-erp", name: "Dynamics 365 Finance", layer: "Source", tech: "Microsoft Dynamics 365", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-60), classification: "Restricted", kind: "erp", personalData: true, nis2Status: "may-be-in-scope" },
+    { id: "s-erp", name: "Dynamics 365 Finance", layer: "Source", tech: "Microsoft Dynamics 365", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-60), classification: "Restricted", kind: "erp", personalData: true, nis2Status: "may-be-in-scope", nis2Access: "yes", nis2Vulnerabilities: "yes", nis2Encryption: "yes", nis2IncidentHandling: "yes", nis2SupplierSecurity: "yes", suppliers: [{ name: "Microsoft", securityReviewedOn: day(-90) }] },
     { id: "s-crm", name: "Salesforce Sales Cloud", layer: "Source", tech: "Salesforce", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential", kind: "crm", personalData: true, nis2Status: "out-of-scope" },
-    { id: "s-wms", name: "Warehouse management", layer: "Source", tech: "Infor WMS", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-110), classification: "Internal", kind: "wms", personalData: false, nis2Status: "may-be-in-scope" },
+    { id: "s-wms", name: "Warehouse management", layer: "Source", tech: "Infor WMS", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-110), classification: "Internal", kind: "wms", personalData: false, nis2Status: "may-be-in-scope", nis2Access: "yes", nis2Vulnerabilities: "yes", nis2Encryption: "yes", nis2IncidentHandling: "yes", nis2SupplierSecurity: "yes", suppliers: [{ name: "Infor", securityReviewedOn: day(-120) }] },
     { id: "s-hr", name: "People platform", layer: "Source", tech: "Workday HCM", custodianRoleId: "r-infosec", recoveryTested: true, classification: "Restricted", kind: "saas", personalData: true, nis2Status: "out-of-scope" },
-    { id: "s-etl", name: "Data pipelines", layer: "Integration", tech: "Azure Data Factory", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-75), classification: "Confidential", kind: "integration", personalData: true, nis2Status: "may-be-in-scope" },
+    { id: "s-etl", name: "Data pipelines", layer: "Integration", tech: "Azure Data Factory", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-75), classification: "Confidential", kind: "integration", personalData: true, nis2Status: "may-be-in-scope", nis2Access: "yes", nis2Vulnerabilities: "yes", nis2Encryption: "yes", nis2IncidentHandling: "yes", nis2SupplierSecurity: "yes", suppliers: [{ name: "Microsoft", securityReviewedOn: day(-90) }] },
     { id: "s-mdm", name: "Product and supplier master", layer: "Storage", tech: "Stibo STEP", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Internal", kind: "mdm", personalData: false, nis2Status: "out-of-scope" },
-    { id: "s-dwh", name: "Nordvik data warehouse", layer: "Storage", tech: "Azure Synapse", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-45), classification: "Confidential", kind: "data-warehouse", personalData: true, nis2Status: "may-be-in-scope" },
+    { id: "s-dwh", name: "Nordvik data warehouse", layer: "Storage", tech: "Azure Synapse", custodianRoleId: "r-custodian", recoveryTested: true, lastRestoreTest: day(-45), classification: "Confidential", kind: "data-warehouse", personalData: true, nis2Status: "may-be-in-scope", nis2Access: "yes", nis2Vulnerabilities: "yes", nis2Encryption: "yes", nis2IncidentHandling: "yes", nis2SupplierSecurity: "yes", suppliers: [{ name: "Microsoft", securityReviewedOn: day(-90) }] },
     { id: "s-bi", name: "Management reporting", layer: "Consumption", tech: "Power BI", custodianRoleId: "r-custodian", recoveryTested: true, classification: "Confidential", kind: "bi", personalData: false, nis2Status: "out-of-scope" },
-    { id: "s-files", name: "Supplier contract library", layer: "Storage", tech: "SharePoint Online", custodianRoleId: "r-infosec", recoveryTested: true, lastRestoreTest: day(-150), classification: "Confidential", kind: "file-store", personalData: true, nis2Status: "may-be-in-scope" },
+    { id: "s-files", name: "Supplier contract library", layer: "Storage", tech: "SharePoint Online", custodianRoleId: "r-infosec", recoveryTested: true, lastRestoreTest: day(-150), classification: "Confidential", kind: "file-store", personalData: true, nis2Status: "may-be-in-scope", nis2Access: "yes", nis2Vulnerabilities: "yes", nis2Encryption: "yes", nis2IncidentHandling: "yes", nis2SupplierSecurity: "yes", suppliers: [{ name: "Microsoft", securityReviewedOn: day(-60) }] },
   ];
   m.flows = [
     { id: "f1", from: "s-erp", to: "s-etl", cdeIds: ["cde-rev", "cde-margin", "cde-price"], mode: "Automated", controlled: true },
@@ -136,6 +136,11 @@ export function buildNordvik(base: ModelState): ModelState {
     { id: "f5", from: "s-mdm", to: "s-dwh", cdeIds: ["cde-supplier", "cde-cust-id"], mode: "Automated", controlled: true },
     { id: "f6", from: "s-etl", to: "s-dwh", cdeIds: ["cde-rev", "cde-margin", "cde-price", "cde-stock", "cde-safety", "cde-leadtime", "cde-employee"], mode: "Automated", controlled: true },
     { id: "f7", from: "s-dwh", to: "s-bi", cdeIds: ["cde-rev", "cde-margin", "cde-price", "cde-stock", "cde-safety", "cde-leadtime"], mode: "Automated", controlled: true },
+  ];
+
+  // ---- one minor security incident, handled: nothing to report, nothing open
+  m.nis2Incidents = [
+    { id: "inc-login-spike", title: "Failed-login spike on the warehouse system, blocked at the firewall", detectedOn: `${day(-25)}T14:30`, systemIds: ["s-wms"], significant: false, earlyWarningOn: "", notifiedOn: "", finalReportOn: "" },
   ];
 
   // ---- data contracts on every flow, retention schedule and certified reports

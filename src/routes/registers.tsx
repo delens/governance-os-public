@@ -39,6 +39,9 @@ import { ExceptionsRegister } from "@/components/gov/ExceptionsRegister";
 import { AssetTrend } from "@/components/gov/AssetTrend";
 import { reportHistory } from "@/domain/engine/periods";
 import { policyExceptions } from "@/domain/engine/registers";
+import { IdChips } from "@/components/gov/IdChips";
+import { Nis2IncidentsRegister } from "@/components/gov/Nis2IncidentsRegister";
+import { nis2Incidents } from "@/domain/engine/nis2";
 
 export const Route = createFileRoute("/registers")({
   validateSearch: (s: Record<string, unknown>): { tab?: string; q?: string; owner?: string } => ({ ...tabSearch(s), ...urlQuery(s), ...urlOwner(s) }),
@@ -53,7 +56,7 @@ export const Route = createFileRoute("/registers")({
   component: Registers,
 });
 
-const TABS = ["master", "reference", "processing", "retention", "documents", "exceptions", "reports", "contracts", "traceability", "changes"] as const;
+const TABS = ["master", "reference", "processing", "retention", "documents", "exceptions", "incidents", "reports", "contracts", "traceability", "changes"] as const;
 const NONE = "__none";
 
 function Registers() {
@@ -63,7 +66,7 @@ function Registers() {
   const current = TABS.includes(tab as (typeof TABS)[number]) ? tab! : "master";
   return (
     <div className="space-y-4">
-      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, policy exceptions, certified reports, data contracts, batch and lot traceability, documents and the change log."
+      <PageHeader title="Registers" desc="Master data, code lists, records of processing, retention, policy exceptions, NIS2 incidents, certified reports, data contracts, batch and lot traceability, documents and the change log."
         actions={<Button size="sm" variant="outline" data-testid="export-all-xlsx" onClick={() => void downloadRegistersWorkbook(m)}><Download className="h-4 w-4" />All registers (Excel)</Button>} />
       <Tabs value={current} onValueChange={(v) => void navigate({ search: { tab: v }, replace: true })}>
         <RegisterNav m={m} current={current} onPick={(v) => void navigate({ search: { tab: v }, replace: true })} />
@@ -72,6 +75,7 @@ function Registers() {
         <TabsContent value="processing"><ProcessingTab /></TabsContent>
         <TabsContent value="retention"><RetentionTab /></TabsContent>
         <TabsContent value="exceptions"><ExceptionsRegister q={qUrl} owner={ownerUrl} /></TabsContent>
+        <TabsContent value="incidents"><Nis2IncidentsRegister q={qUrl} /></TabsContent>
         <TabsContent value="reports"><ReportsTab /></TabsContent>
         <TabsContent value="contracts"><ContractsTab /></TabsContent>
         <TabsContent value="traceability"><TraceabilityView m={m} /></TabsContent>
@@ -91,30 +95,6 @@ function SystemSelect({ m, value, onChange, label, allowNone = true }: { m: Mode
         {m.systems.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
       </SelectContent>
     </Select>
-  );
-}
-
-/** Chips with remove buttons plus an "add" select, for lists of CDE or system ids. */
-function IdChips({ ids, options, onChange, addLabel, label }: { ids: string[]; options: { id: string; name: string }[]; onChange: (ids: string[]) => void; addLabel: string; label: string }) {
-  const name = (id: string) => options.find((o) => o.id === id)?.name ?? id;
-  const rest = options.filter((o) => !ids.includes(o.id));
-  return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap gap-1">
-        {ids.map((id) => (
-          <Badge key={id} variant="outline" className="gap-1 pr-1 text-xs font-normal">{name(id)}
-            <button type="button" className="rounded p-0.5 hover:bg-muted" aria-label={`Remove ${name(id)} from ${label}`} onClick={() => onChange(ids.filter((x) => x !== id))}><X className="h-3 w-3" /></button>
-          </Badge>
-        ))}
-        {!ids.length && <span className="text-xs text-muted-foreground">None yet</span>}
-      </div>
-      {rest.length > 0 && (
-        <Select value="" onValueChange={(v) => onChange([...ids, v])}>
-          <SelectTrigger className="h-7 text-xs text-muted-foreground" aria-label={`${addLabel} (${label})`}><SelectValue placeholder={`+ ${addLabel}`} /></SelectTrigger>
-          <SelectContent>{rest.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}</SelectContent>
-        </Select>
-      )}
-    </div>
   );
 }
 
@@ -812,6 +792,7 @@ function registerGroups(m: ModelState): { label: string; tabs: { id: RegisterTab
     { label: "Proof", tabs: [
       { id: "reports", name: "Certified reports", n: reportAssets(m).length },
       { id: "exceptions", name: "Policy exceptions", n: policyExceptions(m).length },
+      { id: "incidents", name: "NIS2 incidents", n: nis2Incidents(m).length },
       { id: "traceability", name: "Traceability", n: traceChains(m).length },
       { id: "changes", name: "Change log" },
     ] },

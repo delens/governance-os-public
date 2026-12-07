@@ -15,6 +15,7 @@ import { missionForArea } from "../missions";
 import { horizonLabel, ninetyDayPlan, planAction, planReason } from "./ninety-day-plan";
 import { daysSinceReview, reviewOverdue, toolNamesFor } from "./ai-rules";
 import { registerSummary, type RegisterSummaryRow } from "./register-gaps";
+import { nis2Overview, type Nis2Overview } from "./nis2";
 import { recallDrills } from "./traceability";
 import { ownerOfFinding, ownerParam } from "./owner-focus";
 import type { Weakness } from "../types";
@@ -39,6 +40,8 @@ export interface ReportData {
   dq: { green: number; amber: number; red: number; onTarget: number; total: number; business: number; technical: number; measured: number; belowAcceptable: { rule: string; cde: string; result: number; acceptable: number; minimum: number; status: "amber" | "red"; owner: string }[] };
   /** Master data, code lists, processing records, retention, certified reports and data contracts. */
   registers: RegisterSummaryRow[];
+  /** The NIS2 light and counts, from the same function the pack uses. */
+  nis2: Nis2Overview;
   /** Open findings per owner (worst first), each linking to Review filtered to that owner. */
   findingsByOwner: { param: string; owner: string; total: number; critical: number; high: number }[];
   /** Findings that point at no single owner (model-wide gaps). */
@@ -143,6 +146,7 @@ export function buildReport(m: ModelState, now = Date.now()): ReportData {
     issues,
     dq,
     registers: registerSummary(m, now),
+    nis2: nis2Overview(m, now),
     ...findingsByOwnerOf(m, ws),
     recallDrills: recallDrills(m).slice(0, 3).map((d) => ({ date: d.at.slice(0, 10), label: d.label, detail: d.detail ?? "" })),
     sincePeriod: sinceLastPeriod(m),

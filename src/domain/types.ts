@@ -519,6 +519,52 @@ export const NIS2_STATUSES: { id: Nis2Status; label: string }[] = [
   { id: "may-be-in-scope", label: "May be in scope" },
 ];
 
+/** The answer to one NIS2 Article 21 question about a system. "unknown" is the default and never counts as a yes. */
+export type Nis2Answer = "yes" | "no" | "unknown";
+export const NIS2_ANSWERS: { id: Nis2Answer; label: string }[] = [
+  { id: "unknown", label: "Not known" },
+  { id: "yes", label: "Yes" },
+  { id: "no", label: "No" },
+];
+
+/**
+ * The Article 21 measures asked about each system that may be in NIS2 scope, in plain words. Backup and restore is the
+ * sixth measure; it is answered by the restore test already on the system, so it has no field of its own here.
+ * A "critical" measure turns the NIS2 light amber when it is no or not known; the others are listed as things to complete.
+ */
+export type Nis2MeasureField = "nis2Access" | "nis2Vulnerabilities" | "nis2Encryption" | "nis2IncidentHandling" | "nis2SupplierSecurity";
+export const NIS2_MEASURES: { field: Nis2MeasureField; label: string; ask: string; critical: boolean }[] = [
+  { field: "nis2Access", label: "Access control and MFA", ask: "Does everyone who logs in have their own account, with a second factor for admins and remote access?", critical: true },
+  { field: "nis2Vulnerabilities", label: "Vulnerability handling", ask: "Are known weaknesses and security patches found and fixed on a schedule?", critical: true },
+  { field: "nis2Encryption", label: "Encryption", ask: "Is the data encrypted where it is stored and where it travels?", critical: true },
+  { field: "nis2IncidentHandling", label: "Incident handling", ask: "Is there a named person and a written way to report and respond to a security incident for this system?", critical: true },
+  { field: "nis2SupplierSecurity", label: "Supplier security", ask: "Have you asked the system's suppliers how they secure it, and is it written in the contract?", critical: false },
+];
+
+/**
+ * A security incident log entry for NIS2. Dates are "YYYY-MM-DDTHH:mm" (or a plain date) in local time, empty when not yet done.
+ * For a significant incident the deadlines run from the moment of detection: early warning 24 hours, notification 72 hours, final report one month.
+ */
+export interface Nis2Incident {
+  id: string;
+  title: string;
+  detectedOn: string;
+  /** Systems affected. */
+  systemIds: string[];
+  /** Judged significant: serious disruption of the service or real harm to others. Only significant incidents must be reported. */
+  significant: boolean;
+  earlyWarningOn: string;
+  notifiedOn: string;
+  finalReportOn: string;
+}
+
+/** A supplier of a system (the software vendor, the hosting or maintenance provider) and when its security was last reviewed. */
+export interface SystemSupplier {
+  name: string;
+  /** ISO date of the last check on how the supplier secures the system. Older than 12 months counts as not reviewed. */
+  securityReviewedOn?: string;
+}
+
 export interface DataSystem {
   id: string;
   name: string;
@@ -535,6 +581,14 @@ export interface DataSystem {
   /** The system holds personal data (GDPR may apply). */
   personalData?: boolean;
   nis2Status?: Nis2Status;
+  /** NIS2 Article 21 measures, asked only while nis2Status is "may-be-in-scope". Missing means "unknown". */
+  nis2Access?: Nis2Answer;
+  nis2Vulnerabilities?: Nis2Answer;
+  nis2Encryption?: Nis2Answer;
+  nis2IncidentHandling?: Nis2Answer;
+  nis2SupplierSecurity?: Nis2Answer;
+  /** Suppliers of this system, each with the date its security was reviewed. */
+  suppliers?: SystemSupplier[];
 }
 
 export interface DataFlow {
@@ -906,6 +960,8 @@ export interface ModelState {
   reports?: ReportAsset[];
   /** Policy exceptions register. */
   policyExceptions?: PolicyException[];
+  /** NIS2 incident register: what happened, which systems, and the dates of the reports to the authority. */
+  nis2Incidents?: Nis2Incident[];
   /** Documents and records register (demo and new models). */
   documents?: DocumentRecord[];
   /** Change log, newest last, capped. */

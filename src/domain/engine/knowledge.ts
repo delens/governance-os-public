@@ -2,6 +2,7 @@ import type { ArtefactStatus, DataFlow, GlossaryTerm, ModelState, Severity, Term
 import { KNOWLEDGE_AREAS, type KnowledgeArea } from "../knowledge";
 import { MISSIONS, areasForMission, type Mission } from "../missions";
 import { dayPassed } from "./day";
+import { incidentOverdue, nis2Incidents } from "./nis2";
 import { gapList, questionsInPlay } from "./maturity";
 import { getRole, isVacant, companyLabel } from "./helpers";
 import { activityPct } from "./practice";
@@ -235,6 +236,11 @@ export function catalogWeaknesses(m: ModelState, now = Date.now()): Omit<Weaknes
       out.push({ category: "Storage & Operations", severity: nis2 ? "high" : "medium", title: `System "${s.name}" has no custodian`, evidence: `${s.layer} system (${s.tech}) without technical custody.${why}`, impact: "Nobody is responsible for availability, access and recovery of the data.", fix: "Assign a custodian role.", link: { to: "/catalog", tab: "systems" } });
     if (!s.recoveryTested && (nis2 || s.classification === "Restricted" || s.classification === "Confidential"))
       out.push({ category: "Storage & Operations", severity: nis2 ? "high" : "medium", title: `Recovery of "${s.name}" not tested`, evidence: `${nis2 ? "NIS2 in-scope candidate" : `${s.classification} data`} with no restore test in the last 12 months.${why}`, impact: nis2 ? "An outage could stop operations and breach NIS2 risk-management duties." : "An outage could cause permanent loss of sensitive data.", fix: "Schedule and evidence a restore test.", link: { to: "/catalog", tab: "systems" } });
+  }
+  for (const i of nis2Incidents(m)) {
+    const late = incidentOverdue(i);
+    if (late.length)
+      out.push({ category: "Storage & Operations", severity: "high", title: `Significant incident "${i.title}" is past a NIS2 reporting deadline`, evidence: `Not yet sent: ${late.map((s) => `${s.label.toLowerCase()} (due within ${s.deadline})`).join(", ")}.`, impact: "NIS2 asks for an early warning within 24 hours, a notification within 72 hours and a final report within one month of detection; a missed deadline is a breach of the reporting duty.", fix: "Send the missing report to your national authority and record the date.", link: { to: "/registers", tab: "incidents" } });
   }
   return out;
 }

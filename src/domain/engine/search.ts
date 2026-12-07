@@ -68,6 +68,7 @@ export function searchModel(m: ModelState, query: string, perGroup = 6): SearchG
   reg("Retention rules", "retention", m.retentionRules ?? [], (x: { recordClass: string }) => x.recordClass);
   reg("Certified reports", "reports", m.reports ?? [], (x: { name: string }) => x.name);
   reg("Documents", "documents", m.documents ?? [], (x: { title: string }) => x.title);
+  reg("NIS2 incidents", "incidents", m.nis2Incidents ?? [], (x: { title: string }) => x.title);
   add("Data quality rules", m.dqRules.filter((r) => all(r.name)).map((r) => ({ id: r.id, title: r.name, where: `Controls & KPIs, quality rules · ${r.kind === "technical" ? "technical" : "business"}`, to: "/configure", search: { tab: "rules", q: r.name } })));
   const cfg = (label: string, tab: string, rows: readonly { id: string; name: string }[]) =>
     add(label, rows.filter((x) => all(x.name)).map((x) => ({ id: x.id, title: x.name, where: `Controls & KPIs, ${label.toLowerCase()}`, to: "/configure", search: { tab, q: x.name } })));

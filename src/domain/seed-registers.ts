@@ -1,4 +1,4 @@
-import type { CodeList, DataContract, DataElement, DataFlow, MasterEntity, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "./types";
+import type { CodeList, DataContract, DataElement, DataFlow, MasterEntity, Nis2Incident, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "./types";
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
@@ -95,6 +95,14 @@ export function withSeedContracts(flows: DataFlow[]): DataFlow[] {
   };
   return flows.map((f) => (c[f.id] ? { ...f, contract: c[f.id]! } : f));
 }
+
+const at = (offset: number, time: string) => `${day(offset)}T${time}`;
+
+/** Halvard NIS2 incidents: a significant one on the plant network, reported inside all three deadlines, and a minor one that needs no report. */
+export const seedNis2Incidents = (): Nis2Incident[] => [
+  { id: "inc-plant-malware", title: "Malware on the plant network stopped one production line", detectedOn: at(-34, "06:40"), systemIds: ["s-mes"], significant: true, earlyWarningOn: at(-34, "13:15"), notifiedOn: at(-32, "09:20"), finalReportOn: at(-9, "10:00") },
+  { id: "inc-phishing", title: "Phishing email opened by a planner, account reset the same day", detectedOn: at(-12, "10:05"), systemIds: ["s-plan"], significant: false, earlyWarningOn: "", notifiedOn: "", finalReportOn: "" },
+];
 
 /** Halvard policy exceptions: one running inside its dates, one past its end date, one still waiting for a decision. */
 export const seedPolicyExceptions = (): PolicyException[] => [

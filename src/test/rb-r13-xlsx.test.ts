@@ -27,13 +27,13 @@ describe("review-b R13: every register in one Excel file", () => {
     expect(sheets.map((s) => s.name)).toContain("Policy exceptions");
     expect(sheets.find((s) => s.name === "Retention")!.rows[0]).toEqual(["Record class", "Basis", "Months", "Trigger", "Action", "Systems", "Processing records", "Owner", "Legal hold", "Last disposal"]);
     expect(typeof sheets.find((s) => s.name === "Retention")!.rows[1]![2]).toBe("number");
-    expect(sheets.length).toBe(14);
+    expect(sheets.length).toBe(15);
   });
   it("writes a valid workbook: parts, sheet names, escaped text", () => {
     const files = unzip(buildXlsx(allRegistersSheets(createSeed())));
     expect(files.has("[Content_Types].xml")).toBe(true);
     expect(files.get("xl/workbook.xml")).toContain('name="Policy exceptions"');
-    expect([...files.keys()].filter((k) => k.startsWith("xl/worksheets/"))).toHaveLength(14);
+    expect([...files.keys()].filter((k) => k.startsWith("xl/worksheets/"))).toHaveLength(15);
     const x = unzip(buildXlsx([{ name: "A/B", rows: [["h"], ["<a & b>"], ["=1+1"]] }]));
     expect(x.get("xl/worksheets/sheet1.xml")).toContain("&lt;a &amp; b&gt;");
     expect(x.get("xl/worksheets/sheet1.xml")).toContain('t="inlineStr"');

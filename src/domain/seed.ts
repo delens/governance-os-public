@@ -14,6 +14,7 @@ import { snapshotNow } from "./engine/periods";
 const SEED_BACK: Record<string, number> = { "pd-seed-00": 3, "pd-seed-01": 2, "pd-seed-1": 1 };
 import { bandsFromMinimum, normalizeDqRule } from "./engine/dq";
 import type { ItemReview } from "./types";
+import { NIS2_MEASURES } from "./types";
 
 /**
  * Delivery evidence was added without a schema bump. A saved model without it keeps every status as it is:
@@ -102,10 +103,10 @@ export function normalizeDqRules(m: ModelState): ModelState {
 
 import { ACTIVITY_STATUS, ADOPTION_SEED, AREA_METRIC_VALUES, COMMS_PLAN, ETHICS_REVIEWS, EXTRA_ARTEFACTS } from "./seed-practice";
 import { STARTER_BODIES, STARTER_ROLES } from "./starter-roles";
-import type { AiDataset, AiRule, Control, DQIssue, DQRule, DataElement, Kpi, ModelState, Process, Role, SimulationRun, Workflow } from "./types";
+import type { AiDataset, AiRule, Control, DQIssue, DataSystem, DQRule, DataElement, Kpi, ModelState, Process, Role, SimulationRun, Workflow } from "./types";
 import { SCENARIOS } from "./scenarios";
 import { defaultChoices, simulate } from "./engine/simulation";
-import { seedCodeLists, seedMasterEntities, seedPolicyExceptions, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
+import { seedCodeLists, seedMasterEntities, seedNis2Incidents, seedPolicyExceptions, seedProcessingActivities, seedReports, seedRetentionRules, withSeedContracts } from "./seed-registers";
 import { syncLineage, withSyncedLineage } from "./engine/lineage";
 
 export const SCHEMA_VERSION = "govos/3.0";
@@ -463,6 +464,20 @@ export function withDemoAdditions(old: ModelState): ModelState {
     next = { ...next, kpis: next.kpis.map((k) => { const s = seed.kpis.find((x) => x.id === k.id); return s?.ownerRoleId && next.roles.some((r) => r.id === s.ownerRoleId) ? { ...k, ownerRoleId: s.ownerRoleId } : k; }) };
   }
   if (old.policyExceptions === undefined && !old.example) next = { ...next, policyExceptions: seed.policyExceptions ?? [] };
+  // The NIS2 incident register (N2): a saved demo gets the seeded incidents, a saved example or own model starts with none.
+  if (old.nis2Incidents === undefined && !old.example) next = { ...next, nis2Incidents: seed.nis2Incidents ?? [] };
+  // NIS2 Article 21 answers (N1): a saved demo whose systems have none picks up the seeded answers for the same system.
+  if (!old.example) {
+    const patchFor = (s: DataSystem): Record<string, unknown> | null => {
+      const sd = seed.systems.find((x) => x.id === s.id && x.name === s.name);
+      if (!sd) return null;
+      const p: Record<string, unknown> = {};
+      if (!NIS2_MEASURES.some((k) => s[k.field] !== undefined)) for (const k of NIS2_MEASURES) if (sd[k.field] !== undefined) p[k.field] = sd[k.field];
+      if (s.suppliers === undefined && sd.suppliers) p["suppliers"] = structuredClone(sd.suppliers);
+      return Object.keys(p).length ? p : null;
+    };
+    if ((next.systems ?? []).some((s) => patchFor(s))) next = { ...next, systems: next.systems.map((s) => { const p = patchFor(s); return p ? { ...s, ...p } : s; }) };
+  }
   if (old.documents === undefined && old.auditLog === undefined && old.periods === undefined) {
     next = { ...next, documents: seed.documents ?? [], auditLog: seed.auditLog ?? [], periods: seed.periods ?? [] };
   }
@@ -650,6 +665,7 @@ export function createSeed(): ModelState {
     masterEntities: seedMasterEntities(),
     retentionRules: seedRetentionRules(),
     policyExceptions: seedPolicyExceptions(),
+    nis2Incidents: seedNis2Incidents(),
     reports: seedReports(CDES),
     codeLists: seedCodeLists(),
     processingActivities: seedProcessingActivities(),
@@ -712,6 +728,7 @@ export function createBlankModel(): ModelState {
   m.processingActivities = [];
   m.retentionRules = [];
   m.policyExceptions = [];
+  m.nis2Incidents = [];
   m.reports = [];
   m.documents = [];
   m.auditLog = [];

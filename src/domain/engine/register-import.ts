@@ -4,17 +4,18 @@
  * Pure: parse, preview, then apply. Rows whose name already exists are skipped; unknown owners, systems
  * and data elements become notes, never new records.
  */
-import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
-import type { Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
+import { CLASSIFICATIONS, DOMAINS, LAWFUL_BASES, NIS2_ANSWERS, NIS2_MEASURES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS, SYSTEM_LAYERS, TRANSFER_SAFEGUARDS } from "../types";
+import type { Nis2Answer, Nis2Incident, Role, CodeList, DataFlow, DataSystem, DataContract, DocumentRecord, Domain, LawfulBasis, MasterEntity, ModelState, PolicyException, ProcessingActivity, ReportAsset, RetentionRule } from "../types";
 import { DOCUMENT_KINDS, DOCUMENT_STATUSES } from "../types";
 import { documents, newDocument } from "./documents";
+import { newNis2Incident, nis2Incidents, parseSuppliers } from "./nis2";
 import { codeLists, emptyContract, masterEntities, newCodeList, newMasterEntity, newPolicyException, newProcessingActivity, newReportAsset, newRetentionRule, parseAttributes, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { matchRole, parseTable, toDomain } from "./sheet-import";
 import { newId } from "./ids";
 import { newSystem } from "./estate";
 import { changedKeys, describeValue, sameValue, type FieldChange, type UpdatePlan, EXISTING_REASON } from "./update-plan";
 
-export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "exceptions" | "systems" | "flows" | "contracts";
+export type RegisterKind = "master" | "reference" | "reports" | "documents" | "processing" | "retention" | "exceptions" | "incidents" | "systems" | "flows" | "contracts";
 type Rec = { id: string };
 type Ctx = { m: ModelState; warn: (msg: string) => void; missingRole?: (name: string, assign: (r: Rec, id: string) => void) => void };
 
@@ -84,6 +85,20 @@ const dateCol = <T,>(headers: string[], label: string, field: (r: T, v: string) 
   headers, label,
   set: (r, v, c) => { const d = isoDate(v); if (d === null) c.warn(`${label} "${v}" is not a date (use YYYY-MM-DD or DD.MM.YYYY), so it is left as it was.`); else if (v.trim()) field(r, d); },
 });
+/** "2026-12-01 06:40", "2026-12-01T06:40", "01.12.2026 06:40" or a plain date, stored as YYYY-MM-DDTHH:mm (or YYYY-MM-DD). Null when it is not a date. */
+export function normWhen(v: string): string | null {
+  const t = v.trim();
+  if (!t) return "";
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2}))?/.exec(t);
+  const eu = /^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/.exec(t);
+  const [y, mo, d, hh, mm] = iso ? [iso[1]!, iso[2]!, iso[3]!, iso[4], iso[5]] : eu ? [eu[3]!, eu[2]!.padStart(2, "0"), eu[1]!.padStart(2, "0"), eu[4], eu[5]] : [];
+  if (!y || Number.isNaN(Date.parse(`${y}-${mo}-${d}`))) return null;
+  return hh === undefined || mm === undefined ? `${y}-${mo}-${d}` : `${y}-${mo}-${d}T${hh.padStart(2, "0")}:${mm}`;
+}
+const whenCol = <T,>(headers: string[], label: string, field: (r: T, v: string) => void): Col<T> => ({
+  headers, label,
+  set: (r, v, c) => { const d = normWhen(v); if (d === null) c.warn(`${label} "${v}" is not a date and time (use YYYY-MM-DD HH:MM), so it is left as it was.`); else if (v.trim()) field(r, d); },
+});
 const numCol = <T,>(headers: string[], label: string, field: (r: T, v: number) => void): Col<T> => ({
   headers, label,
   set: (r, v, c) => { if (!v.trim()) return; const n = num(v); if (n === null) c.warn(`${label} "${v}" is not a number, so it is left as it was.`); else field(r, n); },
@@ -123,7 +138,7 @@ const labelCol = <T, V extends string>(headers: string[], label: string, options
   },
 });
 
-const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule>; exceptions: Spec<PolicyException>; systems: Spec<DataSystem> } = {
+const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: Spec<ReportAsset>; documents: Spec<DocumentRecord>; processing: Spec<ProcessingActivity>; retention: Spec<RetentionRule>; exceptions: Spec<PolicyException>; incidents: Spec<Nis2Incident>; systems: Spec<DataSystem> } = {
   master: {
     label: "Master data", tab: "master", nameHeaders: ["name", "master entity", "entity"],
     existing: (m) => masterEntities(m).map((x) => x.name), make: newMasterEntity, setName: (r, v) => { r.name = v; },
@@ -279,6 +294,19 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
     ],
     template: "Exception,Policy,Requester,Reason,Requested on,Expires on,Residual risk,Approver,Status\nLab results kept in a shared folder during the system upgrade,Data classification and handling standard,Quality Lead,The new system goes live in six weeks,2026-12-01,2027-01-31,medium,Chief Data Officer,requested\n",
   },
+  incidents: {
+    label: "NIS2 incidents", tab: "incidents", nameHeaders: ["incident", "title", "name", "what happened"],
+    existing: (m) => nis2Incidents(m).map((x) => x.title), make: newNis2Incident, setName: (r, v) => { r.title = v; },
+    cols: [
+      whenCol(["detected", "detected on", "date detected", "detected at"], "Detected", (r, v) => { r.detectedOn = v; }),
+      systemsCol(["systems", "affected systems", "system"], "Systems", (r, ids) => { r.systemIds = ids; }),
+      yesNoCol(["significant", "significant incident"], "Significant", (r, v) => { r.significant = v; }),
+      whenCol(["early warning", "early warning sent", "early warning on"], "Early warning", (r, v) => { r.earlyWarningOn = v; }),
+      whenCol(["notification", "notification sent", "notified", "notified on"], "Notification", (r, v) => { r.notifiedOn = v; }),
+      whenCol(["final report", "final report sent", "final report on"], "Final report", (r, v) => { r.finalReportOn = v; }),
+    ],
+    template: "Incident,Detected,Systems,Significant,Early warning,Notification,Final report\nMalware on a plant file server,2026-12-01 06:40,Manufacturing execution (MES),yes,2026-12-01 11:00,2026-12-03 09:15,\n",
+  },
   systems: {
     label: "Systems", tab: "systems", nameHeaders: ["name", "system", "application"],
     existing: (m) => m.systems.map((x) => x.name), make: newSystem, setName: (r, v) => { r.name = v; },
@@ -292,8 +320,15 @@ const SPECS: { master: Spec<MasterEntity>; reference: Spec<CodeList>; reports: S
       yesNoCol(["recovery tested", "backup tested"], "Recovery tested", (r, v) => { r.recoveryTested = v; }),
       labelCol(["nis2"], "NIS2", NIS2_STATUSES, (r, v) => { r.nis2Status = v; }),
       dateCol(["last restore test", "restore tested on"], "Last restore test", (r, v) => { r.lastRestoreTest = v; }),
+      ...NIS2_MEASURES.map((k) => labelCol<DataSystem, Nis2Answer>([k.label.toLowerCase()], k.label, NIS2_ANSWERS, (r, v) => { r[k.field] = v; })),
+      { headers: ["suppliers", "supplier"], label: "Suppliers", set: (r, v, c) => {
+        if (!v.trim()) return;
+        const p = parseSuppliers(v, (d) => isoDate(d));
+        p.warnings.forEach((w) => c.warn(w));
+        if (p.suppliers.length) r.suppliers = p.suppliers;
+      } },
     ],
-    template: "Name,Layer,Kind,Technology,Owner,Classification,Personal data,Recovery tested,NIS2,Last restore test\nQuality lab system,Source,Custom,LIMS,Quality Lead,Internal,no,no,Not assessed,\n",
+    template: `Name,Layer,Kind,Technology,Owner,Classification,Personal data,Recovery tested,NIS2,Last restore test,${NIS2_MEASURES.map((k) => k.label).join(",")},Suppliers\nQuality lab system,Source,Custom,LIMS,Quality Lead,Internal,no,no,Not assessed,,${NIS2_MEASURES.map(() => "").join(",")},Lab software vendor | 2026-03-01\n`,
   },
 };
 
@@ -306,7 +341,7 @@ export const REGISTER_KINDS: { id: RegisterKind; label: string; tab: string }[] 
 ];
 export const REGISTER_TEMPLATES: Record<RegisterKind, string> = {
   master: SPECS.master.template, reference: SPECS.reference.template, reports: SPECS.reports.template, documents: SPECS.documents.template,
-  processing: SPECS.processing.template, retention: SPECS.retention.template, exceptions: SPECS.exceptions.template, systems: SPECS.systems.template, flows: FLOW_TEMPLATE, contracts: CONTRACT_TEMPLATE,
+  processing: SPECS.processing.template, retention: SPECS.retention.template, exceptions: SPECS.exceptions.template, incidents: SPECS.incidents.template, systems: SPECS.systems.template, flows: FLOW_TEMPLATE, contracts: CONTRACT_TEMPLATE,
 };
 
 /** The template to download; for contracts the example row names a real flow of this model that has no contract yet. */
@@ -461,6 +496,7 @@ function recordsOf(m: ModelState, kind: RegisterKind): Rec[] {
     case "processing": return processingActivities(m);
     case "retention": return retentionRules(m);
     case "exceptions": return policyExceptions(m);
+    case "incidents": return nis2Incidents(m);
     case "systems": return m.systems;
     case "flows": case "contracts": return m.flows as unknown as Rec[];
     default: return [];
@@ -572,6 +608,7 @@ export function applyRegister(m: ModelState, p: RegisterPreview, opts: { createR
   else if (p.kind === "processing") m.processingActivities = [...processingActivities(m), ...(items as ProcessingActivity[])];
   else if (p.kind === "systems") m.systems = [...m.systems, ...(items as DataSystem[])];
   else if (p.kind === "exceptions") m.policyExceptions = [...policyExceptions(m), ...(items as PolicyException[])];
+  else if (p.kind === "incidents") m.nis2Incidents = [...nis2Incidents(m), ...(items as Nis2Incident[])];
   else if (p.kind === "flows") m.flows = [...m.flows, ...(items as unknown as DataFlow[])];
   else m.retentionRules = [...retentionRules(m), ...(items as RetentionRule[])];
   return items.length;

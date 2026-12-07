@@ -279,6 +279,7 @@ export function dropFromRegisters(m: ModelState, ref: { systemId?: string; cdeId
   }
   for (const a of m.processingActivities ?? []) if (ref.systemId) a.systemIds = a.systemIds.filter((x) => x !== ref.systemId);
   for (const r of m.retentionRules ?? []) if (ref.systemId) r.systemIds = r.systemIds.filter((x) => x !== ref.systemId);
+  for (const i of m.nis2Incidents ?? []) if (ref.systemId) i.systemIds = i.systemIds.filter((x) => x !== ref.systemId);
   for (const r of m.reports ?? []) {
     if (ref.systemId && r.systemId === ref.systemId) r.systemId = null;
     if (ref.cdeId) r.cdeIds = r.cdeIds.filter((x) => x !== ref.cdeId);

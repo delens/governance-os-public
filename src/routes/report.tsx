@@ -16,6 +16,7 @@ import { useGov, useModel } from "@/store/model";
 import { toast } from "sonner";
 import { buildReport, unattributedLine } from "@/domain/engine/report";
 import { healthReadiness } from "@/domain/engine/health-readiness";
+import { nis2Facts } from "@/domain/engine/nis2";
 import type { Severity } from "@/domain/types";
 import type { ReportData } from "@/domain/engine/report";
 
@@ -202,8 +203,18 @@ function ReportPage() {
           <T head={["Issue", "Severity", "Stage", "Owner", "Due"]} empty="No open issues." rows={r.issues.map((i) => [i.title, <span key="s" className={cn("capitalize", SEV[i.severity])}>{i.severity}</span>, i.stage, i.owner, <span key="d" className="whitespace-nowrap font-mono text-xs">{i.due}</span>])} />
         </Section>
 
-        <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports, traceability, documents, data contracts and policy exceptions: how complete each register is and how many entries still have something to fix (the same counts as the Registers tabs).">
+        <Section n={6} title="Registers" summary={`${r.registers.length} registers, ${r.registers.reduce((a, x) => a + x.openGaps, 0)} open gaps`} note="Master data, code lists, records of processing, retention, certified reports, traceability, documents, data contracts, policy exceptions, NIS2 incidents and NIS2 systems with their suppliers: how complete each register is and how many entries still have something to fix (the same counts as the Registers tabs).">
           <T cap={Infinity} head={["Register", "Entries", "State", "Open gaps"]} empty="No registers yet." rows={r.registers.map((x) => [x.register, <span key="e" className="font-mono">{x.entries}</span>, <span key="h" className="text-muted-foreground">{x.headline}</span>, <span key="g" className={cn("font-mono", x.openGaps ? "text-destructive" : "text-success")}>{x.openGaps}</span>])} />
+          {r.nis2.light !== "none" && (
+            <div className="mt-3 rounded-md border p-3 text-sm" data-testid="report-nis2" data-light={r.nis2.light}>
+              <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full print:[print-color-adjust:exact]", r.nis2.light === "red" ? "bg-destructive" : r.nis2.light === "amber" ? "bg-warning" : "bg-success")} />
+                NIS2 resilience: {r.nis2.light === "red" ? "act now" : r.nis2.light === "amber" ? "gap to close" : "no gap found"}
+              </h3>
+              <p>{r.nis2.what}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{nis2Facts(r.nis2)}</p>
+            </div>
+          )}
           {r.recallDrills.length > 0 && (
             <div className="mt-3" data-testid="report-drills">
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recall drills (last {r.recallDrills.length})</h3>

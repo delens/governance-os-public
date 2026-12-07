@@ -35,6 +35,8 @@ import { NewCdeDialog } from "@/components/gov/Creators";
 import { flowsForCde, glossaryStats, lineagePath, nextTermStatus, termBlockers, termOverdue } from "@/domain/engine/knowledge";
 import { CLASSIFICATIONS, DOMAINS, SYSTEM_LAYERS, TERM_STATUSES, type Classification, type DataFlow, type DataSystem, type Domain, type SystemLayer, type SystemKind, type Nis2Status, type GlossaryTerm, type TermStatus, SYSTEM_KINDS, NIS2_STATUSES } from "@/domain/types";
 import { nis2Concerns } from "@/domain/engine/registers";
+import { measureGaps } from "@/domain/engine/nis2";
+import { Nis2Measures } from "@/components/gov/Nis2Measures";
 import { newId } from "@/domain/engine/ids";
 
 export const Route = createFileRoute("/catalog")({
@@ -308,6 +310,8 @@ function systemFlags(s: DataSystem): string[] {
   if (!s.custodianRoleId) f.push("No custodian");
   if (!s.recoveryTested) f.push("Recovery not tested");
   else if (nis2Concerns(s).includes("restore test older than 12 months")) f.push("Restore test older than 12 months");
+  const open = measureGaps(s).length;
+  if (open) f.push(`${open} NIS2 measure${open === 1 ? "" : "s"} to confirm`);
   return f;
 }
 
@@ -344,6 +348,7 @@ function Systems() {
                   <label className="flex items-center gap-2 pt-5"><Switch checked={Boolean(s.personalData)} onCheckedChange={(v) => upd(s.id, (t) => { t.personalData = v; })} aria-label={`Personal data in ${s.name}`} />Holds personal data</label>
                   <label className="flex items-center gap-2 pt-5"><Switch checked={s.recoveryTested} onCheckedChange={(v) => edit((x) => { x.systems.find((y) => y.id === s.id)!.recoveryTested = v; })} aria-label={`Recovery tested for ${s.name}`} />Recovery tested</label>
                   <div className="space-y-1"><Label className="text-xs">Last restore test</Label><CommitInput type="date" value={s.lastRestoreTest ?? ""} label={`Last restore test of ${s.name}`} onCommit={(v) => upd(s.id, (t) => { if (v) t.lastRestoreTest = v; else delete t.lastRestoreTest; })} /></div>
+                  <Nis2Measures s={s} onAnswer={(field, v) => upd(s.id, (t) => { t[field] = v; })} onSuppliers={(list) => upd(s.id, (t) => { if (list.length) t.suppliers = list; else delete t.suppliers; })} />
                 </div>
   );
   const remove = (s: DataSystem) => { const refs = systemReferences(m, s.id); if (refs.length) setBlocked({ name: s.name, refs }); else edit((x) => removeSystemFrom(x, s.id)); };
@@ -415,14 +420,15 @@ function Systems() {
           {isOpen && (
             <TableRow id={`sys-${s.id}`} className="bg-muted/30 hover:bg-muted/30">
               <TableCell colSpan={10}>
-                {details(s)}
+                {/* The table scrolls sideways inside the card; the panel stays at the left edge and as wide as the card, so nothing is cut off. */}
+                <div className="sticky left-0 w-[min(60rem,calc(100vw-4rem))] lg:w-[min(60rem,calc(100vw-23rem))]" data-testid="system-details-panel">{details(s)}</div>
               </TableCell>
             </TableRow>
           )}
           </Fragment>);
         })}</TableBody></Table>)}
         <ShowMore paged={paged} noun="systems" />
-        <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 applies to organisations, not single systems: mark the systems that support the services that bring you into scope. This is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
+        <div className="mt-2 px-1"><FieldHelp>Type is the class of system; product / technology is the short name (for example SAP S/4HANA). Tick personal data when the system holds information about people (GDPR). NIS2 applies to organisations, not single systems: mark the systems that support the services that bring you into scope, then open Details to answer the short security checklist and list the system's suppliers. This is your assessment, not a legal determination. See Learn more.</FieldHelp></div>
       </CardContent>
       <Dialog open={blocked !== null} onOpenChange={(o) => { if (!o) setBlocked(null); }}>
         <DialogContent>

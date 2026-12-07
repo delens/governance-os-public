@@ -13,6 +13,7 @@ import { healthReadiness } from "@/domain/engine/health-readiness";
 import { compareModels, type ModelDiff } from "@/domain/engine/compare";
 import { parseModelFile } from "@/domain/engine/model-file";
 import { teamView } from "@/domain/engine/team-view";
+import { nis2Facts, nis2Overview } from "@/domain/engine/nis2";
 import { packCostLine, packDecisions, regulatoryRisk, uncoveredSummary, type Light } from "@/domain/engine/pack";
 import { currencyNote, formatMoney } from "@/domain/engine/cost";
 import type { Severity } from "@/domain/types";
@@ -61,6 +62,7 @@ function PackPage() {
   const costLine = packCostLine(m, r, money);
   const sp = r.sincePeriod;
   const risk = useMemo(() => regulatoryRisk(m), [m]);
+  const nis2Line = useMemo(() => nis2Facts(nis2Overview(m)), [m]);
   const uncovered = useMemo(() => uncoveredSummary(m, tv), [m, tv]);
   const file = useRef<HTMLInputElement>(null);
   const [diff, setDiff] = useState<ModelDiff | null>(null);
@@ -172,6 +174,7 @@ function PackPage() {
                 </li>
               ))}
             </ul>
+            {nis2Line && <p className="mt-2 text-xs text-muted-foreground" data-testid="pack-nis2">NIS2 in numbers: {nis2Line}</p>}
           </Section>
 
         {sp && !diff && (

@@ -6,6 +6,7 @@ import {
   codeListOverdue, codeLists, contractGaps, criticalFlows, disposalOverdue, failingCdesOf, masterEntities, policyExceptions, processingActivities, recertificationOverdue, reportAssets, retentionRules,
 } from "./registers";
 import { exceptionGaps, registerSummary } from "./register-gaps";
+import { incidentGaps, measureGapText, nis2Incidents, nis2InScope, nis2SystemGaps } from "./nis2";
 
 const table = (head: string[], rows: (string | number)[][]) =>
   rows.length ? [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map((c) => String(c).replace(/\|/g, "/")).join(" | ")} |`)].join("\n") : "_None recorded yet._";
@@ -36,6 +37,11 @@ export function registersMd(m: ModelState, now = Date.now()): string {
     table(["Flow", "Contract", "Producer", "Consumer", "Fresh within", "Gaps"], criticalFlows(m).map((f) => [`${sys(f.from)} → ${sys(f.to)}`, f.contract?.status ?? "none", roleLabel(m, f.contract?.producerRoleId ?? null), roleLabel(m, f.contract?.consumerRoleId ?? null), f.contract?.freshnessHours != null ? `${f.contract.freshnessHours} h` : "—", contractGaps(f.contract).join(", ") || "—"])),
     "### Policy exceptions",
     table(["Exception", "Policy", "Requested by", "Approved by", "Status", "Ends", "Still to do"], policyExceptions(m).map((e) => [e.title, e.policy || "not set", roleLabel(m, e.requesterRoleId), roleLabel(m, e.approverRoleId), e.status, e.expiresOn ? e.expiresOn.slice(0, 10) : "no end date", exceptionGaps(e, now).join(", ") || "nothing"])),
+    "### NIS2 incidents",
+    "A significant incident is reported three times, counted from detection: early warning within 24 hours, notification within 72 hours, final report within one month.",
+    table(["Incident", "Detected", "Systems", "Significant", "Early warning", "Notification", "Final report", "Still to do"], nis2Incidents(m).map((i) => [i.title, i.detectedOn.replace("T", " ") || "not set", i.systemIds.map(sys).join(", ") || "not set", i.significant ? "yes" : "no", i.significant ? (i.earlyWarningOn.replace("T", " ") || "not sent") : "not needed", i.significant ? (i.notifiedOn.replace("T", " ") || "not sent") : "not needed", i.significant ? (i.finalReportOn.replace("T", " ") || "not sent") : "not needed", incidentGaps(i, now).join(", ") || "nothing"])),
+    "### NIS2 systems in scope and their suppliers",
+    table(["System", "Owner", "Last restore test", "Article 21 measures to confirm", "Suppliers (security reviewed)", "Still to do"], nis2InScope(m).map((s) => [s.name, roleLabel(m, s.custodianRoleId), s.recoveryTested ? (s.lastRestoreTest ? s.lastRestoreTest.slice(0, 10) : "tested, no date") : "not tested", measureGapText(s) || "none", (s.suppliers ?? []).map((x) => `${x.name}${x.securityReviewedOn ? ` (${x.securityReviewedOn.slice(0, 10)})` : " (not reviewed)"}`).join(", ") || "none listed", nis2SystemGaps(s, now).join(", ") || "nothing"])),
     "### Lineage of critical data, from the documented flows",
     "Coverage: 60 points when the hops carrying a CDE reach from a source system to a report (30 when the chain is broken), plus up to 40 points for the share of those hops with a reconciliation control. A CDE no documented flow carries keeps its estimate.",
     table(["CDE", "Coverage", "How it is worked out"], lineageRows),

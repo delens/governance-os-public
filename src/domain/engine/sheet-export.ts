@@ -9,7 +9,8 @@ import { kpiCurrent } from "./metrics";
 import type { Sheet } from "@/lib/xlsx-writer";
 import { codeLists, formatAttributes, masterEntities, policyExceptions, processingActivities, reportAssets, retentionRules } from "./registers";
 import { documents } from "./documents";
-import { LAWFUL_BASES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS } from "../types";
+import { LAWFUL_BASES, NIS2_ANSWERS, NIS2_MEASURES, NIS2_STATUSES, PROCESSING_ROLES, SYSTEM_KINDS } from "../types";
+import { formatSuppliers, measureAnswer, nis2Incidents } from "./nis2";
 import type { DataFlow, ModelState } from "../types";
 
 export const CSV_BOM = "\uFEFF";
@@ -52,10 +53,12 @@ export function exportCdesCsv(m: ModelState): string {
 
 export function exportSystemsCsv(m: ModelState): string {
   return toCsv(
-    ["Name", "Layer", "Kind", "Technology", "Owner", "Classification", "Personal data", "Recovery tested", "NIS2", "Last restore test"],
+    ["Name", "Layer", "Kind", "Technology", "Owner", "Classification", "Personal data", "Recovery tested", "NIS2", "Last restore test", ...NIS2_MEASURES.map((k) => k.label), "Suppliers"],
     m.systems.map((x) => [
       x.name, x.layer, SYSTEM_KINDS.find((k) => k.id === x.kind)?.label ?? "", x.tech, role(m, x.custodianRoleId), x.classification,
       yn(!!x.personalData), yn(x.recoveryTested), NIS2_STATUSES.find((k) => k.id === (x.nis2Status ?? "not-assessed"))?.label ?? "", x.lastRestoreTest ?? "",
+      ...NIS2_MEASURES.map((k) => (x.nis2Status === "may-be-in-scope" ? NIS2_ANSWERS.find((a) => a.id === measureAnswer(x, k.field))!.label : "")),
+      formatSuppliers(x.suppliers ?? []),
     ]),
   );
 }
@@ -120,6 +123,15 @@ export function exportExceptionsCsv(m: ModelState): string {
   );
 }
 
+/** Same headers as the NIS2 incidents import template; dates read "2026-12-01 06:40". */
+export function exportIncidentsCsv(m: ModelState): string {
+  const when = (v: string) => v.replace("T", " ");
+  return toCsv(
+    ["Incident", "Detected", "Systems", "Significant", "Early warning", "Notification", "Final report"],
+    nis2Incidents(m).map((i) => [i.title, when(i.detectedOn), names(m.systems, i.systemIds), yn(i.significant), when(i.earlyWarningOn), when(i.notifiedOn), when(i.finalReportOn)]),
+  );
+}
+
 export function exportReportsCsv(m: ModelState): string {
   return toCsv(
     ["Name", "System", "Owner", "Audience", "Data elements", "Status", "Certified on", "Recertify due"],
@@ -167,6 +179,7 @@ export const REGISTER_CSV = {
   processing: { kind: "processing-records", build: exportProcessingCsv },
   retention: { kind: "retention", build: exportRetentionCsv },
   exceptions: { kind: "policy-exceptions", build: exportExceptionsCsv },
+  incidents: { kind: "nis2-incidents", build: exportIncidentsCsv },
   reports: { kind: "reports", build: exportReportsCsv },
   documents: { kind: "documents", build: exportDocumentsCsv },
   contracts: { kind: "data-flows", build: exportContractsCsv },
@@ -185,7 +198,7 @@ export function allRegistersSheets(m: ModelState): Sheet[] {
   const parts: [string, string][] = [
     ["Measures", exportKpisCsv(m, (k) => kpiCurrent(m, k))], ["Glossary", exportTermsCsv(m)], ["Data elements", exportCdesCsv(m)], ["Systems", exportSystemsCsv(m)], ["Lineage hops", exportFlowsCsv(m)],
     ["Data contracts", exportContractsCsv(m)], ["Master data", exportMasterCsv(m)], ["Code lists", exportCodeListsCsv(m)], ["Processing records", exportProcessingCsv(m)],
-    ["Retention", exportRetentionCsv(m)], ["Policy exceptions", exportExceptionsCsv(m)], ["Certified reports", exportReportsCsv(m)], ["Documents", exportDocumentsCsv(m)],
+    ["Retention", exportRetentionCsv(m)], ["Policy exceptions", exportExceptionsCsv(m)], ["NIS2 incidents", exportIncidentsCsv(m)], ["Certified reports", exportReportsCsv(m)], ["Documents", exportDocumentsCsv(m)],
   ];
   const sheets = parts.map(([name, csv]) => ({ name, rows: csvRows(csv) }));
   const contents: Sheet = { name: "Contents", rows: [["Sheet", "Rows"], ...sheets.map((s) => [s.name, Math.max(0, s.rows.length - 1)] as (string | number)[]), [], [`${m.orgName || "Governance OS"} · exported ${new Date().toISOString().slice(0, 10)}`, ""]] };

@@ -141,7 +141,7 @@ export function WeaknessRow({ w, showFix = true, owner, compact = false }: { w: 
 }
 
 /** Text/number input that commits on blur or Enter, so typing doesn't create a model version per keystroke. */
-export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max, step, label }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number" | "date"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined; step?: number | string | undefined; label?: string | undefined }) {
+export function CommitInput({ value, onCommit, type = "text", className, placeholder, min, max, step, label }: { value: string | number; onCommit: (v: string) => void; type?: "text" | "number" | "date" | "datetime-local"; className?: string | undefined; placeholder?: string | undefined; min?: number | undefined; max?: number | undefined; step?: number | string | undefined; label?: string | undefined }) {
   return (
     <Input key={String(value)} type={type} defaultValue={value} placeholder={placeholder} min={min} max={max} step={step} aria-label={label} className={cn("h-8 text-xs", className)}
       onBlur={(e) => { if (e.target.value !== String(value)) onCommit(e.target.value); }}
