@@ -120,6 +120,16 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### 7 December, CET: polish pass, seven presentation-only rounds (1,014 tests, unchanged)
+Look and feel only: no number, text or rule changed. Halvard health stays 39 / 49 / 7, every page text is identical to before (checked on 44 routes), and the printed committee pack is pixel-identical (5 pages).
+- **One keyboard focus ring.** Links, buttons, tabs, selects, inputs, text areas, checkboxes, radios, switches and close buttons show the same 2 px ring with a 2 px gap, on keyboard focus only; a mouse click shows nothing.
+- **Registers tab bar.** Each of the three groups is its own row, with a fixed-width group label on the left, a clearer active tab and red count chips centred on their tab. The phone already used a picker, so nothing changed there.
+- **Record cards** (master data, code lists, contracts, exceptions and other read-first cards): one muted label style, one medium-weight value style, more room between rows, the Edit button and the menu grouped at the top right.
+- **Committee pack, on screen only.** A white sheet with a soft shadow on a light grey surround, up to about 60 rem wide, and larger section headings. Print is untouched.
+- **Missions.** The cost-by-owner rows and the mission cards share one padding, one title size and one progress bar height, with more space under the summary figures.
+- **Page headers and empty states.** One spacing from title to intro to first card; action buttons no longer squeeze the title (the Print button on the pack no longer wraps); the empty-state icon sits in a soft circle.
+- **Phone table cards.** More padding, 12 px muted labels (were 10 px capitals) and a thin divider between label and value rows.
+
 ### 7 December, CET: review D, six rounds (1,014 tests)
 - **NIS2 light is stricter.** An in-scope system is red if it has no owner, no tested recovery, or a restore test older than 12 months (new optional "Last restore test" date on a system, also in the spreadsheet import and export). Not assessed stays amber. RTO/RPO and escalation contact are not fields in the model, so they are not checked. Halvard now shows red (the production execution system was last tested 14 months ago, 6 systems not assessed); Nordvik stays green through its own dated tests. Halvard health stays 39 / 49 / 7.
 - **Policy exceptions sit beside the health score, not in it.** "Policy exceptions: N active, M expired" (expired in red) on the overview, committee pack page 1 and the report. Halvard: 1 active, 1 expired. Nothing in the code ever let an expired exception hide the gap underneath, so there was nothing to remove.
