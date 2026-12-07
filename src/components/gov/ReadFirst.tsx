@@ -17,8 +17,8 @@ export function Field({ label, children, className }: { label: string; children:
 export function ReadField({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <div className="contents min-w-0 sm:block">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn("break-words font-medium", warn && "font-medium text-warning-foreground")}>{children}</dd>
+      <dt className="text-xs font-normal leading-4 text-muted-foreground">{label}</dt>
+      <dd className={cn("break-words text-xs font-medium leading-5", warn && "text-warning-foreground")}>{children}</dd>
     </div>
   );
 }
@@ -30,26 +30,26 @@ export function ReadFirstCard({ title, badge, lead, menu, facts, gaps, descripti
   return (
     <Card data-testid={testId} className="transition-[border-color,box-shadow] hover:border-primary/20">
       <CardContent className={cn("grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start", dense ? "gap-2 px-4 py-2 sm:items-center" : "gap-2 p-3 sm:gap-3 sm:p-5 sm:pt-0")}>
-        <div className={cn("min-w-0", dense ? "space-y-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-5 lg:space-y-0" : "space-y-1.5")}>
+        <div className={cn("min-w-0", !dense && "sm:pt-4", dense ? "space-y-1 lg:flex lg:flex-wrap lg:items-center lg:gap-x-5 lg:space-y-0" : "space-y-1.5")}>
           <div className={cn("flex flex-wrap items-center gap-2", dense && "lg:min-w-[18rem] lg:max-w-[26rem]")}>{lead}<CardTitle className={dense ? "text-sm" : "text-base"}>{title}</CardTitle>{badge}</div>
           {sub}
           {dense ? (
             <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
               {facts.map(([label, value, warn]) => (
                 <div key={label} className="flex min-w-0 items-baseline gap-1">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className={cn("min-w-0 break-words", warn && "font-medium text-warning-foreground")}>{value}</dd>
+                  <dt className="font-normal text-muted-foreground">{label}</dt>
+                  <dd className={cn("min-w-0 break-words font-medium", warn && "text-warning-foreground")}>{value}</dd>
                 </div>
               ))}
             </dl>
           ) : (
-            <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2 sm:gap-x-4 sm:gap-y-1 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]" data-testid="record-facts">
+            <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs sm:grid-cols-2 sm:gap-x-4 sm:gap-y-2.5 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]" data-testid="record-facts">
               {facts.map(([label, value, warn]) => <ReadField key={label} label={label} warn={!!warn}>{value}</ReadField>)}
             </dl>
           )}
           {missing.length > 0 && <p className={cn("text-xs text-warning-foreground", dense && "lg:basis-full")} data-testid="record-gaps">To complete: {missing.join(", ")}.</p>}
         </div>
-        <div className="flex items-center gap-1 border-t pt-2 sm:justify-end sm:border-0 sm:pt-0">
+        <div className="flex shrink-0 items-center gap-1 border-t pt-2 sm:justify-end sm:self-start sm:border-0 sm:pt-4">
           <Button size="sm" variant="outline" aria-label={`Edit ${title}`} onClick={() => setOpen(true)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
           {menu}
         </div>

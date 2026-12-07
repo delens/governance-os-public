@@ -194,6 +194,15 @@
   }
 
   h1, h2, h3, h4, h5, h6, button, a { letter-spacing: 0; }
+
+  /* One keyboard focus ring everywhere: 2 px, ring colour token, 2 px offset. Components that draw their own ring (shadcn controls) use the same numbers.
+     :focus-visible only, so a mouse click never shows it. */
+  a:focus-visible, summary:focus-visible, [role="button"]:focus-visible, [role="link"]:focus-visible, [role="tab"]:focus-visible,
+  [role="checkbox"]:focus-visible, [role="switch"]:focus-visible, [role="radio"]:focus-visible, [role="combobox"]:focus-visible,
+  [tabindex="0"]:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
   ::selection { background: var(--accent); color: var(--accent-foreground); }
 }
 
@@ -258,11 +267,13 @@
   .stack-table { display: block; width: 100%; }
   .stack-table tbody { display: block; }
   .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .stack-table tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; margin-bottom: 0.625rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+  .stack-table tr { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 0.75rem; margin-bottom: 0.75rem; padding: 0.875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
   .stack-table td { display: block; min-width: 0; width: auto !important; padding: 0; border: 0; white-space: normal; }
   .stack-table td[data-label] { grid-column: span 1; }
-  .stack-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted-foreground); }
-  .stack-table td[data-sc="title"] { grid-column: 1 / -1; padding-right: 2.5rem; }
+  .stack-table td[data-label] { padding-top: 0.5rem; padding-bottom: 0.5rem; border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+  .stack-table td[data-label]:first-child { border-top: 0; }
+  .stack-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.75rem; line-height: 1rem; font-weight: 500; letter-spacing: 0; color: var(--muted-foreground); }
+  .stack-table td[data-sc="title"] { grid-column: 1 / -1; padding-right: 2.5rem; padding-bottom: 0.5rem; }
   .stack-table td[data-wide] { grid-column: 1 / -1; }
   .stack-table td[data-title] { grid-column: 1 / -1; padding-right: 2.5rem; }
   .stack-table td[data-sc="action"] { position: absolute; top: 0.375rem; right: 0.375rem; }

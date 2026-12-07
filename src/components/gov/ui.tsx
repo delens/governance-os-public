@@ -22,12 +22,12 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
   const shownDesc = PAGE_GUIDE[path] ? undefined : desc;
   return (
     <>
-      <div className="mb-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:flex sm:items-end sm:justify-between">
+      <div className="mb-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 has-[+section]:mb-3 sm:flex sm:items-end sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <h1 className="break-words text-[1.625rem] font-semibold leading-tight tracking-[-0.02em] sm:text-[1.875rem]">{title}</h1>
           {shownDesc && <p className="mt-2 max-w-3xl text-[0.9375rem] leading-relaxed text-muted-foreground">{shownDesc}</p>}
         </div>
-        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
+        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:max-w-[55%] sm:shrink-0 sm:justify-end [&>*]:max-w-full [&>*]:whitespace-normal print:hidden">{actions}</div>}
       </div>
       <PageIntro />
     </>

@@ -823,7 +823,7 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
   const gaps = registerGapCounts(m) as Partial<Record<RegisterTab, number>>;
   const label = (t: { name: string; n?: number; of?: number }) => (t.n === undefined ? t.name : t.of !== undefined && t.of !== t.n ? `${t.name} (${t.n}/${t.of})` : `${t.name} (${t.n})`);
   const phoneLabel = (t: { id: RegisterTab; name: string; n?: number; of?: number }) => `${label(t)}${gaps[t.id] ? ` · ${gaps[t.id]} to complete` : ""}`;
-  const gapBadge = (t: { id: RegisterTab }) => (gaps[t.id] ? <span data-testid="register-gap-count" title={`${gaps[t.id]} to complete`} aria-label={`${gaps[t.id]} to complete`} className="ml-1 rounded-full bg-destructive/10 px-1.5 font-mono text-xs font-semibold leading-4 text-destructive">{gaps[t.id]}</span> : null);
+  const gapBadge = (t: { id: RegisterTab }) => (gaps[t.id] ? <span data-testid="register-gap-count" title={`${gaps[t.id]} to complete`} aria-label={`${gaps[t.id]} to complete`} className="inline-flex h-5 items-center rounded-full bg-destructive/10 px-1.5 font-mono text-xs font-semibold leading-none text-destructive">{gaps[t.id]}</span> : null);
   const total = Object.values(gaps).reduce((a, b) => a + (b ?? 0), 0);
   const registersWithGaps = Object.values(gaps).filter((x) => x).length;
   return (
@@ -841,11 +841,13 @@ function RegisterNav({ m, current, onPick }: { m: ModelState; current: string; o
           </SelectContent>
         </Select>
       </div>
-      <TabsList className="hidden h-auto flex-wrap items-stretch justify-start gap-y-1 sm:flex" data-testid="register-groups">
-        {groups.map((g, i) => (
-          <div key={g.label} role="presentation" className={cn("flex items-center gap-0.5", i > 0 && "border-l border-border pl-2 ml-1")}>
-            <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
-            {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{label(t)}{gapBadge(t)}</TabsTrigger>)}
+      <TabsList className="hidden h-auto flex-wrap sm:flex sm:w-full sm:flex-col sm:items-stretch sm:gap-0 sm:border-b-0" data-testid="register-groups">
+        {groups.map((g) => (
+          <div key={g.label} role="presentation" className="flex items-center gap-2 border-b py-0.5">
+            <span className="w-44 shrink-0 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground" aria-hidden>{g.label}</span>
+            <div role="presentation" className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+              {g.tabs.map((t) => <TabsTrigger key={t.id} value={t.id} className="gap-1 data-[state=active]:border-b-[3px] data-[state=active]:bg-primary/10">{label(t)}{gapBadge(t)}</TabsTrigger>)}
+            </div>
           </div>
         ))}
       </TabsList>

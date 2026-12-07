@@ -69,10 +69,10 @@ export function PageIntro() {
   if (!guide) return null;
   const hasMore = Boolean(guide.todo || guide.get);
   return (
-    <section aria-label="About this page" className="mb-5 print:hidden">
+    <section aria-label="About this page" className="mb-6 print:hidden">
       <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground"><RichText text={own && guide.ownPurpose ? guide.ownPurpose : guide.purpose} /></p>
       {hasMore && (
-        <Button variant="link" size="sm" className="mt-1 h-auto min-h-9 gap-1 px-0 text-xs sm:min-h-0" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Button variant="link" size="sm" className="mt-1.5 h-auto min-h-9 gap-1 px-0 text-xs sm:min-h-0" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "Show less" : "Learn more"}
           {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </Button>
@@ -119,7 +119,7 @@ export function EmptyState({ title, body, action, hint, icon }: { title: string;
   const Icon = icon ?? emptyIcon(title);
   return (
     <div className="rounded-xl border border-dashed bg-muted/25 px-5 py-9 text-center shadow-xs sm:px-8 sm:py-11" data-testid="empty-state">
-      <div aria-hidden="true" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-primary/15 bg-primary/[0.07] text-primary shadow-xs">
+      <div aria-hidden="true" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-primary/10 bg-primary/10 text-primary">
         <Icon className="h-6 w-6" strokeWidth={1.75} />
       </div>
       <h3 className="text-base font-semibold">{title}</h3>

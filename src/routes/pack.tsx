@@ -39,7 +39,7 @@ const LIGHT: Record<Light, { dot: string; label: string }> = {
 function Section({ n, title, children, note, breakBefore }: { n: number; title: string; children: ReactNode; note?: string; breakBefore?: boolean }) {
   return (
     <section className={cn("report-section mt-8 print:mt-0", breakBefore && "print:break-before-page")} data-testid={`pack-section-${n}`}>
-      <h2 className="border-b border-primary/30 pb-2 text-lg font-semibold print:text-base">{n}. {title}</h2>
+      <h2 className="border-b border-primary/30 pb-2 text-xl font-semibold tracking-tight print:text-base print:tracking-normal">{n}. {title}</h2>
       {note && <p className="mt-2 text-sm leading-relaxed text-muted-foreground print:text-xs">{note}</p>}
       <div className="mt-3">{children}</div>
     </section>
@@ -81,7 +81,7 @@ function PackPage() {
   const n = (x: number) => (x === 0 ? <span className="text-muted-foreground/40">·</span> : x);
   let section = 0;
   return (
-    <div className="mx-auto min-w-0 max-w-4xl">
+    <div className="mx-auto min-w-0 max-w-[60rem]">
       <div className="print:hidden">
         <PageHeader title="Committee pack" desc="A short pack for the committee, built from the model as it is now: health and cost, the decisions to take, the next 90 days, what changed since the last closed period, the top findings and who answers for what. Print it or save it as PDF."
           actions={<Button onClick={() => window.print()} data-testid="pack-print"><Printer className="h-4 w-4" />Print or save as PDF</Button>} />
@@ -92,7 +92,8 @@ function PackPage() {
           {error && <span className="text-xs text-destructive" role="alert">{error}</span>}
         </div>
       </div>
-      <article className="report min-w-0 rounded-lg border bg-card p-4 text-card-foreground [overflow-wrap:anywhere] sm:p-10 print:border-0 print:p-0" data-testid="pack">
+      <div className="rounded-xl bg-muted/60 p-2 sm:p-6 print:rounded-none print:bg-transparent print:p-0">
+      <article className="report min-w-0 rounded-md border bg-card p-4 text-card-foreground shadow-md [overflow-wrap:anywhere] sm:p-10 print:rounded-none print:border-0 print:p-0 print:shadow-none" data-testid="pack">
         <style>{`
           [data-testid="pack"] .pack-matrix { font-size: 12px; }
           [data-testid="pack"] .pack-vh { max-height: none; }
@@ -241,7 +242,7 @@ function PackPage() {
         </Section>
 
         <section className="report-section mt-8 print:mt-0" data-testid="pack-appendix">
-          <h2 className="border-b border-primary/30 pb-2 text-lg font-semibold print:text-base">Appendix: who answers for what</h2>
+          <h2 className="border-b border-primary/30 pb-2 text-xl font-semibold tracking-tight print:text-base print:tracking-normal">Appendix: who answers for what</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground print:text-xs">Every role against the kind of thing it owns, stewards or looks after. The last line is what nobody answers for yet.</p>
           <div className="mt-3">
           {tv.rows.length === 0 && tv.unowned.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is owned yet.</p> : (
@@ -290,6 +291,7 @@ function PackPage() {
           </div>
         </section>
       </article>
+      </div>
       <p className="mt-4 text-xs text-muted-foreground print:hidden">Looking for the longer document? <Link to="/report" className="underline">Steering committee report</Link>.</p>
     </div>
   );

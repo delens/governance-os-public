@@ -98,7 +98,7 @@ function MissionsPage() {
   const approved = arts.filter((a) => effectiveArtefact(m, a.id) === "Approved").length;
   const noEvidence = arts.filter((a) => artefactApprovedWithoutEvidence(m, a.id)).length;
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader title="Missions" desc="Six jobs the operating model has to get done. Coverage combines assessed practice (50%) with approved outputs (30%) and practice progress (20%). An item counts as done only when its evidence is linked and a second person has approved it. Open a mission to see what each item means and to work the checklist."
         actions={<><Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" />Print</Button><Button asChild variant="outline"><Link to="/roadmap">Roadmap & policies</Link></Button></>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -111,7 +111,7 @@ function MissionsPage() {
       <OwnerCost />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {scores.map((s) => (
-          <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="group print-keep-button break-inside-avoid rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Open ${s.mission.name}`}>
+          <button key={s.mission.id} type="button" onClick={() => setOpen(s.mission.id)} className="group print-keep-button break-inside-avoid rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label={`Open ${s.mission.name}`}>
             <Card className="h-full transition-[border-color,box-shadow,background-color] hover:border-primary/40 hover:bg-primary/[0.025] hover:shadow-raised group-active:shadow-card">
               <CardContent className="flex h-full flex-col gap-3 p-4">
                 <div className="flex items-start justify-between gap-2">
@@ -347,13 +347,13 @@ function OwnerCost() {
           return (
             <li key={key(o.ownerRoleId)}>
               <button type="button" aria-expanded={on} aria-controls="owner-focus" onClick={() => setPicked(on ? undefined : o.ownerRoleId)}
-                className={cn("w-full rounded-lg border bg-card p-3 text-left text-xs shadow-xs transition-[border-color,background-color,box-shadow] hover:border-primary/30 hover:bg-muted/40 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", on && "border-primary bg-primary/5")}>
+                className={cn("w-full rounded-lg border bg-card p-4 text-left text-xs shadow-xs transition-[border-color,background-color,box-shadow] hover:border-primary/30 hover:bg-muted/40 hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", on && "border-primary bg-primary/5")}>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className={cn("min-w-0 truncate font-medium", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
+                  <span className={cn("min-w-0 truncate text-sm font-semibold", !o.ownerRoleId && "text-destructive")}>{o.owner}</span>
                   <span className="shrink-0 font-mono text-sm font-semibold">{money(o.cost)}</span>
                 </div>
-                <div className="mt-1.5 h-1.5 rounded bg-muted"><div className={cn("h-1.5 rounded", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
-                <div className="mt-1 text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""} · <span className="text-foreground underline-offset-2 hover:underline">{on ? "Hide" : "Show"} details</span></div>
+                <div className="mt-3 h-2 rounded-full bg-muted"><div className={cn("h-2 rounded-full", o.ownerRoleId ? "bg-[var(--chart-4)]" : "bg-destructive")} style={{ width: `${Math.max(4, (o.cost / max) * 100)}%` }} /></div>
+                <div className="mt-3 text-xs text-muted-foreground">{o.count} item{o.count === 1 ? "" : "s"} a month{!o.ownerRoleId ? " · name an owner so someone answers for it" : ""} · <span className="text-foreground underline-offset-2 hover:underline">{on ? "Hide" : "Show"} details</span></div>
               </button>
             </li>
           );
