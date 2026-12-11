@@ -62,10 +62,11 @@ export function StatFigure({ label, value, sub, tone, className }: { label: Reac
   );
 }
 
-export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
+export function Stat({ label, value, sub, tone, media }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone; media?: ReactNode }) {
+  const figure = <StatFigure label={label} value={value} sub={sub} tone={tone} />;
   return (
     <Card><CardContent className="p-3 sm:p-5 sm:pt-0">
-      <StatFigure label={label} value={value} sub={sub} tone={tone} />
+      {media ? <div className="flex min-w-0 items-center gap-3"><div className="shrink-0">{media}</div><div className="min-w-0 flex-1">{figure}</div></div> : figure}
     </CardContent></Card>
   );
 }

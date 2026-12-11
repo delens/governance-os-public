@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ExceptionsPair } from "@/components/gov/ExceptionsPair";
+import { Nis2Strip } from "@/components/gov/Nis2Strip";
 import { healthTone, issuesTone, ownedTone } from "@/lib/tone";
 import { answeredMissionIds, maturityFigure } from "@/domain/engine/maturity";
 import { atDemoSize } from "@/domain/engine/demo-size";
@@ -114,13 +115,15 @@ function Overview() {
       <>
       <h2 className="pt-2 text-base font-semibold text-foreground">How you are doing</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3" data-testid="overview-stats">
-        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}/100` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}{ready.scored && <ExceptionsPair m={m} className="mt-1" />}</>} tone={ready.scored ? healthTone(health) : undefined} /></div>
+        <div className="col-span-2 sm:col-span-1 [&>*]:h-full" data-testid="overview-health"><Stat label={<Term id="health-score">Model health</Term>} value={ready.scored ? `${health}/100` : "—"} sub={<>{!ready.scored ? `Not scored yet · add ${ready.missing.join(" and ")}` : own ? `${ws.length} open` : atDemoSize(m, ws.length) ? `${ws.length} open, ${crit} critical · typical for a mid-sized manufacturer a year or two into governance` : `${ws.length} open, ${crit} critical`}{trend}{ready.scored && <ExceptionsPair m={m} className="mt-1" />}</>} tone={ready.scored ? healthTone(health) : undefined} media={<HealthRing scored={ready.scored} value={health} />} /></div>
         <Stat label={<><Term id="cde">Critical data</Term> with an owner</>} value={`${owned}%`} sub={`${m.cdes.length} critical data elements`} tone={ownedTone(owned)} />
         <Stat label={<>Open <Term id="dq-issue">data issues</Term></>} value={openDq.length} sub={`${critDq} critical`} tone={issuesTone(openDq.length, critDq)} />
         <Stat label={<Term id="mission">Mission coverage</Term>} value={anyAnswered ? `${avgCoverage}%` : "—"} sub={!anyAnswered ? "Not assessed yet" : weakMissions ? `${weakMissions} of ${coverage.length} missions weak` : "No weak mission"} tone={!anyAnswered ? undefined : avgCoverage >= 70 ? "good" : avgCoverage >= 50 ? "warn" : "bad"} />
         <Stat label="Roles with a person" value={`${named} / ${m.roles.length}`} sub={vacantRoles ? `${vacantRoles} vacant${vacantNoBackup === vacantRoles ? ", with no backup cover" : vacantNoBackup ? `, ${vacantNoBackup} with no backup cover` : ", backup in place"}` : "Every role is held"} tone={!m.roles.length ? undefined : vacantRoles === 0 ? "good" : vacantNoBackup ? "bad" : "warn"} />
         <div className="col-span-2 sm:col-span-1 [&>*]:h-full"><Stat label="AI data rules in good shape" value={aiRules.length ? `${aiCov}%` : "—"} sub={aiRules.length ? `${aiDecided} of ${aiRules.length} sources decided · ${aiGaps ? `${aiGaps} gap${aiGaps === 1 ? "" : "s"} to close` : "no gaps"}` : "No AI data rules yet"} tone={!aiRules.length ? undefined : aiCov >= 80 ? "good" : aiCov >= 50 ? "warn" : "bad"} /></div>
       </div>
+
+      <Nis2Strip />
 
       <NeedsAttention />
 
@@ -216,6 +219,16 @@ function Overview() {
       </>
       )}
     </div>
+  );
+}
+
+function HealthRing({ scored, value }: { scored: boolean; value: number }) {
+  const tone = healthTone(value);
+  return (
+    <svg aria-hidden="true" viewBox="0 0 72 72" className="h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem]">
+      <circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" strokeWidth="6" className="text-border" />
+      {scored && <circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0, Math.min(100, value))} 100`} transform="rotate(-90 36 36)" className={cn(tone === "good" && "text-success", tone === "warn" && "text-warning-foreground", tone === "bad" && "text-destructive")} />}
+    </svg>
   );
 }
 
