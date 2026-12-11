@@ -120,6 +120,11 @@ Please keep them green if you propose code changes.
 
 ## Changes since last review
 
+### Start here scorecard (11 December 2026)
+- **Health ring.** The Model health tile on Start here now shows a ring beside the number. The ring is decorative; the number, the sub text, the trend and the "Policy exceptions" pair are unchanged, so the score is computed exactly as before.
+- **NIS2 readiness strip.** A new strip between the numbers and "Needs attention" shows the NIS2 light (Red, Amber or Green, as text and colour), one summary line, three counters (systems with something to complete, suppliers to review, incidents past a reporting deadline), two links (NIS2 systems, incident register) and a "What is behind this" toggle with a chevron that holds the full reasons. It only reads the existing NIS2 overview in `src/domain/engine/nis2.ts`, says it is "not part of" the health score, and shows nothing at all on an empty model or on a fresh own-company start.
+- **Check.** Halvard stays 39/49/7 with the NIS2 light red; Nordvik shows a green strip; an empty model shows none. New file `src/components/gov/Nis2Strip.tsx`; `Stat` in `src/components/gov/ui.tsx` gained an optional `media` slot.
+
 ### 7 December, CET: NIS2 made fuller, four rounds (1,049 tests; was 1,014)
 Only NIS2, in plain words, with no AI at runtime, no backend and no new data service. Nothing about other regulations was added. Halvard health stays 39 / 49 / 7: the new NIS2 measures, incidents and suppliers are kept out of health, as exceptions are.
 - **Article 21 measures per system in scope (N1).** A short checklist in each system's details: access control and MFA, backup and restore (worked out from the existing restore test), vulnerability handling, encryption, incident handling and supplier security. Each is yes / no / not known. No or not known on a critical measure turns the NIS2 light amber; a missing owner or restore test stays red. The Systems tab flags "N NIS2 measures to confirm".
